@@ -14,6 +14,8 @@ import 'text_search.dart';
 
 part 'integrity.dart';
 part 'backup.dart';
+part 'event_replay.dart';
+part 'sync.dart';
 part 'catalog.dart';
 part 'purchases.dart';
 part 'product_comparison.dart';
@@ -116,6 +118,14 @@ final class ReceiptRepository {
   Future<void> close() => _db.close();
 
   Future<DatasetIdentity> identity() => _guard(_identity);
+
+  /// Monotonic within this dataset's immutable history, including foreign writes
+  /// that deliberately do not consume this installation's local sequence.
+  Future<int> retainedEventCount() => _guard(
+    () async =>
+        (await _rows('SELECT COUNT(*) AS n FROM change_log')).single['n']!
+            as int,
+  );
   Future<DatasetIdentity> _identity() async {
     final rows = await _rows('SELECT * FROM dataset_state');
     _check(rows.length == 1, 'identityCount');
@@ -824,6 +834,8 @@ final class ReceiptRepository {
     try {
       return await action();
     } on StorageFailure {
+      rethrow;
+    } on SyncRejection {
       rethrow;
     } on ReceiptDataException {
       throw const StorageFailure('invalidData');

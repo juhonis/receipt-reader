@@ -1,6 +1,6 @@
 # Project plan
 
-Updated November 28, 2026. The immediate goal is a dependable personal-use alpha
+Updated November 29, 2026. The immediate goal is a dependable personal-use alpha
 on a real Android phone and Windows, distributed through versioned GitHub Releases.
 [Documentation index](README.md) · [Architecture](architecture.md) · [Release plan](releases.md)
 
@@ -14,8 +14,8 @@ on a real Android phone and Windows, distributed through versioned GitHub Releas
   guarantee. Saving requires reconciled amounts and an explicit user approval.
 - Products remain branch-owned. Explicit equivalent-product groups support
   cross-store price comparison; category edits regroup earlier linked purchases.
-- Password-protected backups remain essential. Device synchronization is optional
-  future work, not a prerequisite for phone testing or software updates.
+- Password-protected backups remain essential. Local two-device sync is the next
+  development milestone and remains separate from software updates.
 - GitHub distributes source and binaries, never receipt data or signing secrets.
   Making source public and publishing builds are separate actions.
 
@@ -27,6 +27,10 @@ comparison/atomic replacement; catalog and links;
 receipt and product text search;
 dashboard, categories, price histories and
 cross-store comparisons; encrypted backup/recovery. See the [feature references](README.md#technical-reference).
+
+The storage-only sync engine now exchanges compatible history between isolated
+replicas, preserving origin identities and atomically rejecting conflicting batches.
+It is not connected to the app UI or a network transport yet.
 
 Current persistence: SQLite schema 9, product payload 3, inner backup up to 6
 (selected from retained history), encrypted envelope 1. Supported older datasets
@@ -46,7 +50,28 @@ emulator probe. The owner now reports working camera capture on the OnePlus;
 recognition quality and broader phone acceptance remain open. There is no sync or
 update button yet.
 
-## Immediate priority: everyday use, duplicate protection and search
+## Immediate priority: local PC/phone sync
+
+The owner approved starting local two-device sync while release tags remain
+deferred. Build it in reviewable stages:
+
+1. **Implemented:** bounded incremental export/apply, prefix-checked cursors,
+   atomic retries, dependency validation and explicit conflict detection. Native
+   temporary databases exercise the same SQLite replay path as backup recovery.
+   See the [core contract](architecture.md#implemented-storage-only-core-november-29-2026).
+2. **Next:** durable conflict projections, retained candidates, reviewed receipt/
+   catalog/alias resolution, consistent analytics exclusions, and encrypted backup
+   recovery of unresolved/resolved histories. Concurrent resolution must remain safe.
+3. **Then:** authenticated encrypted LAN transport, PC endpoint, phone-initiated
+   push/pull, QR pairing/revocation, explicit initial dataset choice and a manual
+   sync/status screen through the workspace queue. Confirm permissions/disclosure
+   before enabling networking; test real PC/phone datasets after isolated acceptance.
+
+Current conflicts stop a complete batch without changing the receiving database
+or acknowledging it. The sender retains the candidate. This first stage cannot
+store/resolve conflicts or synchronize real devices by itself.
+
+## Everyday phone use, duplicate protection and search
 
 The owner now reports a consistent phone workflow for testing and adding receipts.
 Possible-duplicate protection is implemented for new OCR/manual saves: compare
@@ -180,8 +205,9 @@ Release readiness is assessed per artifact; passing local tests alone is insuffi
    denial, cancel/background cleanup, focus/light, orientation and long receipts.
    Multi-photo stitching remains deferred; fit one complete receipt in each shot.
 3. Continue useful analytics and product-comparison improvements from observed needs.
-4. Implement encrypted local two-device sync only after standalone and recovery
-   workflows are dependable. Follow the [causal/conflict design](architecture.md#secure-bidirectional-local-sync)
+4. Complete the staged local two-device sync work above. Verify conflict-aware
+   recovery and standalone acceptance before enabling exchange on retained real
+   datasets. Follow the [causal/conflict design](architecture.md#secure-bidirectional-local-sync)
    and storage contract; never silently merge unrelated datasets.
 
 Deferred: silent/self-replacing updates, app-store distribution, PDF/multi-shot

@@ -4,8 +4,9 @@ Shared design constraints for Android and Windows. For current functionality and
 next work, use [the roadmap](plan.md). The [storage contract](local-storage-contract.md)
 defines persistence details; feature contracts are indexed in [the docs](README.md).
 
-The local camera/import/review/storage/analytics workflows are implemented. Device
-pairing, network transport and conflict-resolution UI remain planned. Requirements
+The local camera/import/review/storage/analytics workflows and a storage-only sync
+engine for compatible history are implemented. Device pairing, network transport,
+durable conflict projections and conflict-resolution UI remain planned. Requirements
 for those features below describe the intended behavior, not existing capabilities.
 Optional GitHub update checks are separate from receipt synchronization and must
 preserve an offline core. See [releases and updates](releases.md).
@@ -131,6 +132,61 @@ Recompute validation after every edit. Arithmetic success must never hide unreso
 ---
 
 ## Secure Bidirectional Local Sync
+
+### Implemented storage-only core (November 29, 2026)
+
+The `ReceiptSync` repository extension provides `syncState()`,
+`exportSyncBatch(peerState, maxEvents:, maxBytes:)` and `applySyncBatch(batch)`.
+`SyncState` and immutable `SyncBatch` have bounded `toBytes()`/`decode()` codecs.
+These are internal plaintext protocol bytes, with corruption checks rather than
+authentication. The app exposes no sync button or network endpoint yet.
+
+- Both replicas must share a dataset ID and have distinct installation IDs.
+  Bootstrap uses the existing validated backup restore into an isolated candidate,
+  preserving history and assigning a fresh writer identity. Adoption/activation
+  remains explicit; unrelated populated datasets are rejected.
+- Committed per-origin cursors include a SHA-256 digest of the complete origin
+  prefix. Export checks known prefixes; receive rejects sequence gaps, missing
+  dependencies, identity reuse and attempts to extend its own writer stream.
+  Incoming events keep their original identities and never consume local sequence
+  numbers. Forwarding them creates no echo events.
+- Apply validates and commits the complete batch transactionally, including
+  projections, row ownership, retry records and cursors. It returns acknowledgement
+  state only after commit. Replaying identical committed events is read-only.
+  Malformed/truncated batches and failed transactions acknowledge nothing.
+- Compatible descendants advance by ancestry. Concurrent receipt/product/alias
+  revisions, edit/delete races and active alias-key collisions reject the entire
+  batch with `SyncRejection` conflict identities. Each device retains its own
+  candidate; incoming candidates remain with the sender/caller, not in a durable
+  conflict inbox. There is no automatic winner or clock-based overwrite.
+- Original mutation groups are indivisible. Duplicate replacement currently has
+  two immutable mutation IDs, so export also fences an unacknowledged receipt
+  creation with the immediately following same-origin deletion. This deliberately
+  groups unrelated adjacent create/delete operations conservatively. Dependency-
+  ordered prefixes expand over these boundaries; a cap smaller than the next
+  complete unit returns `syncBatchLimit`, never an empty unfinished page.
+- Alias handoffs materialize their selected final mappings after replay, so
+  historical activations interleaving across origins cannot create a false unique
+  constraint failure. Export groups unknown competing alias identities for the
+  same branch/key together; final active collisions still reject the batch.
+- Foreign imports invalidate prepared workspace restores through the immutable
+  event count as well as local identity/sequence, preventing an old preview from
+  overlooking newly received changes.
+
+Protocol 1 caps each batch at 128 events and 4 MiB, state messages at 64 KiB and
+retained cursor origins at 128. It reuses the existing 20,000-event/64-MiB history
+and 1-MiB event limits. History verification and prefix calculation currently scan
+the bounded retained history; large-dataset performance remains a check before
+transport is enabled. SQLite schema, canonical event and backup formats are
+unchanged. The backup and sync paths share event projection replay and the same
+canonical/projection audit. Newly valid multi-origin alias handoff histories need
+this updated replay/audit implementation; older builds can reject them even with
+unchanged format syntax. Real-device sync must require compatible updated readers.
+
+Next: durable conflict storage, reviewed resolution and backup support, followed
+by the authenticated transport below. App-facing calls must join the existing
+workspace operation queue and bind an exchange to the reviewed active dataset.
+Networking, peer trust and real-device synchronization remain disabled until then.
 
 ### Roles and Pairing
 

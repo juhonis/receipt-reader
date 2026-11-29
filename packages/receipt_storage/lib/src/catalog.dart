@@ -353,8 +353,9 @@ extension ProductCatalog on ReceiptRepository {
 
   Future<void> _projectCatalog(
     _CatalogRecord record,
-    RevisionId revision,
-  ) async {
+    RevisionId revision, {
+    int? createdAt,
+  }) async {
     final table = _catalogTable(record.kind);
     final current = await _rows(
       'SELECT created_at_ms FROM $table WHERE id = ?',
@@ -363,7 +364,7 @@ extension ProductCatalog on ReceiptRepository {
     final fields = record.fields(
       revision,
       current.isEmpty
-          ? record.auditAt
+          ? createdAt ?? record.auditAt
           : current.single['created_at_ms']! as int,
     );
     if (current.isEmpty) {

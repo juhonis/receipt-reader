@@ -2,7 +2,8 @@ part of 'repository.dart';
 
 extension _Integrity on ReceiptRepository {
   /// Audits complete local/recovered history. Multiple historical origins are
-  /// supported for explicit restore; there is no incoming sync/conflict API.
+  /// supported for restore and compatible sync. Concurrent revisions are rejected
+  /// before commit until durable conflict projections/resolution are implemented.
   Future<void> _verifyIntegrity() async {
     final integrity = await _rows('PRAGMA integrity_check');
     _check(
@@ -145,13 +146,6 @@ extension _Integrity on ReceiptRepository {
             product.product.storeId == record.storeId,
             'crossStoreProduct',
           );
-          final aliasKey =
-              '${record.storeId.value}:${alias.alias.normalizedName}';
-          if (activeAliasKeys[aliasKey] == id) activeAliasKeys.remove(aliasKey);
-          if (alias.alias.isActive) {
-            _check(!activeAliasKeys.containsKey(aliasKey), 'aliasCollision');
-            activeAliasKeys[aliasKey] = id;
-          }
         }
         catalog[key] = record;
         catalogCreated.putIfAbsent(key, () => record.auditAt);
@@ -266,6 +260,16 @@ extension _Integrity on ReceiptRepository {
       latest[key] = revision;
       knownRevisions[revision] = event;
       groups.putIfAbsent(mutation.value, () => []).add(event);
+    }
+    // Independent origin streams may interleave historical activations and
+    // deactivations differently. Only selected final aliases compete for a key.
+    for (final record in catalog.values) {
+      if (record.alias case final alias?) {
+        if (!alias.alias.isActive) continue;
+        final key = '${record.storeId.value}:${alias.alias.normalizedName}';
+        _check(!activeAliasKeys.containsKey(key), 'aliasCollision');
+        activeAliasKeys[key] = record.id;
+      }
     }
     _check(
       state.nextLocalSequence ==

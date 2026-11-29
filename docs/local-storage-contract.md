@@ -6,6 +6,10 @@ implemented. The [roadmap](plan.md#current-baseline) records current format vers
 feature-specific extensions are indexed in [the reference](README.md#technical-reference).
 Numbered sections below retain the original storage design and identify rules
 for future sync; planned conflict tables/transport are not implemented capabilities.
+The [storage-only sync core](architecture.md#implemented-storage-only-core-november-29-2026)
+now exchanges compatible history and rejects conflicting batches atomically.
+Sections describing persisted conflicts/resolution remain requirements for the
+next stage, rather than current database capabilities.
 
 This makes the [architecture's data and sync rules](architecture.md#data-architecture-and-financial-rules)
 concrete. Network transport, pairing and conflict-resolution UI remain separate

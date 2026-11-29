@@ -506,9 +506,6 @@ extension _BackupRepository on ReceiptRepository {
       'next_local_seq': 1,
     });
     final sequences = <DurableId, BigInt>{identity.deviceId: BigInt.zero};
-    final owners = <DurableId>{};
-    final created = <DurableId, int>{};
-    final receipts = <DurableId>{};
     for (final event in backup.events) {
       final previous = sequences[event.revision.origin] ?? BigInt.zero;
       _check(
@@ -516,116 +513,9 @@ extension _BackupRepository on ReceiptRepository {
         'eventContinuity',
       );
       sequences[event.revision.origin] = event.revision.sequence;
-      await _appendEvent(
-        identity,
-        event.revision,
-        event.kind,
-        event.id,
-        event.payload,
-        event.mutation,
-        event.index,
-        event.count,
-        event.auditAt,
-        event.parents,
-        event.dependencies,
-        operation: event.operation,
-      );
-      if (event.kind == 'store') {
-        final fields = _backupObject(jsonDecode(event.payload), [
-          'id',
-          'name',
-          'chain',
-          'address',
-          'printed_identifier',
-        ]);
-        final branch = ReceiptBranch(
-          id: DurableId.parse(_backupString(fields['id'])),
-          name: _backupString(fields['name']),
-          chain: fields['chain'] as String?,
-          address: fields['address'] as String?,
-          printedIdentifier: fields['printed_identifier'] as String?,
-        );
-        _check(
-          branch.id == event.id &&
-              event.operation == 'snapshot' &&
-              _branchPayload(branch) == event.payload,
-          'invalidBackup',
-        );
-        await _insert('stores', {
-          'id': branch.id.value,
-          'display_name': branch.name,
-          'chain': branch.chain,
-          'address': branch.address,
-          'printed_identifier': branch.printedIdentifier,
-          'current_revision_origin': event.revision.origin.value,
-          'current_revision_seq': event.revision.sequence.toInt(),
-          'created_at_ms': event.auditAt,
-          'updated_at_ms': event.auditAt,
-        });
-      } else if (event.kind == 'product' || event.kind == 'alias') {
-        final record = _CatalogRecord.decode(event.kind, event.payload);
-        _check(
-          record.id == event.id && event.operation == 'snapshot',
-          'invalidBackup',
-        );
-        await _projectCatalog(record, event.revision);
-        await _insert(
-          'catalog_mutations',
-          _catalogMutation(record, event.mutation, event.revision),
-        );
-      } else {
-        final exists = receipts.contains(event.id);
-        final first = created.putIfAbsent(event.id, () => event.auditAt);
-        await _db.customStatement(
-          'DELETE FROM receipt_items WHERE receipt_id = ?',
-          [event.id.value],
-        );
-        await _db.customStatement(
-          'DELETE FROM receipt_reviews WHERE receipt_id = ?',
-          [event.id.value],
-        );
-        if (event.operation == 'tombstone') {
-          final tombstone = ReceiptTombstoneCodec.decode(event.payload);
-          _check(exists && tombstone.receiptId == event.id, 'invalidBackup');
-          await _upsertReceipt(
-            _tombstoneFields(tombstone, event.revision, first),
-            true,
-          );
-        } else {
-          final document = ReceiptDocumentCodec.decode(event.payload);
-          _check(document.snapshot.id == event.id, 'invalidBackup');
-          await _upsertReceipt(
-            _receiptFields(document, event.revision, first),
-            exists,
-          );
-          receipts.add(event.id);
-          for (final row in _documentRowIds(document)) {
-            if (owners.add(row)) {
-              await _insert('row_identities', {
-                'row_id': row.value,
-                'receipt_id': event.id.value,
-                'first_origin': event.revision.origin.value,
-                'first_seq': event.revision.sequence.toInt(),
-              });
-            }
-          }
-          for (var i = 0; i < document.snapshot.items.length; i++) {
-            await _insert('receipt_items', _itemFields(document.snapshot, i));
-          }
-          await _insert('receipt_reviews', _reviewFields(document));
-        }
-        if (event.index == event.count - 1) {
-          await _insert('local_mutations', {
-            'mutation_id': event.mutation.value,
-            'command_sha256': _sha(event.payload),
-            'receipt_id': event.id.value,
-            'result_origin': event.revision.origin.value,
-            'result_seq': event.revision.sequence.toInt(),
-          });
-        }
-      }
-      await _selectHead(event.kind, event.id, event.revision);
+      await _replayEvent(event, identity, deferAliases: true);
     }
+    await _projectAliasHeads();
     for (final cursor in sequences.entries) {
       await _insert('received_cursors', {
         'origin_device_id': cursor.key.value,

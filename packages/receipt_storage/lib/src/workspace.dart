@@ -14,7 +14,7 @@ final class RestorePreview {
   RestorePreview._(this.restored, this._stamp, this._digest);
   final String _digest;
   final RestoredReceiptBackup restored;
-  final (String, int, DurableId?, BigInt?) _stamp;
+  final (String, int, DurableId?, BigInt?, int?) _stamp;
   int get receipts => restored.receiptCount;
   int get deleted => restored.deletedReceiptCount;
   int get events => restored.eventCount;
@@ -171,13 +171,14 @@ final class ReceiptWorkspace {
     return ReceiptRepository.open(file);
   }
 
-  Future<(String, int, DurableId?, BigInt?)> _stamp() async {
+  Future<(String, int, DurableId?, BigInt?, int?)> _stamp() async {
     final identity = await _repository?.identity();
     return (
       _active,
       _generation,
       identity?.deviceId,
       identity?.nextLocalSequence,
+      datasetAvailable ? await repository.retainedEventCount() : null,
     );
   }
 

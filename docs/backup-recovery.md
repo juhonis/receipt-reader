@@ -92,7 +92,17 @@ Integrity auditing now sorts history by causal dependencies and each origin's
 previous sequence, with stable revision ordering for independent events. Audit
 clocks and SQL row insertion order do not select receipt heads. The current
 repository still rejects conflicts, provenance changes and unsupported catalog
-mutations; this support does not add arbitrary incoming-event or sync APIs.
+mutations. The [storage-only sync core](architecture.md#implemented-storage-only-core-november-29-2026)
+now imports compatible incremental history using the same replay/audit path.
+Restored writers can recover later peer events, including events from their old
+origin, without reusing that old writer identity or rewinding the peer. Foreign
+imports also invalidate prepared restore previews through the retained event count.
+
+Alias replay selects final mappings before materializing alias projections. This
+allows a deactivation on one origin followed by a new mapping on another, even
+when independent historical activations interleave in canonical replay order.
+Final active-key collisions are still rejected. These newly valid histories need
+the updated reader; older builds can refuse them despite unchanged format syntax.
 
 Receipt projections, row ownership and mutation retry results are reconstructed
 and verified. Retired IDs remain reserved, tombstones still exclude deleted
