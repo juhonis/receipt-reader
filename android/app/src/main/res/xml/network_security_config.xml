@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Java/Android SDKs receive no HTTPS trust roots. Only Dart's separately
+     pinned local-sync TLS client is enabled; no vendor network fallback. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors />
+    </base-config>
+</network-security-config>

@@ -223,7 +223,7 @@
   "auditOpenFindings": "Avoimia tai nykyisillä tiedoilla kelpaamattomia tulkintahuomioita on jäljellä.",
   "auditOmissions": "Käsittelyn ulkopuolisia sanoja on vielä tarkistamatta.",
   "auditDiscountRelationships": "Alennusrivin kohdistus puuttuu tai ei ole kelvollinen. Käsin lisättyjen alennusten kohdistus on vielä kesken.",
-  "localStorageNotice": "Tallenna käsin kirjoitettu tai kuittikuvasta tarkistettu kuitti tämän laitteen yksityiseen tietokantaan. Kuvia ei tallenneta. Synkronointi ja varmuuskopiointi eivät ole vielä käytettävissä.",
+  "localStorageNotice": "Kuitit tallennetaan tämän laitteen yksityiseen tietokantaan. Kuvia ei tallenneta. Salatut varmuuskopiot ja käsin käynnistettävä lähiverkkosynkronointi ovat käytettävissä.",
   "manualEntryTitle": "Lisää kuitti käsin",
   "manualEntryNotice": "Syötä tiedot alkuperäisestä kuitista. Tarkista toimipiste, päivämäärä, loppusumma ja jokainen rivi erikseen. Vahvistuksen jälkeen tiedot tallennetaan vain tälle laitteelle. Kuvat eivät sisälly tallennukseen.",
   "newBranch": "Luo uusi toimipiste",
@@ -512,7 +512,7 @@
   "ocrChooseDeposit": "Valitse pantin tuote tai merkitse pantti erilliseksi.",
   "softwareInfoTitle": "Tietoja ja lisenssit",
   "softwareInfoEngines": "Kuitin teksti tunnistetaan tällä laitteella. Android käyttää Google ML Kit -tekstintunnistusta. Windows käyttää Tesseractia sekä suomen ja englannin kielimalleja.",
-  "softwareInfoPrivacy": "Kuittikuvaa tai tunnistettua tekstimassaa ei lähetetä pilveen. Googlen ML Kit sisältää diagnostiikka- ja käyttömittausosia. Nykyinen Android-julkaisuversio ei pyydä verkkolupaa.",
+  "softwareInfoPrivacy": "Kuittikuvaa tai tunnistettua tekstimassaa ei lähetetä pilveen. Googlen ML Kit sisältää diagnostiikka- ja käyttömittausosia. Androidin verkkolupa on käytössä itse käynnistettävään lähiverkkosynkronointiin. Androidin Java-verkkopinon HTTPS-luottamus ja salaamattomat yhteydet on estetty; synkronointi käyttää erikseen kiinnitettyä laitevarmennetta. Sovellus ei lisää pilvi-OCR:ää tai omaa telemetriaa.",
   "softwareInfoTerms": "Google SDK:n ehdot ja tietojen käsittelyn kuvaus (osoitteet voi kopioida):",
   "softwareInfoLicenses": "Näytä ohjelmistolisenssit",
   "softwareInfoLicenseScope": "Lisenssitekstit ovat luettavissa ilman verkkoyhteyttä. Luettelo sisältää molempien alustojen sekä toimittajien laajempien komponenttikokoelmien ilmoituksia. Kaikki luettelon osat eivät ole käytössä tässä versiossa.",
@@ -745,5 +745,51 @@
   "conflictsDetails": "Versiotiedot",
   "conflictsProduct": "Tuote",
   "conflictsComparisonGroup": "Vertailuryhmä",
-  "conflictsCancel": "Peruuta"
+  "conflictsCancel": "Peruuta",
+  "lanTitle": "Synkronointi",
+  "lanReset": "Nollaa vain yhteystiedot",
+  "lanResetNotice": "Poista tältä laitteelta laiteyhteydet ja mahdollinen PC:n varmenne. Kuitit, tuotteet ja varmuuskopiot säilyvät. Tee sama toisella laitteella ja yhdistä uudella QR-koodilla. Vanha varmenne ei enää kelpaa.",
+  "lanDisclosure": "Synkronointi siirtää kuitti- ja tuotetiedot salattuna vain itse yhdistämiesi laitteiden välillä omassa lähiverkossa. Pilvipalvelua tai automaattista vaihtoa ei käytetä. Kuvat eivät siirry. Synkronointi siirtää myös poistot; pidä erillinen salattu varmuuskopio.",
+  "lanSetup": "Ensimmäisellä kerralla valitse yhteinen aineisto: vie salattu varmuuskopio puhelimesta tai PC:stä ja palauta se toisella laitteella Varmuuskopiot-sivulla. Palautus säilyttää aiemman paikallisen aineiston. Yhdistä vasta sitten. Eri aineistoja ei yhdistetä automaattisesti.",
+  "lanVaultFailed": "Suojattuja laitetietoja ei voitu lukea tai tallentaa. Käynnistä sovellus uudelleen. Älä korvaa tietokantaa tämän virheen vuoksi.",
+  "lanDatasetFailed": "Laitteilla on eri aineisto tai palautus on vaihtanut laitetunnuksen. Valitse ensin yhteinen varmuuskopio ja yhdistä laitteet uudelleen.",
+  "lanCertificateFailed": "PC:n varmenne ei vastaa yhdistettyä laitetta. Tarkista PC ja yhdistä uudelleen; vanhaa luottamusta ei korvata automaattisesti.",
+  "lanPairFailed": "Yhdistämiskoodi puuttuu, on virheellinen tai vanhentunut. Luo PC:llä uusi koodi. Keskeneräinen yhdistäminen täytyy viimeistellä tai perua ensin.",
+  "lanEndpointFailed": "Anna HTTPS-osoite ja portti oman lähiverkon IPv4-osoitteesta. Julkisia osoitteita tai verkkotunnuksia ei hyväksytä.",
+  "lanNetworkFailed": "Yhteys tai synkronointi epäonnistui. Pidä PC:n synkronointisivu auki ja laitteet samassa lähiverkossa. Tarkista PC:n osoite ja Windowsin palomuuri (yksityinen verkko, TCP 45443). Voit yrittää turvallisesti uudelleen.",
+  "lanPaired": "Laite on yhdistetty",
+  "lanUnpaired": "Laitetta ei ole yhdistetty",
+  "lanHostNotice": "PC vastaanottaa yhteyksiä vain tämän sivun ollessa auki ja vastaanoton ollessa käynnissä. Puhelin käynnistää molempiin suuntiin siirtyvän synkronoinnin. Älä avaa porttia internetiin.",
+  "lanAddress": "PC:n lähiverkon osoite",
+  "lanNoAddress": "Lähiverkon osoitetta ei löytynyt. Yhdistä PC samaan verkkoon puhelimen kanssa.",
+  "lanStart": "Salli lähiverkkoyhteys",
+  "lanStop": "Pysäytä vastaanotto",
+  "lanListening": "Vastaanotto käynnissä. Pidä tämä sivu auki.",
+  "lanOfferNotice": "Lue QR-koodi puhelimen synkronointisivulla. Koodi antaa pääsyn tämän aineiston synkronointiin ja on voimassa 5 minuuttia. Pidä se yksityisenä. Yhdistämisen jälkeen tarvitaan uusi erillinen Synkronoi nyt -painallus.",
+  "lanManualCode": "Yhdistämiskoodi",
+  "lanCopy": "Kopioi koodi",
+  "lanExpired": "Koodi on vanhentunut. Pysäytä vastaanotto ja käynnistä se uudelleen saadaksesi uuden koodin.",
+  "lanEndpoint": "PC:n HTTPS-osoite",
+  "lanUpdateEndpoint": "Tallenna uusi osoite (sama laitevarmenne)",
+  "lanSync": "Synkronoi nyt",
+  "lanResult": "Lähetettyjä muutoksia: {sent}. Vastaanotettuja: {received}. Ratkaistavia ristiriitoja: {conflicts}.",
+  "lanPending": "Yhdistämisen vastausta ei voitu varmistaa. Viimeistele sama yhdistäminen ennen uuden koodin käyttöä. Jos PC käynnistettiin uudelleen kesken yhdistämisen, poista keskeneräinen yhteys molemmista laitteista ja aloita uudelleen.",
+  "lanRetryPair": "Viimeistele sama yhdistäminen",
+  "lanScan": "Lue PC:n QR-koodi",
+  "lanPair": "Yhdistä tällä koodilla",
+  "lanForget": "Poista laiteyhteys",
+  "lanForgetNotice": "Pysäytä yhteys ja poista sen tunnistetiedot tältä laitteelta. Tee sama toisella laitteella. Kuitit ja aiemmin siirtyneet tiedot säilyvät. Uusi yhdistäminen luo uuden tunnisteen.",
+  "@lanResult": {
+    "placeholders": {
+      "sent": {
+        "type": "int"
+      },
+      "received": {
+        "type": "int"
+      },
+      "conflicts": {
+        "type": "int"
+      }
+    }
+  }
 }

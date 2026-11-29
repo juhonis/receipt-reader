@@ -7,8 +7,9 @@ feature-specific extensions are indexed in [the reference](README.md#technical-r
 The [storage-only sync core](architecture.md#implemented-storage-only-core-november-29-2026)
 and [durable conflict review](sync-conflicts.md) now retain competing candidates,
 exclude unresolved financial records and append explicit resolution events.
-Network transport and pairing remain separate work. Restore preserves historical
-events and conflicts but assigns a fresh installation identity.
+The [manual LAN layer](lan-sync.md) adds pinned HTTPS and explicit pairing.
+Initial adoption uses reviewed encrypted-backup restore, which preserves historical
+events/conflicts and assigns a fresh installation identity.
 
 ## 1. Ownership and database lifecycle
 

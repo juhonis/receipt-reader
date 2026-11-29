@@ -26,7 +26,8 @@ data containing them. Keep the updated app for recovery.
 Includes **Ota kuva** on Android: photograph receipts inside the app without creating
 gallery or temporary image files. The picture stays in memory during OCR/review
 and is released on save/cancel. Camera access is requested only when capturing;
-storage and internet permissions are not added. Keep the paper receipt if you may
+storage permissions are not added. Development LAN sync now uses INTERNET with
+explicit pairing and the reviewed SDK network policy. Keep the paper receipt if you may
 need to re-scan it. Existing gallery import remains available.
 
 - Offline JPEG/PNG receipt recognition, reviewed saving/corrections and history.
@@ -45,8 +46,11 @@ Keep independent encrypted backups. The app stores structured data outside the
 program folder; an older executable may not open a migrated database or newer backup.
 SQLite schema 10 and inner backups up to 7 require a compatible reader.
 
-Known limits: PC/phone synchronization, PDF/multi-image import and
-in-app update checking are not implemented. Capture one complete receipt at a time.
+Development additions: manual PC/phone LAN sync with QR/manual pairing and
+explicit conflict choices. First setup uses the same encrypted backup on both
+devices. Real Wi-Fi/phone acceptance remains before the next tag.
+
+Known limits: PDF/multi-image import and in-app update checking are not implemented. Capture one complete receipt at a time.
 OCR can miss or misread receipt content: review it even when totals match. Receipt
 deletion retains historical data; it is not secure erasure. Real-phone acceptance,
 manufacturer backup/transfer behavior and broader receipt layouts remain under test.

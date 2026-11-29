@@ -19,6 +19,9 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val syncSecrets = SyncSecrets()
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "receipt_reader/sync_secrets")
+            .setMethodCallHandler { call, result -> syncSecrets.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "receipt_reader/backup")
             .setMethodCallHandler { call, result -> backups.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "receipt_reader/ocr")

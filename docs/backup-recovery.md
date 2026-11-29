@@ -100,7 +100,7 @@ Restore retains the dataset ID and every original event's bytes and identity.
 It assigns a new device UUID distinct from all imported event origins, starting
 its local allocator at sequence 1. Historical origin streams remain immutable.
 Local contiguous-history cursors are recomputed from events; peer trust and
-acknowledgement state are not imported. Re-pairing remains future sync work.
+acknowledgement state are not imported. After restore, [manual LAN sync](lan-sync.md) requires explicit re-pairing.
 
 Integrity auditing now sorts history by causal dependencies and each origin's
 previous sequence, with stable revision ordering for independent events. Audit

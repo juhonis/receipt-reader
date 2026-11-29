@@ -1,0 +1,242 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:receipt_domain/receipt_domain.dart';
+import 'package:receipt_reader/app.dart';
+import 'package:receipt_reader/sync_page.dart';
+import 'package:receipt_reader/sync_service.dart';
+import 'package:receipt_reader/sync/pairing_camera.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+class FakeLanService implements LanSyncService {
+  FakeLanService({this.host = false});
+  final bool host;
+  bool paired = false, listening = false, pending = false;
+  int starts = 0, stops = 0, pairs = 0, syncs = 0, forgets = 0, retries = 0;
+  Future<void>? gate;
+  String? failure;
+  final offer = PairingOffer(
+    'https://192.168.1.2:45443',
+    'a' * 64,
+    'A' * 43 + '=',
+    DateTime.now().millisecondsSinceEpoch + 300000,
+    DurableId.generate(),
+    DurableId.generate(),
+  );
+  @override
+  Future<LanSyncInfo> syncInfo() async => LanSyncInfo(
+    host: host,
+    paired: paired,
+    listening: listening,
+    pending: pending,
+    endpoint: paired || listening ? offer.endpoint : null,
+    offer: listening && !paired ? offer : null,
+  );
+  @override
+  Future<List<String>> syncAddresses() async => ['192.168.1.2'];
+  @override
+  Future<LanSyncInfo> startSyncHost(String address) async {
+    starts++;
+    listening = true;
+    return syncInfo();
+  }
+
+  @override
+  Future<void> stopSync() async {
+    stops++;
+    listening = false;
+  }
+
+  @override
+  Future<void> pairSync(PairingOffer offer) async {
+    pairs++;
+    await gate;
+    if (failure != null) throw LanFailure(failure!);
+    paired = true;
+  }
+
+  @override
+  Future<void> retrySyncPair() async {
+    retries++;
+    pending = false;
+    paired = true;
+  }
+
+  @override
+  Future<LanSyncResult> syncNow() async {
+    syncs++;
+    await gate;
+    if (failure != null) throw LanFailure(failure!);
+    return const LanSyncResult(2, 3, 1);
+  }
+
+  @override
+  Future<void> forgetSyncPeer() async {
+    forgets++;
+    paired = false;
+    pending = false;
+    listening = false;
+  }
+
+  @override
+  Future<void> resetSyncTrust() async {
+    paired = false;
+    pending = false;
+    listening = false;
+  }
+
+  @override
+  Future<void> changeSyncEndpoint(String endpoint) async {}
+}
+
+Future<void> openSync(WidgetTester t, FakeLanService service) async {
+  await t.pumpWidget(const ReceiptReaderApp());
+  await t.pumpAndSettle();
+  Navigator.of(t.element(find.text('Kokeile kuitin tarkistusta'))).push<void>(
+    MaterialPageRoute(
+      builder: (_) =>
+          SyncPage(service: service, scan: () async => service.offer),
+    ),
+  );
+  await t.pumpAndSettle();
+}
+
+Future<void> syncTap(WidgetTester t, String key) async {
+  final target = find.byKey(ValueKey(key));
+  if (target.evaluate().isEmpty) {
+    await t.scrollUntilVisible(
+      target,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+  }
+  await t.ensureVisible(target);
+  await t.pumpAndSettle();
+  await t.tap(target);
+  await t.pumpAndSettle();
+}
+
+void main() {
+  testWidgets(
+    'host requires explicit enabling, shows QR and stops on leaving',
+    (t) async {
+      final service = FakeLanService(host: true);
+      await openSync(t, service);
+      expect(service.starts, 0);
+      expect(find.textContaining('Ensimmäisellä kerralla'), findsOneWidget);
+      await syncTap(t, 'lan-start');
+      expect(service.starts, 1);
+      expect(service.syncs, 0);
+      Navigator.of(t.element(find.byType(SyncPage))).pop();
+      await t.pumpAndSettle();
+      expect(service.listening, isFalse);
+    },
+  );
+  testWidgets(
+    'manual pairing obscures secret and never starts sync automatically',
+    (t) async {
+      final service = FakeLanService();
+      await openSync(t, service);
+      final input = find.byKey(const Key('lan-code'));
+      await t.ensureVisible(input);
+      await t.enterText(input, service.offer.encode());
+      expect(t.widget<TextField>(input).obscureText, isTrue);
+      await syncTap(t, 'lan-pair');
+      expect(service.pairs, 1);
+      expect(service.syncs, 0);
+      await syncTap(t, 'lan-sync');
+      expect(service.syncs, 1);
+      expect(find.textContaining('Lähetettyjä muutoksia: 2.'), findsOneWidget);
+    },
+  );
+  testWidgets('certificate failure never changes trust or forgets a peer', (
+    t,
+  ) async {
+    final service = FakeLanService()
+      ..paired = true
+      ..failure = 'certificate';
+    await openSync(t, service);
+    await syncTap(t, 'lan-sync');
+    expect(find.textContaining('varmenne ei vastaa'), findsOneWidget);
+    expect(service.forgets, 0);
+    expect(service.pairs, 0);
+  });
+  testWidgets('pending pairing offers exact retry and explicit cancellation', (
+    t,
+  ) async {
+    final service = FakeLanService()..pending = true;
+    await openSync(t, service);
+    expect(find.byKey(const Key('lan-code')), findsNothing);
+    await syncTap(t, 'lan-retry-pair');
+    expect(service.retries, 1);
+    expect(service.pairs, 0);
+    await syncTap(t, 'lan-forget');
+    expect(service.forgets, 0);
+    await t.tap(find.widgetWithText(FilledButton, 'Poista laiteyhteys'));
+    await t.pumpAndSettle();
+    expect(service.forgets, 1);
+  });
+  testWidgets('active sync blocks duplicate actions and back', (t) async {
+    final gate = Completer<void>(), service = FakeLanService()..paired = true;
+    service.gate = gate.future;
+    await openSync(t, service);
+    final button = find.byKey(const Key('lan-sync'));
+    await t.ensureVisible(button);
+    await t.tap(button);
+    await t.pump();
+    expect(t.widget<PopScope>(find.byType(PopScope).last).canPop, isFalse);
+    expect(t.widget<FilledButton>(button).onPressed, isNull);
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(service.syncs, 1);
+  });
+  testWidgets('host controls and QR fit narrow screens with enlarged text', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(320, 800);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final service = FakeLanService(host: true);
+    await openSync(t, service);
+    await syncTap(t, 'lan-start');
+    expect(t.takeException(), isNull);
+  });
+  testWidgets('PC QR rendering decodes to the exact complete pairing offer', (
+    t,
+  ) async {
+    final offer = FakeLanService().offer;
+    final decoded = await t.runAsync(() async {
+      final recorder = ui.PictureRecorder(),
+          painter = QrPainter(
+            data: offer.encode(),
+            version: QrVersions.auto,
+            gapless: true,
+          );
+      final canvas = ui.Canvas(recorder)
+        ..drawColor(const ui.Color(0xffffffff), ui.BlendMode.src)
+        ..translate(16, 16);
+      painter.paint(canvas, const ui.Size(368, 368));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(400, 400);
+      picture.dispose();
+      try {
+        final data = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        return (await decodePairingPixels(
+          data.buffer.asUint8List(),
+          400,
+          400,
+        )).encode();
+      } finally {
+        image.dispose();
+      }
+    });
+    expect(decoded, offer.encode());
+  });
+}

@@ -1,6 +1,9 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <wincrypt.h>
+#include <flutter/standard_method_codec.h>
+#include <vector>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -25,6 +28,27 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  sync_secrets_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "receipt_reader/sync_secrets",
+      &flutter::StandardMethodCodec::GetInstance());
+  sync_secrets_->SetMethodCallHandler([](const auto& call, auto result) {
+    const auto* bytes = call.arguments() ? std::get_if<std::vector<uint8_t>>(call.arguments()) : nullptr;
+    if (!bytes || bytes->size() > 262200) { result->Error("sync_vault", "Protected sync storage unavailable"); return; }
+    DATA_BLOB input{static_cast<DWORD>(bytes->size()), const_cast<BYTE*>(bytes->data())};
+    DATA_BLOB output{};
+    BOOL ok = FALSE;
+    if (call.method_name() == "protect") {
+      ok = CryptProtectData(&input, L"Receipt Reader sync", nullptr, nullptr, nullptr,
+                            CRYPTPROTECT_UI_FORBIDDEN, &output);
+    } else if (call.method_name() == "unprotect") {
+      ok = CryptUnprotectData(&input, nullptr, nullptr, nullptr, nullptr,
+                              CRYPTPROTECT_UI_FORBIDDEN, &output);
+    } else { result->NotImplemented(); return; }
+    if (!ok) { result->Error("sync_vault", "Protected sync storage unavailable"); return; }
+    result->Success(flutter::EncodableValue(std::vector<uint8_t>(output.pbData, output.pbData + output.cbData)));
+    SecureZeroMemory(output.pbData, output.cbData);
+    LocalFree(output.pbData);
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -40,6 +64,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  sync_secrets_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

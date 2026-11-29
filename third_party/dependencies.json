@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "reviewDate": "2026-11-25",
+  "reviewDate": "2026-11-29",
   "scope": "Conservative supported-target inventory; includes upstream aggregate notices",
   "inputs": {
-    "pubspec.yaml": "cba0f18f8b8cb35870c92b21b3d5c642c975082f9a3315bc8d0ca927faa20ebe",
-    "pubspec.lock": "579f113fd3b8aff48687353b96c3ef6d1b64f0aebe2f99d4190d4e6be7de2f0b",
+    "pubspec.yaml": "f14fcb92ac11e43f7316d966a06b952463674e3f3b1fd383b0bebcd197c47359",
+    "pubspec.lock": "c3d4d6c00afa6a9a0a2dbd9328e08ff032f250d59e5c8afe8cf5c320b8716ae5",
     "android/app/build.gradle.kts": "c1016b89f4612605a678ffc1e7973b4f75eb2746f172e61c3ae30004cc1cdc81",
     "android/app/proguard-rules.pro": "8718b1c94d0d423a563d42ab49e456f415da282d21142ee2d27455817cfc873a",
     "android/settings.gradle.kts": "fd28aa10f4f4f4d8adb544e83b8c7c80b27fb4425044f951f6a5434d01d0b8bb",
@@ -19,6 +19,15 @@
     "dartSdkVersion": "3.14.0"
   },
   "dartRuntimePackages": [
+    {
+      "name": "archive",
+      "version": "4.7.1",
+      "source": "hosted",
+      "noticeFamily": "MIT",
+      "noticeFile": "LICENSE",
+      "noticeSha256": "32f97d332eae7453ec4079858e6f1d74be85beeb6d3881068b47d02a379cccea",
+      "handling": "Flutter NOTICES.Z"
+    },
     {
       "name": "args",
       "version": "2.7.0",
@@ -38,12 +47,30 @@
       "handling": "Flutter NOTICES.Z"
     },
     {
+      "name": "basic_utils",
+      "version": "5.8.2",
+      "source": "hosted",
+      "noticeFamily": "MIT",
+      "noticeFile": "LICENSE",
+      "noticeSha256": "d5d127e78b906bb0f77820bc1f01f8804075ecfcbc6954fbf2ed011f51e112a1",
+      "handling": "Flutter NOTICES.Z"
+    },
+    {
       "name": "characters",
       "version": "1.4.1",
       "source": "hosted",
       "noticeFamily": "BSD-3-Clause",
       "noticeFile": "LICENSE",
       "noticeSha256": "0371d1da6a57fb791db29d29b95333429205f51f3cb2eb3a0c12d91838a38744",
+      "handling": "Flutter NOTICES.Z"
+    },
+    {
+      "name": "charcode",
+      "version": "1.4.0",
+      "source": "hosted",
+      "noticeFamily": "BSD-3-Clause",
+      "noticeFile": "LICENSE",
+      "noticeSha256": "8a4dbe6d3ddcf937b18d1768d13f9ba718b45bcb43bc00a3b63eb160d264acf7",
       "handling": "Flutter NOTICES.Z"
     },
     {
@@ -218,6 +245,15 @@
       "handling": "Flutter NOTICES.Z"
     },
     {
+      "name": "fixnum",
+      "version": "1.1.1",
+      "source": "hosted",
+      "noticeFamily": "BSD-3-Clause",
+      "noticeFile": "LICENSE",
+      "noticeSha256": "ff0b91d4f3c32b25cb6ec84985e8da89b0ba2a2b2f7eef353cda5e5423a20390",
+      "handling": "Flutter NOTICES.Z"
+    },
+    {
       "name": "flutter",
       "version": "0.0.0",
       "source": "sdk",
@@ -314,6 +350,15 @@
       "noticeFamily": "BSD-3-Clause",
       "noticeFile": "LICENSE",
       "noticeSha256": "b1fcb475d67817411f335ac92872507011e574c4cb29cfdaaf7707b75641932c",
+      "handling": "Flutter NOTICES.Z"
+    },
+    {
+      "name": "json_annotation",
+      "version": "4.12.0",
+      "source": "hosted",
+      "noticeFamily": "BSD-3-Clause",
+      "noticeFile": "LICENSE",
+      "noticeSha256": "143839f62c9b7f88143ea9f688361c27050888acde7696b34e04414bd254fafc",
       "handling": "Flutter NOTICES.Z"
     },
     {
@@ -470,6 +515,24 @@
       "handling": "Flutter NOTICES.Z"
     },
     {
+      "name": "pointycastle",
+      "version": "4.0.0",
+      "source": "hosted",
+      "noticeFamily": "MIT",
+      "noticeFile": "LICENSE",
+      "noticeSha256": "3a7bb295473da049a1c6edd2f8c41b9e526a4e80f200c0200cc5600b2634df3f",
+      "handling": "Flutter NOTICES.Z"
+    },
+    {
+      "name": "posix",
+      "version": "6.5.4",
+      "source": "hosted",
+      "noticeFamily": "MIT",
+      "noticeFile": "LICENSE",
+      "noticeSha256": "aaf6271abd048deb3125828613f1797b7556472de6c7acd7103bd43e9cb6a84b",
+      "handling": "Flutter NOTICES.Z"
+    },
+    {
       "name": "process",
       "version": "5.0.6",
       "source": "hosted",
@@ -485,6 +548,24 @@
       "noticeFamily": "BSD-3-Clause",
       "noticeFile": "LICENSE",
       "noticeSha256": "3c32b53167c7dae9190c38dab5dd9fe1789c53623ebc7d1babcb29914c5b3f16",
+      "handling": "Flutter NOTICES.Z"
+    },
+    {
+      "name": "qr",
+      "version": "3.0.3",
+      "source": "hosted",
+      "noticeFamily": "BSD-3-Clause",
+      "noticeFile": "LICENSE",
+      "noticeSha256": "1d6c0bc8208cd835577eeb9195dc646f092728b62803abd60c404d984524abf7",
+      "handling": "Flutter NOTICES.Z"
+    },
+    {
+      "name": "qr_flutter",
+      "version": "4.1.0",
+      "source": "hosted",
+      "noticeFamily": "BSD-3-Clause",
+      "noticeFile": "LICENSE",
+      "noticeSha256": "1bc86cb2619634e54a97f88dd9c11fd99afcacd52c25bdf6f84c2700b4174203",
       "handling": "Flutter NOTICES.Z"
     },
     {
@@ -638,6 +719,15 @@
       "noticeFamily": "MIT",
       "noticeFile": "LICENSE",
       "noticeSha256": "d47b93335401b052d79a2f5a3710e4cf7b5aed782faedf84d40fbdd6eb934ec7",
+      "handling": "Flutter NOTICES.Z"
+    },
+    {
+      "name": "zxing2",
+      "version": "0.2.4",
+      "source": "hosted",
+      "noticeFamily": "BSD-3-Clause",
+      "noticeFile": "LICENSE",
+      "noticeSha256": "d2bfc0fd9aae0a7d4cdab8ea024c75881c0ab38332683539f7f26ea88fec9ca2",
       "handling": "Flutter NOTICES.Z"
     }
   ],
@@ -1616,6 +1706,12 @@
       "displaySha256": "2cfa3ee8e7512e6d44c854b986510810fadc815f93f890373b3a81c1b6ccd256"
     },
     {
+      "name": "Dart: archive 4.7.1",
+      "origin": "Dart archive/LICENSE",
+      "sourceSha256": "32f97d332eae7453ec4079858e6f1d74be85beeb6d3881068b47d02a379cccea",
+      "displaySha256": "32f97d332eae7453ec4079858e6f1d74be85beeb6d3881068b47d02a379cccea"
+    },
+    {
       "name": "Dart: args 2.7.0",
       "origin": "Dart args/LICENSE",
       "sourceSha256": "dfb09c74e29386cd3e2719f32d4995d59526179753931d31840757c77fbf2791",
@@ -1628,10 +1724,22 @@
       "displaySha256": "ff15faa32a2e638107b7789592b14426162a75ba620044ee2340a20ec6ce5e73"
     },
     {
+      "name": "Dart: basic_utils 5.8.2",
+      "origin": "Dart basic_utils/LICENSE",
+      "sourceSha256": "d5d127e78b906bb0f77820bc1f01f8804075ecfcbc6954fbf2ed011f51e112a1",
+      "displaySha256": "d5d127e78b906bb0f77820bc1f01f8804075ecfcbc6954fbf2ed011f51e112a1"
+    },
+    {
       "name": "Dart: characters 1.4.1",
       "origin": "Dart characters/LICENSE",
       "sourceSha256": "0371d1da6a57fb791db29d29b95333429205f51f3cb2eb3a0c12d91838a38744",
       "displaySha256": "0371d1da6a57fb791db29d29b95333429205f51f3cb2eb3a0c12d91838a38744"
+    },
+    {
+      "name": "Dart: charcode 1.4.0",
+      "origin": "Dart charcode/LICENSE",
+      "sourceSha256": "8a4dbe6d3ddcf937b18d1768d13f9ba718b45bcb43bc00a3b63eb160d264acf7",
+      "displaySha256": "ef58f7a43dcae90ca5f77d971b4ae80a83f4f2d8a331c194423c56cb1225abd6"
     },
     {
       "name": "Dart: clock 1.1.3",
@@ -1748,6 +1856,12 @@
       "displaySha256": "420f7739f169097f0aad1242045169cd643c8f1d94e62866fad265ae4c369b7d"
     },
     {
+      "name": "Dart: fixnum 1.1.1",
+      "origin": "Dart fixnum/LICENSE",
+      "sourceSha256": "ff0b91d4f3c32b25cb6ec84985e8da89b0ba2a2b2f7eef353cda5e5423a20390",
+      "displaySha256": "ff0b91d4f3c32b25cb6ec84985e8da89b0ba2a2b2f7eef353cda5e5423a20390"
+    },
+    {
       "name": "Dart: flutter 0.0.0",
       "origin": "Dart flutter/LICENSE",
       "sourceSha256": "a3a9fd82f800a47377f7d3f60c60a5c91cae0495be8f329031e1448ce0f5dab9",
@@ -1824,6 +1938,12 @@
       "origin": "Dart jni_util/LICENSE",
       "sourceSha256": "b1fcb475d67817411f335ac92872507011e574c4cb29cfdaaf7707b75641932c",
       "displaySha256": "b1fcb475d67817411f335ac92872507011e574c4cb29cfdaaf7707b75641932c"
+    },
+    {
+      "name": "Dart: json_annotation 4.12.0",
+      "origin": "Dart json_annotation/LICENSE",
+      "sourceSha256": "143839f62c9b7f88143ea9f688361c27050888acde7696b34e04414bd254fafc",
+      "displaySha256": "143839f62c9b7f88143ea9f688361c27050888acde7696b34e04414bd254fafc"
     },
     {
       "name": "Dart: listen 1.0.1",
@@ -1928,6 +2048,18 @@
       "displaySha256": "89519eca6f7b9529b35bdddd623a58c3af06a88c458dbd6531ddb4675acf75a9"
     },
     {
+      "name": "Dart: pointycastle 4.0.0",
+      "origin": "Dart pointycastle/LICENSE",
+      "sourceSha256": "3a7bb295473da049a1c6edd2f8c41b9e526a4e80f200c0200cc5600b2634df3f",
+      "displaySha256": "3a7bb295473da049a1c6edd2f8c41b9e526a4e80f200c0200cc5600b2634df3f"
+    },
+    {
+      "name": "Dart: posix 6.5.4",
+      "origin": "Dart posix/LICENSE",
+      "sourceSha256": "aaf6271abd048deb3125828613f1797b7556472de6c7acd7103bd43e9cb6a84b",
+      "displaySha256": "aaf6271abd048deb3125828613f1797b7556472de6c7acd7103bd43e9cb6a84b"
+    },
+    {
       "name": "Dart: process 5.0.6",
       "origin": "Dart process/LICENSE",
       "sourceSha256": "5f018bbc25a55406d7a4e1d3229135439e315210b0050ca56dbb367a4934e85d",
@@ -1938,6 +2070,18 @@
       "origin": "Dart pub_semver/LICENSE",
       "sourceSha256": "3c32b53167c7dae9190c38dab5dd9fe1789c53623ebc7d1babcb29914c5b3f16",
       "displaySha256": "3c32b53167c7dae9190c38dab5dd9fe1789c53623ebc7d1babcb29914c5b3f16"
+    },
+    {
+      "name": "Dart: qr 3.0.3",
+      "origin": "Dart qr/LICENSE",
+      "sourceSha256": "1d6c0bc8208cd835577eeb9195dc646f092728b62803abd60c404d984524abf7",
+      "displaySha256": "1d6c0bc8208cd835577eeb9195dc646f092728b62803abd60c404d984524abf7"
+    },
+    {
+      "name": "Dart: qr_flutter 4.1.0",
+      "origin": "Dart qr_flutter/LICENSE",
+      "sourceSha256": "1bc86cb2619634e54a97f88dd9c11fd99afcacd52c25bdf6f84c2700b4174203",
+      "displaySha256": "1bc86cb2619634e54a97f88dd9c11fd99afcacd52c25bdf6f84c2700b4174203"
     },
     {
       "name": "Dart: record_use 1.1.1",
@@ -2016,6 +2160,12 @@
       "origin": "Dart yaml/LICENSE",
       "sourceSha256": "d47b93335401b052d79a2f5a3710e4cf7b5aed782faedf84d40fbdd6eb934ec7",
       "displaySha256": "d47b93335401b052d79a2f5a3710e4cf7b5aed782faedf84d40fbdd6eb934ec7"
+    },
+    {
+      "name": "Dart: zxing2 0.2.4",
+      "origin": "Dart zxing2/LICENSE",
+      "sourceSha256": "d2bfc0fd9aae0a7d4cdab8ea024c75881c0ab38332683539f7f26ea88fec9ca2",
+      "displaySha256": "d2bfc0fd9aae0a7d4cdab8ea024c75881c0ab38332683539f7f26ea88fec9ca2"
     },
     {
       "name": "Android: androidx.activity:activity:1.8.1",
@@ -7052,6 +7202,6 @@
       "displaySha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
     }
   ],
-  "noticeBlocks": 172,
-  "noticeSha256": "50236aa56efea459b047f13613ef2f13ee23168f4d46eca93af79bcccfa9ba9f"
+  "noticeBlocks": 180,
+  "noticeSha256": "4276be9dfecc2449402f378297111ff8a0f2df1b73e85a31897b059c113452c7"
 }

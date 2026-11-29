@@ -36,7 +36,7 @@ not the current release checklist or a place to append every later test run.
   [store comparisons](store-comparisons.md).
 - Recovery and distribution: [backup format](backup-recovery.md),
   [password-protected backups](password-backups.md), [dependency notices](dependency-licenses.md).
-- Sync: [durable conflicts and explicit review](sync-conflicts.md), before LAN transport.
+- Sync: [manual LAN pairing and exchange](lan-sync.md), [durable conflicts and explicit review](sync-conflicts.md).
 - [Historical experiments](archive/README.md): superseded prototypes and engine evaluations.
 
 ## Keeping this small

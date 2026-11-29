@@ -1,10 +1,14 @@
 import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 import 'package:receipt_domain/receipt_domain.dart';
 import 'package:receipt_storage/receipt_storage.dart';
 
 import 'backup_service.dart';
+import 'sync_service.dart';
+import 'sync/lan_sync.dart';
+import 'sync/sync_vault.dart';
 import 'conflict_service.dart';
 import 'catalog_service.dart';
 import 'purchase_history_service.dart';
@@ -164,6 +168,7 @@ final class RepositoryStore
 final class WorkspaceStore
     implements
         LocalStore,
+        LanSyncService,
         ReceiptReplacementStore,
         ConflictService,
         BackupService,
@@ -174,6 +179,56 @@ final class WorkspaceStore
         SpendingDashboardService {
   WorkspaceStore(this.workspace);
   final ReceiptWorkspace workspace;
+  late final _lan = LanSyncEngine(
+    host: Platform.isWindows,
+    vault: ProtectedSyncVault(
+      File('${workspace.directory.path}/sync-vault.sqlite'),
+    ),
+    local: LanLocal(
+      current: () => _run(() async {
+        final i = await workspace.repository.identity();
+        return SyncBinding(i.datasetId, i.deviceId);
+      }),
+      state: (b) => _withSyncBinding(b, (r) => r.syncState()),
+      export: (b, s) => _withSyncBinding(b, (r) => r.exportSyncBatch(s)),
+      apply: (b, packet) =>
+          _withSyncBinding(b, (r) => r.applySyncBatch(packet)),
+    ),
+  );
+  Future<T> _withSyncBinding<T>(
+    SyncBinding binding,
+    Future<T> Function(ReceiptRepository) action,
+  ) => _run(() async {
+    final r = workspace.repository, identity = await r.identity();
+    if (!binding.active ||
+        identity.datasetId != binding.dataset ||
+        identity.deviceId != binding.device) {
+      throw const LanFailure('datasetChanged');
+    }
+    return action(r);
+  });
+  @override
+  Future<LanSyncInfo> syncInfo() => _lan.info();
+  @override
+  Future<List<String>> syncAddresses() => _lan.addresses();
+  @override
+  Future<LanSyncInfo> startSyncHost(String address) =>
+      _lan.start(address, port: 45443);
+  @override
+  Future<void> stopSync() => _lan.stop();
+  @override
+  Future<void> pairSync(PairingOffer offer) => _lan.pair(offer);
+  @override
+  Future<void> retrySyncPair() => _lan.retryPair();
+  @override
+  Future<LanSyncResult> syncNow() => _lan.sync();
+  @override
+  Future<void> forgetSyncPeer() => _lan.forget();
+  @override
+  Future<void> resetSyncTrust() => _lan.resetTrust();
+  @override
+  Future<void> changeSyncEndpoint(String endpoint) =>
+      _lan.changeEndpoint(endpoint);
   @override
   Future<ConflictStatus> conflictStatus() =>
       _run(() => workspace.repository.conflictStatus());
@@ -355,7 +410,10 @@ final class WorkspaceStore
   Future<void> close() {
     if (_closed) return _tail;
     _closed = true;
-    return _tail = _tail.then((_) => workspace.close());
+    return _tail = _tail.then((_) async {
+      await _lan.stop();
+      await workspace.close();
+    });
   }
 }
 

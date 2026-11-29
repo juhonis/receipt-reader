@@ -6,8 +6,8 @@ defines persistence details; feature contracts are indexed in [the docs](README.
 
 The local camera/import/review/storage/analytics workflows and a storage-only sync
 engine with durable conflict projections and explicit review are implemented.
-Device pairing and network transport remain planned; their requirements below
-describe intended behavior.
+Explicit local HTTPS pairing and manual exchange are implemented; initial adoption
+uses the reviewed encrypted-backup workflow. See [LAN sync](lan-sync.md) for scope.
 Optional GitHub update checks are separate from receipt synchronization and must
 preserve an offline core. See [releases and updates](releases.md).
 
@@ -139,7 +139,8 @@ The `ReceiptSync` repository extension provides `syncState()`,
 `exportSyncBatch(peerState, maxEvents:, maxBytes:)` and `applySyncBatch(batch)`.
 `SyncState` and immutable `SyncBatch` have bounded `toBytes()`/`decode()` codecs.
 These are internal plaintext protocol bytes, with corruption checks rather than
-authentication. The app exposes no sync button or network endpoint yet.
+authentication. The [LAN transport](lan-sync.md) wraps them in pinned HTTPS and
+explicit authenticated manual sessions.
 
 - Both replicas must share a dataset ID and have distinct installation IDs.
   Bootstrap uses the existing validated backup restore into an isolated candidate,
@@ -184,9 +185,10 @@ retry records. Resolution events use envelope 2 and payload 4; retained ordinary
 event bytes remain unchanged. Conflict/resolution history requires inner backup 7.
 Older schema/protocol/backup readers must refuse these versions safely.
 
-App conflict reads/writes join the workspace operation queue. Next is authenticated
-transport, peer trust, pairing and manual exchange bound to the active dataset.
-Networking and real-device synchronization remain disabled until then.
+App reads/writes join the workspace operation queue. The [LAN layer](lan-sync.md)
+adds OS-protected peer credentials and pinned TLS, binds each operation to the
+active dataset/device, and listens only during explicit PC reception. Initial
+dataset adoption uses a reviewed encrypted backup; network bootstrap is deferred.
 
 ### Roles and Pairing
 
@@ -210,7 +212,7 @@ Do not use wall-clock timestamps as delta cursors or last-write-wins conflict re
 6. Use revision ancestry to distinguish a newer descendant from a concurrent edit: descendants can advance automatically, ancestors are historical, and incomparable heads create a conflict. Numeric revision counts or timestamps alone cannot establish ancestry.
 7. Receipt deletion is a versioned tombstone. A concurrent edit versus deletion is a conflict; an old replay cannot resurrect a deleted receipt. Resolving a conflict creates a new event referencing all competing heads, referencing the selected historical candidate or an explicitly reviewed deletion.
 
-Keep immutable events and tombstones in the MVP, with storage monitoring. Defer compaction until a consistent snapshot/bootstrap protocol exists. Initial pairing seeds an empty installation by replaying the chosen dataset's history, preserving event identities but assigning the new installation a distinct device identity. Never automatically merge populated unrelated datasets.
+Keep immutable events and tombstones in the MVP, with storage monitoring. Defer compaction until a consistent snapshot/bootstrap protocol exists. Initial adoption currently uses reviewed encrypted-backup restore, preserving event identities and assigning a distinct device identity. Network bootstrap into an empty installation remains deferred. Never automatically merge populated unrelated datasets.
 
 Restore must assign a fresh local device identity and preserve imported event identities. If an existing peer contains changes absent from the backup, recovery must reconcile the histories and surface conflicts; it must not reset the peer or overwrite its newer work. Specify and test this recovery procedure before enabling sync. Missing required history must stop sync with an explicit recovery path rather than guessing.
 

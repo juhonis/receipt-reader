@@ -60,11 +60,12 @@ class NoticeTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Install Android SDK build-tools;'):
                     audit.android_build_tools()
 
-    def test_release_permissions_reject_network_storage_and_other_unreviewed_access(self):
+    def test_release_permissions_allow_explicit_lan_and_reject_storage_or_other_access(self):
         expected = ("uses-permission: name='fi.juhonis.receipt_reader.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'\n"
-                    "uses-permission: name='android.permission.CAMERA'\n")
+                    "uses-permission: name='android.permission.CAMERA'\n"
+                    "uses-permission: name='android.permission.INTERNET'\n")
         audit.verify_permissions(expected)
-        for permission in ['android.permission.INTERNET', 'android.permission.READ_MEDIA_IMAGES',
+        for permission in ['android.permission.ACCESS_NETWORK_STATE', 'android.permission.READ_MEDIA_IMAGES',
                            'android.permission.READ_CONTACTS']:
             with self.subTest(permission=permission), self.assertRaisesRegex(ValueError, 'unexpected permissions'):
                 audit.verify_permissions(expected + f"uses-permission: name='{permission}'\n")

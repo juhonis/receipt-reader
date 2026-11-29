@@ -15,7 +15,12 @@ void main() {
         find.textContaining('https://developers.google.com/ml-kit/terms'),
         findsOneWidget,
       );
-      expect(find.textContaining('ei pyydä verkkolupaa'), findsOneWidget);
+      expect(find.textContaining('verkkolupa on käytössä'), findsOneWidget);
+      await t.scrollUntilVisible(
+        find.byKey(const Key('open-license-page')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(
         t
             .widget<FilledButton>(find.byKey(const Key('open-license-page')))

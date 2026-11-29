@@ -14,8 +14,8 @@ on a real Android phone and Windows, distributed through versioned GitHub Releas
   guarantee. Saving requires reconciled amounts and an explicit user approval.
 - Products remain branch-owned. Explicit equivalent-product groups support
   cross-store price comparison; category edits regroup earlier linked purchases.
-- Password-protected backups remain essential. Local two-device sync is the next
-  development milestone and remains separate from software updates.
+- Password-protected backups remain essential. Manual local two-device sync is implemented in development
+  and remains separate from software updates.
 - GitHub distributes source and binaries, never receipt data or signing secrets.
   Making source public and publishing builds are separate actions.
 
@@ -28,9 +28,10 @@ receipt and product text search;
 dashboard, categories, price histories and
 cross-store comparisons; encrypted backup/recovery. See the [feature references](README.md#technical-reference).
 
-The storage-only sync engine now exchanges compatible history between isolated
-replicas, preserving origin identities and durably retaining concurrent versions.
-An app review screen resolves conflicts explicitly; network transport remains deferred.
+The sync engine retains concurrent versions and provides explicit conflict review.
+Manual pinned-HTTPS LAN exchange, QR/manual pairing, protected credentials and
+revocation are implemented. Initial adoption uses a reviewed encrypted backup;
+[PC/phone Wi-Fi acceptance](lan-sync.md) remains before release.
 
 Current persistence: SQLite schema 10, product payload 3, inner backup up to 7
 (selected from retained history), encrypted envelope 1. Supported older datasets
@@ -47,8 +48,7 @@ remain open. Alpha.6 camera capture worked on the OnePlus, but release OCR start
 failed. Alpha.7 preserves ML Kit's reflected constructors and fixes failed-startup
 cleanup. All three supplied private samples now recognize in an optimized offline
 emulator probe. The owner now reports working camera capture on the OnePlus;
-recognition quality and broader phone acceptance remain open. There is no sync or
-update button yet.
+recognition quality and broader phone acceptance remain open. Manual sync now has its own toolbar entry; update checking remains deferred.
 
 ## Immediate priority: local PC/phone sync
 
@@ -62,15 +62,16 @@ deferred. Build it in reviewable stages:
 2. **Implemented:** durable conflict projections, retained candidates, explicit
    receipt/product/alias choices, analytics exclusions, and encrypted backup recovery
    of unresolved/resolved histories. Concurrent resolutions reopen for review.
-3. **Then:** authenticated encrypted LAN transport, PC endpoint, phone-initiated
-   push/pull, QR pairing/revocation, explicit initial dataset choice and a manual
-   sync/status screen through the workspace queue. Confirm permissions/disclosure
-   before enabling networking; test real PC/phone datasets after isolated acceptance.
+3. **Implemented:** pinned HTTPS LAN transport, explicit PC reception, phone-initiated
+   push/pull, QR/manual pairing, OS-protected credentials and revocation. Initial
+   dataset choice uses reviewed encrypted-backup restore. The manual status screen
+   binds every operation to the queued active dataset. Permission/disclosure and
+   dependency notices are updated; real PC/phone Wi-Fi acceptance remains.
 
 Valid competing events commit and advance acknowledgement cursors together.
 Unresolved receipts and receipts blocked by catalog conflicts stay out of totals,
 with notices linking to a one-at-a-time review screen. Malformed batches still
-roll back completely. This stage does not exchange data between real devices.
+roll back completely. The [manual LAN flow](lan-sync.md) now exchanges these events between paired devices.
 
 ## Everyday phone use, duplicate protection and search
 
@@ -144,7 +145,7 @@ justifies a replacement.
 - [x] Owner made the repository public.
 - [x] Complete the scoped offline permission/retention/logging review and native
   import/cancel and backup save/read checks. Manufacturer transfer enforcement and
-  signed first-install/phone acceptance remain outstanding. Networking needs a new review.
+  signed first-install/phone acceptance remain outstanding. The manual LAN permission/SDK policy is reviewed separately in [LAN sync](lan-sync.md); real Wi-Fi acceptance remains.
 - [ ] Resolve applicable dependency/vendor distribution conditions and Windows
   builder entitlement; preserve the existing notice audits.
 

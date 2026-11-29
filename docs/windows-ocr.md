@@ -133,10 +133,9 @@ the release worker; its source hash stays unchanged. Reproduce that check with:
 
     powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows_ocr/smoke_image.ps1
 
-Android release manifest merging now explicitly removes INTERNET and
-ACCESS_NETWORK_STATE introduced by dependencies. This is appropriate for the
-current standalone feature set; enabling future LAN sync requires a new permission
-and SDK-networking review. Debug builds retain Flutter debugger connectivity.
+The historical standalone Android build removed INTERNET and ACCESS_NETWORK_STATE.
+The [November 29 LAN change](lan-sync.md) enables INTERNET for pinned manual sync,
+with Java HTTPS trust roots/cleartext blocked and SDK disclosure updated.
 The release APK permission inspection is separate from the offline native smoke.
 
 OCR notices cover pinned Tesseract, Leptonica and model assets. Packaging includes

@@ -281,7 +281,7 @@ def collect():
         b'Open-source notices supplied inside the SDK artifacts are retained separately below.\n', GOOGLE_TERMS)
     notices = SEPARATOR.join('\n'.join(sorted(e['names'])) + '\n\n' + e['text']
                              for _, e in sorted(blocks.items())) + '\n'
-    manifest = {'schemaVersion': 1, 'reviewDate': '2026-11-25',
+    manifest = {'schemaVersion': 1, 'reviewDate': '2026-11-29',
         'scope': 'Conservative supported-target inventory; includes upstream aggregate notices',
         'inputs': inventory['inputs'],
         'flutter': {k: flutter[k] for k in ['frameworkVersion', 'frameworkRevision', 'engineRevision', 'dartSdkVersion']},
@@ -355,7 +355,7 @@ def verify_windows(directory):
 def verify_permissions(permissions):
     requested = set(re.findall(r"^uses-permission(?:-sdk-\d+)?: name='([^']+)'", permissions, re.M))
     allowed = {'fi.juhonis.receipt_reader.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION',
-               'android.permission.CAMERA'}
+               'android.permission.CAMERA', 'android.permission.INTERNET'}
     if requested != allowed:
         raise ValueError('Standalone release requests unexpected permissions: ' + ', '.join(sorted(requested - allowed)))
 
@@ -413,7 +413,7 @@ def main():
                     'noticeInventorySha256': file_digest(THIRD / 'dependencies.json')}
         (ROOT / 'build/licenses/android-release-evidence.json').write_text(
             canonical(evidence), encoding='utf-8', newline='\n')
-        print('Android notices, SQLite provenance and offline permissions verified; native libraries: ' + str(len(native)))
+        print('Android notices, SQLite provenance and reviewed permissions verified; native libraries: ' + str(len(native)))
     else:
         manifest, notices = collect()
         expected = {'dependencies.json': canonical(manifest), 'NOTICES.txt': notices}

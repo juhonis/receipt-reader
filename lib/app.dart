@@ -10,6 +10,8 @@ import 'l10n/generated/app_localizations.dart';
 import 'review_page.dart';
 import 'receipt_import.dart';
 import 'local_store.dart';
+import 'sync_service.dart';
+import 'sync_page.dart';
 import 'conflict_notice.dart';
 import 'catalog_service.dart';
 import 'catalog_page.dart';
@@ -213,6 +215,23 @@ class _HomePageState extends State<_HomePage> {
               : strings.receiptsTab,
         ),
         actions: [
+          if (widget.store is LanSyncService && !recovery)
+            IconButton(
+              key: const Key('open-sync'),
+              tooltip: strings.lanTitle,
+              icon: const Icon(Icons.sync),
+              onPressed: () async {
+                await Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => SyncPage(
+                      service: widget.store! as LanSyncService,
+                      conflictStore: widget.store,
+                    ),
+                  ),
+                );
+                if (mounted) setState(() => _conflictRefresh++);
+              },
+            ),
           IconButton(
             key: const Key('open-software-info'),
             tooltip: strings.softwareInfoTitle,

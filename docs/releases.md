@@ -105,7 +105,7 @@ python tools/releases/android.py --tag v0.2.0-alpha.9
 
 The wrapper checks current notice evidence, builds the signed universal APK and
 verifies its certificate, v2 signature, package/version, arm64 support, native
-SQLite provenance, packaged MIT/third-party notices and absence of network permissions.
+SQLite provenance, packaged MIT/third-party notices and the reviewed LAN-only network/SDK policy.
 It rejects a changed commit or dirty source appearing during a distributable build.
 Outputs under `build/distribution/releases/` are a versioned APK, SHA-256 sidecar
 and sanitized JSON build evidence. Existing artifact names are never overwritten.
@@ -235,10 +235,10 @@ Location: **Tietoja ja lisenssit**, showing the installed version.
 - Offline, cancellation, timeout, rate limits and malformed/missing assets leave
   receipt workflows available and give a short actionable status.
 
-The Android release manifest currently removes INTERNET and ACCESS_NETWORK_STATE.
-An in-app API check requires changing that offline permission posture. Review SDK
-network behavior/disclosures, including bundled ML Kit diagnostics, before enabling
-it; the permission cannot be assumed to limit networking to the updater. Update
+The Android manifest now enables INTERNET for manual LAN sync and omits
+ACCESS_NETWORK_STATE. Java HTTPS trust roots and cleartext are blocked; Dart sync
+uses a pinned device certificate. An updater would need a separate reviewed public
+HTTPS path; INTERNET alone does not authorize it. Update
 [privacy evidence](dependency-licenses.md#vendor-terms-and-release-decisions) and
 artifact checks together. A browser-only link can precede that change.
 

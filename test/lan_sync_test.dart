@@ -1,0 +1,320 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:receipt_storage/receipt_storage.dart';
+import 'package:receipt_reader/sync/lan_sync.dart';
+import 'package:receipt_reader/sync/sync_vault.dart';
+
+import '../packages/receipt_storage/test/support.dart';
+
+class MemorySyncVault implements SyncVault {
+  Map<String, dynamic> data = {};
+  bool failPeerSave = false;
+  bool unreadable = false;
+  @override
+  Future<Map<String, dynamic>> read() async {
+    if (unreadable) throw const LanFailure('vault');
+    return Map<String, dynamic>.from(jsonDecode(jsonEncode(data)) as Map);
+  }
+
+  @override
+  Future<void> write(Map<String, dynamic> value) async {
+    if (failPeerSave && value['peer'] != null) {
+      failPeerSave = false;
+      throw const LanFailure('vault');
+    }
+    data = Map<String, dynamic>.from(jsonDecode(jsonEncode(value)) as Map);
+    unreadable = false;
+  }
+}
+
+LanLocal localReplica(ReceiptRepository Function() current, {int limit = 3}) {
+  Future<T> checked<T>(
+    SyncBinding b,
+    Future<T> Function(ReceiptRepository) action,
+  ) async {
+    final repo = current(), i = await repo.identity();
+    if (!b.active || i.deviceId != b.device || i.datasetId != b.dataset) {
+      throw const LanFailure('datasetChanged');
+    }
+    return action(repo);
+  }
+
+  return LanLocal(
+    current: () async {
+      final i = await current().identity();
+      return SyncBinding(i.datasetId, i.deviceId);
+    },
+    state: (b) => checked(b, (r) => r.syncState()),
+    export: (b, s) => checked(b, (r) => r.exportSyncBatch(s, maxEvents: limit)),
+    apply: (b, packet) => checked(b, (r) => r.applySyncBatch(packet)),
+  );
+}
+
+void main() {
+  late Harness h;
+  late ReceiptRepository phone;
+  late LanSyncEngine server, client;
+  late MemorySyncVault hostVault, phoneVault;
+  late PairingOffer offer;
+  late DateTime now;
+  setUp(() async {
+    h = await Harness.create();
+    await h.repository.saveManual(command(snapshot()));
+    final restored = await ReceiptRepository.restoreBackup(
+      await h.repository.exportBackup(),
+      stagingParent: h.directory,
+    );
+    phone = await ReceiptRepository.open(restored.databaseFile);
+    now = DateTime.now();
+    hostVault = MemorySyncVault();
+    phoneVault = MemorySyncVault();
+    server = LanSyncEngine(
+      local: localReplica(() => h.repository),
+      vault: hostVault,
+      host: true,
+      allowLoopback: true,
+      clock: () => now,
+    );
+    client = LanSyncEngine(
+      local: localReplica(() => phone),
+      vault: phoneVault,
+      host: false,
+      allowLoopback: true,
+      clock: () => now,
+    );
+    offer = (await server.start('127.0.0.1')).offer!;
+  });
+  tearDown(() async {
+    await client.stop();
+    await server.stop();
+    await phone.close();
+    await h.dispose();
+  });
+
+  test('strict offer and LAN-only endpoint codecs reject public/DNS/cleartext/userinfo/redirect input', () {
+    expect(
+      PairingOffer.decode(offer.encode(), loopback: true).encode(),
+      offer.encode(),
+    );
+    for (final endpoint in [
+      'http://192.168.1.2:45443',
+      'https://example.com',
+      'https://8.8.8.8',
+      'https://127.0.0.1',
+      'https://u:p@192.168.1.2',
+      'https://192.168.1.2/path',
+      'https://192.168.1.2?x=1',
+    ]) {
+      expect(() => lanEndpoint(endpoint), throwsA(isA<LanFailure>()));
+    }
+    expect(
+      () => PairingOffer.decode('receipt-sync:1:invalid'),
+      throwsA(isA<LanFailure>()),
+    );
+  });
+
+  test('pinned pair then bounded two-way offline edits converge without echo or sequence consumption', () async {
+    await client.pair(offer);
+    final branch = (await phone.branches()).single;
+    for (var i = 0; i < 8; i++) {
+      final n = 100 + i * 10;
+      await h.repository.saveManual(
+        command(
+          snapshot(
+            number: n,
+            branch: branch,
+            items: [row(number: n + 1)],
+          ),
+          mutation: n + 2,
+        ),
+      );
+    }
+    await phone.saveManual(
+      command(
+        snapshot(number: 300, branch: branch, items: [row(number: 301)]),
+        mutation: 302,
+      ),
+    );
+    final next = (await phone.identity()).nextLocalSequence;
+    final result = await client.sync();
+    expect(result.received, 8);
+    expect(result.sent, 1);
+    expect((await phone.identity()).nextLocalSequence, next);
+    expect(await phone.exportBackup(), await h.repository.exportBackup());
+    final again = await client.sync();
+    expect(again.sent, 0);
+    expect(again.received, 0);
+    await client.stop();
+    final reopened = LanSyncEngine(
+      local: localReplica(() => phone),
+      vault: phoneVault,
+      host: false,
+      allowLoopback: true,
+    );
+    expect((await reopened.sync()).received, 0);
+    await reopened.stop();
+  });
+
+  test(
+    'invalid pin, expired offer and wrong secret never pair or modify history',
+    () async {
+      final bytes = await phone.exportBackup();
+      final badPin = PairingOffer(
+        offer.endpoint,
+        '0' * 64,
+        offer.secret,
+        offer.expires,
+        offer.dataset,
+        offer.device,
+      );
+      await expectLater(
+        client.pair(badPin),
+        throwsA(isA<LanFailure>().having((e) => e.code, 'code', 'certificate')),
+      );
+      expect(hostVault.data['peer'], isNull);
+      await client.forget();
+      final badSecret = PairingOffer(
+        offer.endpoint,
+        offer.pin,
+        base64UrlEncode(List.filled(32, 0)),
+        offer.expires,
+        offer.dataset,
+        offer.device,
+      );
+      await expectLater(client.pair(badSecret), throwsA(isA<LanFailure>()));
+      expect(hostVault.data['peer'], isNull);
+      await client.forget();
+      now = now.add(const Duration(minutes: 6));
+      await expectLater(
+        client.pair(offer),
+        throwsA(isA<LanFailure>().having((e) => e.code, 'code', 'expired')),
+      );
+      expect(await phone.exportBackup(), bytes);
+    },
+  );
+
+  test('lost pairing acknowledgement retries identical credential even after code expiry', () async {
+    phoneVault.failPeerSave = true;
+    await expectLater(client.pair(offer), throwsA(isA<LanFailure>()));
+    final token = (hostVault.data['peer'] as Map)['token'];
+    expect((await client.info()).pending, isTrue);
+    now = now.add(const Duration(minutes: 6));
+    await client.retryPair();
+    expect((phoneVault.data['peer'] as Map)['token'], token);
+    expect((await client.info()).pending, isFalse);
+    expect((await client.sync()).received, 0);
+  });
+
+  test(
+    'revocation and changed dataset/writer refuse further exchange',
+    () async {
+      await client.pair(offer);
+      await server.forget();
+      await server.start('127.0.0.1');
+      await expectLater(client.sync(), throwsA(isA<LanFailure>()));
+      final before = await phone.exportBackup();
+      phoneVault.data['peer']['local'] = id(999).value;
+      await expectLater(
+        client.sync(),
+        throwsA(
+          isA<LanFailure>().having((e) => e.code, 'code', 'datasetChanged'),
+        ),
+      );
+      expect(await phone.exportBackup(), before);
+    },
+  );
+
+  test('authenticated malformed and oversized requests commit no events or cursors', () async {
+    await client.pair(offer);
+    final before = await h.repository.exportBackup(),
+        state = (await h.repository.syncState()).toBytes();
+    final http = HttpClient(context: SecurityContext(withTrustedRoots: false));
+    http.badCertificateCallback = (cert, _, _) =>
+        sha256.convert(cert.der).toString() == offer.pin;
+    try {
+      final peer = phoneVault.data['peer'];
+      for (final body in ['{}', 'x' * (ReceiptSyncLimits.maxBatchBytes + 1)]) {
+        final request = await http.postUrl(
+          Uri.parse('${offer.endpoint}/apply'),
+        );
+        request.headers.set(
+          HttpHeaders.authorizationHeader,
+          'Bearer ${peer['token']}',
+        );
+        request.headers.set('x-receipt-dataset', peer['dataset']);
+        request.headers.set('x-receipt-device', peer['local']);
+        request.write(body);
+        try {
+          final response = await request.close();
+          expect(response.statusCode, 403);
+          await response.drain<void>();
+        } on HttpException {
+          expect(body.length, greaterThan(ReceiptSyncLimits.maxBatchBytes));
+        }
+      }
+      final unauth = await http.getUrl(Uri.parse('${offer.endpoint}/state'));
+      final response = await unauth.close();
+      expect(response.statusCode, 403);
+      await response.drain<void>();
+    } finally {
+      http.close(force: true);
+    }
+    expect(await h.repository.exportBackup(), before);
+    expect((await h.repository.syncState()).toBytes(), state);
+  });
+  test('switching the active writer during exchange cannot write into the replacement dataset', () async {
+    await client.pair(offer);
+    final old = phone;
+    final restored = await ReceiptRepository.restoreBackup(
+      await old.exportBackup(),
+      stagingParent: h.directory,
+    );
+    final replacement = await ReceiptRepository.open(restored.databaseFile);
+    final original = await replacement.exportBackup();
+    final base = localReplica(() => phone);
+    await client.stop();
+    client = LanSyncEngine(
+      host: false,
+      allowLoopback: true,
+      vault: phoneVault,
+      local: LanLocal(
+        current: base.current,
+        state: base.state,
+        export: base.export,
+        apply: (b, packet) async {
+          final applied = await base.apply(b, packet);
+          phone = replacement;
+          return applied;
+        },
+      ),
+    );
+    try {
+      await expectLater(
+        client.sync(),
+        throwsA(
+          isA<LanFailure>().having((e) => e.code, 'code', 'datasetChanged'),
+        ),
+      );
+      expect(await replacement.exportBackup(), original);
+    } finally {
+      phone = replacement;
+      await old.close();
+    }
+  });
+  test('connection-only reset recovers unreadable credentials without changing receipts', () async {
+    await client.pair(offer);
+    final before = await phone.exportBackup();
+    phoneVault.unreadable = true;
+    await expectLater(client.info(), throwsA(isA<LanFailure>()));
+    await client.resetTrust();
+    expect((await client.info()).paired, isFalse);
+    expect(phoneVault.data, isEmpty);
+    await server.resetTrust();
+    expect(hostVault.data, isEmpty);
+    expect(await phone.exportBackup(), before);
+    expect(await h.repository.exportBackup(), before);
+  });
+}

@@ -64,8 +64,8 @@ it is not an automatic legal approval of a new dependency.
 The November 26 camera change uses Android's platform Camera2 API with no new
 third-party camera dependency. CAMERA is requested at runtime for in-app capture;
 the release allowlist now contains CAMERA and the generated signature receiver
-permission. INTERNET, ACCESS_NETWORK_STATE and storage/media permissions remain
-absent. Capture uses only ImageReader/process memory, not files or MediaStore.
+permission. The November 29 [LAN sync review](lan-sync.md#android-permission-and-dependency-review)
+adds INTERNET; ACCESS_NETWORK_STATE and storage/media permissions remain absent. Capture uses only ImageReader/process memory, not files or MediaStore.
 
 ML Kit's SDK/model terms are not the Apache license printed below its web code
 samples. Its POMs identify the [ML Kit terms](https://developers.google.com/ml-kit/terms),
@@ -75,11 +75,11 @@ The embedded open-source notices supplement those vendor terms.
 
 Google documents on-device receipt-content processing and SDK diagnostics/usage
 metrics, and requires appropriate user disclosure. The information screen now
-mentions this distinction. The current Android release manifest removes INTERNET
-and ACCESS_NETWORK_STATE; debug builds retain debugger networking. This is not a
-claim that a network-enabled ML Kit build disables telemetry. Enabling networking
-for future sync requires another permission/disclosure review. The disclosure
-page describes current SDKs, so retain the pinned version evidence as well.
+mentions this distinction. The current manifest enables INTERNET for explicit
+LAN sync. Android network-security policy supplies no Java HTTPS trust anchors
+and forbids cleartext; native checks verify both. The separately pinned Dart
+client is used for sync. See the [review and its limits](lan-sync.md#android-permission-and-dependency-review).
+This is not a vendor telemetry opt-out claim. Retain the pinned SDK evidence.
 
 Microsoft's [VS 2022 redistribution list](https://learn.microsoft.com/visualstudio/releases/2022/redistribution)
 permits the specified unmodified runtime files subject to its license terms.
