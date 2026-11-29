@@ -668,5 +668,82 @@
   "comparisonPackagePolicy": "Keskihinta = rivialennusten jälkeinen ostosumma / tarkistettu ostomäärä. Kappaleina ostettujen pakkausten määrä muunnetaan kg-, l- tai kpl-määräksi kuitille tallennetun tuoteversion pakkauskoon avulla. Nykyinen pakkauskoko ei muuta aiempia ostoja eikä korvaa puuttuvaa ostomäärää. Palautukset, puuttuvat määrät/pakkauskoot ja negatiiviset nettohinnat jäävät hintavertailusta pois. Pantit, kuittialennukset ja oikaisut eivät sisälly hintoihin.",
   "comparisonObservationPolicy": "Hinnat perustuvat omiin kirjattuihin ostoihisi, eivät toimipisteiden tämänhetkisiin hintatarjouksiin. Eri toimipisteiden ostot voivat olla eri päiviltä. Pisteet näyttävät enintään 24 yhteisen kalenterijakson keskihinnat; tyhjien jaksojen yli ei piirretä viivaa. Napauta kaaviota nähdäksesi jakson luvut tai toimipistettä avataksesi sen tuotteiden ostohistorian.",
   "comparisonScale": "Asteikko",
-  "comparisonNextInterval": "Seuraava aikajakso"
+  "comparisonNextInterval": "Seuraava aikajakso",
+  "conflictsTitle": "Ratkaise ristiriidat",
+  "conflictsSummary": "Ratkaistavia ristiriitoja: {cases}. Koosteista puuttuvia kuitteja: {receipts}.",
+  "@conflictsSummary": {
+    "placeholders": {
+      "cases": {
+        "type": "int"
+      },
+      "receipts": {
+        "type": "int"
+      }
+    }
+  },
+  "conflictsLoadFailed": "Ristiriitojen tarkistus epäonnistui. Yritä uudelleen.",
+  "conflictsNotice": "Samaa tietoa on muutettu eri laitteilla. Vertaa vaihtoehtoja ja valitse säilytettävä versio. Muut vaihtoehdot jäävät historiaan. Ristiriitaisia kuitteja ei lasketa koosteisiin ennen ratkaisua. Kommenttia ei tarvita.",
+  "conflictsKeep": "Säilytä tämä versio",
+  "conflictsUseAlias": "Käytä tätä liitosta",
+  "conflictsConfirmDeletion": "Vahvista tämä poisto",
+  "conflictsDelete": "Poista kuitti",
+  "conflictsDeleteNotice": "Poista kuitti koosteista riippumatta siitä, kumpaa versiota säilyttäisit. Kaikki versiot jäävät historiaan.",
+  "conflictsStale": "Vaihtoehdot ovat muuttuneet. Vertaa päivitettyjä versioita ja valitse uudelleen.",
+  "conflictsDependency": "Ratkaise ensin tähän kuittiin tai nimeen liittyvä tuoteristiriita.",
+  "conflictsSaveFailed": "Valinnan tallennusta ei voitu varmistaa. Yritä tallentaa sama valinta uudelleen.",
+  "conflictsRetry": "Yritä samaa valintaa uudelleen",
+  "conflictsRemaining": "Jäljellä: {count}",
+  "@conflictsRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "conflictsEmpty": "Kaikki ristiriidat on ratkaistu.",
+  "conflictsVersion": "Vaihtoehto {number}",
+  "@conflictsVersion": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "conflictsOrigin": "Laite {device}, versio {sequence}",
+  "@conflictsOrigin": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "sequence": {
+        "type": "String"
+      }
+    }
+  },
+  "conflictsChanged": "Muutosaika (UTC): {time}",
+  "@conflictsChanged": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "conflictsDeleted": "Kuitti on poistettu tässä versiossa.",
+  "conflictsReceipt": "Kuitti",
+  "conflictsAlias": "Tuotteen tunnistusnimi",
+  "conflictsAliasNotice": "Sama tunnistusnimi on liitetty useaan tuotteeseen. Valitse käytettävä liitos. Muut liitokset poistetaan käytöstä.",
+  "conflictsAliasActive": "Liitos käytössä",
+  "conflictsAliasInactive": "Liitos pois käytöstä",
+  "conflictsBackup": "Varmuuskopio sisältää {count} ristiriitaista tai niistä riippuvaa tietuetta. Ratkaise ristiriidat palautuksen jälkeen; niihin liittyvät kuitit puuttuvat koosteista siihen asti.",
+  "@conflictsBackup": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "conflictsDetails": "Versiotiedot",
+  "conflictsProduct": "Tuote",
+  "conflictsComparisonGroup": "Vertailuryhmä",
+  "conflictsCancel": "Peruuta"
 }

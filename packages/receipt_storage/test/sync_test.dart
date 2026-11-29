@@ -262,7 +262,7 @@ void main() {
     expect((await b.history()).single.document.snapshot.id, id(20));
   });
 
-  test('concurrent receipt edits and delete/edit stop the entire batch and keep both candidates', () async {
+  test('concurrent receipt edits and delete/edit persist both candidates without totals', () async {
     await h.repository.saveManual(command(snapshot()));
     final b = await clone();
     final base = (await h.repository.history()).single;
@@ -289,21 +289,11 @@ void main() {
         at: 1,
       ),
     );
-    final beforeA = await contents(h.repository),
-        beforeB = await contents(b),
-        beforeState = await state(b);
     final batch = await h.repository.exportSyncBatch(await b.syncState());
-    await expectLater(
-      b.applySyncBatch(batch),
-      throwsA(
-        isA<SyncRejection>()
-            .having((e) => e.code, 'code', 'syncConflict')
-            .having((e) => e.conflicts.single.localEntityId, 'entity', id(1)),
-      ),
-    );
-    expect(await contents(b), beforeB);
-    expect(await state(b), beforeState);
-    expect(await contents(h.repository), beforeA);
+    expect((await b.applySyncBatch(batch)).unresolvedCases, 1);
+    expect(await b.history(), isEmpty);
+    expect((await b.conflicts()).cases.single.candidates, hasLength(2));
+    expect((await b.spendingSummary()).totals.receiptCount, 0);
     final pc = (await h.repository.history()).single;
     await h.repository.deleteReceipt(
       ReceiptDeletionChecks(
@@ -313,14 +303,15 @@ void main() {
         receiptReviewed: true,
       ).confirm(deletedAtMs: BigInt.from(2000000), appVersion: 'sync-test'),
     );
-    await expectLater(transfer(h.repository, b), rejected('syncConflict'));
+    await transfer(h.repository, b);
+    expect(await b.history(), isEmpty);
     expect(
-      (await b.history()).single.document.snapshot.items.single.name,
-      'PHONE EDIT',
+      (await b.conflicts()).cases.single.candidates.where((c) => c.deleted),
+      hasLength(1),
     );
   });
 
-  test('one conflict rolls back preceding receipt/catalog changes and duplicate replacement', () async {
+  test('one conflict retains preceding receipt/catalog changes and duplicate replacement', () async {
     await h.repository.saveManual(command(snapshot()));
     final b = await clone();
     final base = (await h.repository.history()).single;
@@ -349,15 +340,11 @@ void main() {
         receiptReviewed: true,
       ).confirm(deletedAtMs: BigInt.from(2000), appVersion: 'sync-test'),
     );
-    final before = await contents(b), beforeState = await state(b);
-    await expectLater(
-      transfer(h.repository, b, limit: 128),
-      rejected('syncConflict'),
-    );
-    expect(await contents(b), before);
-    expect(await state(b), beforeState);
-    expect(await b.read(replacement.document.snapshot.id), isNull);
-    expect(await b.products(branch.id), isEmpty);
+    await transfer(h.repository, b, limit: 128);
+    expect((await b.conflictStatus()).cases, 1);
+    expect(await b.read(id(1)), isNull);
+    expect(await b.read(replacement.document.snapshot.id), isNotNull);
+    expect(await b.products(branch.id), hasLength(1));
   });
 
   test('catalog concurrent edits are explicit conflicts', () async {
@@ -377,7 +364,9 @@ void main() {
       productDocument(branch, name: 'PHONE NAME', head: original.revision),
       mutationId: id(102),
     );
-    await expectLater(transfer(h.repository, b), rejected('syncConflict'));
+    await transfer(h.repository, b);
+    expect((await b.conflictStatus()).cases, 1);
+    expect(await b.products(branch.id), isEmpty);
   });
 
   test(
@@ -399,19 +388,11 @@ void main() {
         aliasDocument(branch, product.revision, number: 30),
         mutationId: id(31),
       );
-      final before = await contents(b);
-      await expectLater(
-        transfer(h.repository, b),
-        throwsA(
-          isA<SyncRejection>().having(
-            (e) => e.conflicts.single.aliasCollision,
-            'alias collision',
-            isTrue,
-          ),
-        ),
-      );
-      expect(await contents(b), before);
-      await expectLater(transfer(b, h.repository), rejected('syncConflict'));
+      await transfer(h.repository, b);
+      expect((await b.conflicts()).cases.single.aliasCollision, isTrue);
+      expect(await b.aliases(branch.id, activeOnly: true), isEmpty);
+      await transfer(b, h.repository);
+      expect(await contents(b), await contents(h.repository));
     },
   );
 

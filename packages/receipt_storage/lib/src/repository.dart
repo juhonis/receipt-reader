@@ -16,6 +16,8 @@ part 'integrity.dart';
 part 'backup.dart';
 part 'event_replay.dart';
 part 'sync.dart';
+part 'conflicts.dart';
+part 'conflict_graph.dart';
 part 'catalog.dart';
 part 'purchases.dart';
 part 'product_comparison.dart';
@@ -138,7 +140,9 @@ final class ReceiptRepository {
   }
 
   Future<List<ReceiptBranch>> branches() => _guard(() async {
-    final rows = await _rows('SELECT * FROM stores ORDER BY display_name, id');
+    final rows = await _rows(
+      "SELECT * FROM stores WHERE NOT EXISTS (SELECT 1 FROM sync_conflicts c WHERE c.entity_kind = 'store' AND c.entity_id = stores.id) ORDER BY display_name, id",
+    );
     return List.unmodifiable(rows.map(_branch));
   });
 
@@ -218,6 +222,7 @@ final class ReceiptRepository {
       _guard(() => _db.transaction(() => _read(id)));
 
   Future<StoredReceipt?> _read(DurableId id) async {
+    if (await _hasConflict('receipt', id)) return null;
     final rows = await _rows('SELECT * FROM receipts WHERE id = ?', [id.value]);
     if (rows.isEmpty) return null;
     final receipt = rows.single;
@@ -244,11 +249,15 @@ final class ReceiptRepository {
       'SELECT * FROM change_log WHERE origin_device_id = ? AND origin_seq = ?',
       [revision.origin.value, revision.sequence.toInt()],
     );
+    final payload =
+        events.length == 1 && events.single['operation'] == 'resolution'
+        ? (await _effectiveEvent(revision)).payload
+        : events.singleOrNull?['payload'];
     _check(
       events.length == 1 &&
           events.single['entity_kind'] == 'receipt' &&
           events.single['entity_id'] == id.value &&
-          events.single['payload'] == review['canonical_document'],
+          payload == review['canonical_document'],
       'receiptEvent',
     );
     _check(
@@ -279,6 +288,7 @@ final class ReceiptRepository {
       _guard(() => _db.transaction(() => _readDeleted(id)));
 
   Future<DeletedReceipt?> _readDeleted(DurableId id) async {
+    if (await _hasConflict('receipt', id)) return null;
     final rows = await _rows('SELECT * FROM receipts WHERE id = ?', [id.value]);
     if (rows.isEmpty || rows.single['is_deleted'] != 1) return null;
     final receipt = rows.single, revision = _revision(rows.single);
@@ -290,16 +300,19 @@ final class ReceiptRepository {
       events.length == 1 &&
           events.single['entity_kind'] == 'receipt' &&
           events.single['entity_id'] == id.value &&
-          events.single['operation'] == 'tombstone',
+          ['tombstone', 'resolution'].contains(events.single['operation']),
       'tombstoneEvent',
     );
     final tombstone = ReceiptTombstoneCodec.decode(
-      events.single['payload']! as String,
+      events.single['operation'] == 'resolution'
+          ? (await _effectiveEvent(revision)).payload
+          : events.single['payload']! as String,
     );
     _check(
       tombstone.receiptId == id &&
-          tombstone.deletedAtMs ==
-              BigInt.from(events.single['audit_at_ms']! as int),
+          (events.single['operation'] == 'resolution' ||
+              tombstone.deletedAtMs ==
+                  BigInt.from(events.single['audit_at_ms']! as int)),
       'tombstonePayload',
     );
     _check(
@@ -325,13 +338,15 @@ final class ReceiptRepository {
 
   Future<SaveResult> deleteReceipt(ReviewedReceiptDeletion command) => _guard(
     () => _db.transaction(() async {
+      if (await _needsGraphAudit()) await _verifyIntegrity();
       final json = ReceiptTombstoneCodec.encode(command.tombstone);
       final tombstone = ReceiptTombstoneCodec.decode(json);
       final id = tombstone.receiptId;
       _check(
-        (await _rows('SELECT 1 FROM catalog_mutations WHERE mutation_id = ?', [
-          command.mutationId.value,
-        ])).isEmpty,
+        (await _rows(
+          'SELECT 1 FROM catalog_mutations WHERE mutation_id = ? UNION ALL SELECT 1 FROM conflict_mutations WHERE mutation_id = ?',
+          [command.mutationId.value, command.mutationId.value],
+        )).isEmpty,
         'mutationIdentityReused',
       );
       final retry = await _rows(
@@ -361,6 +376,7 @@ final class ReceiptRepository {
         );
         return SaveResult(revision, replayed: true);
       }
+      _check(!await _hasConflict('receipt', id), 'syncConflict');
       final current = await _read(id);
       _check(
         current != null &&
@@ -474,6 +490,7 @@ final class ReceiptRepository {
 
   Future<SaveResult> _save(ReviewedReceipt command, String source) => _guard(
     () => _db.transaction(() async {
+      if (await _needsGraphAudit()) await _verifyIntegrity();
       _check(command.document.review.source == source, 'unsupportedSource');
       // Re-parse the immutable command at the storage boundary, under its policy.
       final json = ReceiptDocumentCodec.encode(command.document);
@@ -481,9 +498,10 @@ final class ReceiptRepository {
       final snapshot = document.snapshot;
       final digest = document.sha256Hex;
       _check(
-        (await _rows('SELECT 1 FROM catalog_mutations WHERE mutation_id = ?', [
-          command.mutationId.value,
-        ])).isEmpty,
+        (await _rows(
+          'SELECT 1 FROM catalog_mutations WHERE mutation_id = ? UNION ALL SELECT 1 FROM conflict_mutations WHERE mutation_id = ?',
+          [command.mutationId.value, command.mutationId.value],
+        )).isEmpty,
         'mutationIdentityReused',
       );
       final retry = await _rows(
@@ -510,6 +528,13 @@ final class ReceiptRepository {
           'retryEvent',
         );
         return SaveResult(revision, replayed: true);
+      }
+      _check(!await _hasConflict('receipt', snapshot.id), 'syncConflict');
+      _check(!await _hasConflict('store', snapshot.branch.id), 'syncConflict');
+      for (final row in snapshot.items) {
+        if (row.product case final link?) {
+          _check(!await _hasConflict('product', link.id), 'syncConflict');
+        }
       }
       final current = await _read(snapshot.id);
       _check(
@@ -928,7 +953,7 @@ String _eventJson(
       .map((v) => {'origin': v.origin.value, 'sequence': v.sequence.toString()})
       .toList();
   return jsonEncode({
-    'event_version': '1',
+    'event_version': operation == 'resolution' ? '2' : '1',
     'dataset_id': dataset.value,
     'origin': revision.origin.value,
     'sequence': revision.sequence.toString(),
@@ -946,9 +971,11 @@ String _eventJson(
   });
 }
 
-int _eventPayloadVersion(String kind, String payload) => kind == 'product'
-    ? int.parse((jsonDecode(payload) as Map)['payload_version'] as String)
-    : 1;
+int _eventPayloadVersion(String kind, String payload) {
+  final data = jsonDecode(payload) as Map;
+  if (data['resolution_version'] == '1') return 4;
+  return kind == 'product' ? int.parse(data['payload_version'] as String) : 1;
+}
 
 Map<String, Object?> _receiptFields(
   ReceiptDocument document,

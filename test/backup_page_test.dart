@@ -12,6 +12,8 @@ import 'package:receipt_storage/receipt_storage.dart';
 import 'support/fake_store.dart';
 
 class _Store extends FakeStore implements BackupService {
+  _Store({this.conflictCount = 0});
+  final int conflictCount;
   @override
   bool datasetAvailable = true;
   @override
@@ -19,10 +21,11 @@ class _Store extends FakeStore implements BackupService {
   int exports = 0, prepares = 0, activations = 0, discarded = 0, previous = 0;
   String? failure;
   Future<void>? gate;
-  final candidate = BackupCandidate(
+  late final candidate = BackupCandidate(
     receipts: 3,
     deleted: 1,
     events: 8,
+    conflicts: conflictCount,
     token: Object(),
   );
   final tokens = <BackupCandidate>[];
@@ -212,11 +215,12 @@ void main() {
   testWidgets(
     'validated preview requires explicit review before replacing the dataset',
     (tester) async {
-      final store = _Store();
+      final store = _Store(conflictCount: 2);
       await _open(tester, store, _Files());
       await password(tester);
       await tap(tester, 'backup-import');
       expect(find.textContaining('Kuitteja: 3'), findsOneWidget);
+      expect(find.byKey(const Key('backup-conflicts')), findsOneWidget);
       expect(
         tester
             .widget<FilledButton>(find.byKey(const Key('backup-activate')))

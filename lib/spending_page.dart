@@ -5,6 +5,7 @@ import 'package:receipt_storage/receipt_storage.dart';
 
 import 'l10n/generated/app_localizations.dart';
 import 'local_store.dart';
+import 'conflict_notice.dart';
 import 'spending_service.dart';
 import 'history_filter_dialog.dart';
 import 'receipt_format.dart';
@@ -79,6 +80,11 @@ class _SpendingPageState extends State<SpendingPage> {
       body: SafeArea(
         child: Column(
           children: [
+            ConflictNotice(
+              store: widget.store,
+              refreshToken: _result,
+              onChanged: _reload,
+            ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(

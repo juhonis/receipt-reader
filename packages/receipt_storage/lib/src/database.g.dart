@@ -390,7 +390,7 @@ class ChangeLog extends Table with TableInfo<ChangeLog, ChangeLogData> {
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL CHECK (payload_version = 1 OR(payload_version IN (2, 3) AND entity_kind = \'product\'))',
+    $customConstraints: 'NOT NULL CHECK (payload_version IN (1, 4) OR(payload_version IN (2, 3) AND entity_kind = \'product\'))',
   );
   static const VerificationMeta _operationMeta = const VerificationMeta(
     'operation',
@@ -401,7 +401,7 @@ class ChangeLog extends Table with TableInfo<ChangeLog, ChangeLogData> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL CHECK (operation IN (\'snapshot\', \'tombstone\') AND(operation <> \'tombstone\' OR entity_kind = \'receipt\'))',
+    $customConstraints: 'NOT NULL CHECK (operation IN (\'snapshot\', \'tombstone\', \'resolution\') AND(operation <> \'tombstone\' OR entity_kind = \'receipt\')AND((operation = \'resolution\')=(payload_version = 4)))',
   );
   static const VerificationMeta _payloadMeta = const VerificationMeta(
     'payload',
@@ -478,7 +478,7 @@ class ChangeLog extends Table with TableInfo<ChangeLog, ChangeLogData> {
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL CHECK (mutation_count IN (1, 2))',
+    $customConstraints: 'NOT NULL CHECK (mutation_count BETWEEN 1 AND 32)',
   );
   @override
   List<GeneratedColumn> get $columns => [
@@ -2211,6 +2211,679 @@ class EntityHeadsCompanion extends UpdateCompanion<EntityHead> {
           ..write('entityId: $entityId, ')
           ..write('originDeviceId: $originDeviceId, ')
           ..write('originSeq: $originSeq, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class SyncConflicts extends Table with TableInfo<SyncConflicts, SyncConflict> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  SyncConflicts(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _entityKindMeta = const VerificationMeta(
+    'entityKind',
+  );
+  late final GeneratedColumn<String> entityKind = GeneratedColumn<String>(
+    'entity_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (entity_kind IN (\'store\', \'receipt\', \'product\', \'alias\'))',
+  );
+  static const VerificationMeta _entityIdMeta = const VerificationMeta(
+    'entityId',
+  );
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+    'entity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _groupKeyMeta = const VerificationMeta(
+    'groupKey',
+  );
+  late final GeneratedColumn<String> groupKey = GeneratedColumn<String>(
+    'group_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _reasonsMeta = const VerificationMeta(
+    'reasons',
+  );
+  late final GeneratedColumn<int> reasons = GeneratedColumn<int>(
+    'reasons',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (reasons BETWEEN 1 AND 7)',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    entityKind,
+    entityId,
+    groupKey,
+    reasons,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_conflicts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncConflict> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('entity_kind')) {
+      context.handle(
+        _entityKindMeta,
+        entityKind.isAcceptableOrUnknown(data['entity_kind']!, _entityKindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityKindMeta);
+    }
+    if (data.containsKey('entity_id')) {
+      context.handle(
+        _entityIdMeta,
+        entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityIdMeta);
+    }
+    if (data.containsKey('group_key')) {
+      context.handle(
+        _groupKeyMeta,
+        groupKey.isAcceptableOrUnknown(data['group_key']!, _groupKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_groupKeyMeta);
+    }
+    if (data.containsKey('reasons')) {
+      context.handle(
+        _reasonsMeta,
+        reasons.isAcceptableOrUnknown(data['reasons']!, _reasonsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reasonsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {entityKind, entityId};
+  @override
+  SyncConflict map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncConflict(
+      entityKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_kind'],
+      )!,
+      entityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_id'],
+      )!,
+      groupKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_key'],
+      )!,
+      reasons: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reasons'],
+      )!,
+    );
+  }
+
+  @override
+  SyncConflicts createAlias(String alias) {
+    return SyncConflicts(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY(entity_kind, entity_id)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class SyncConflict extends DataClass implements Insertable<SyncConflict> {
+  final String entityKind;
+  final String entityId;
+  final String groupKey;
+  final int reasons;
+  const SyncConflict({
+    required this.entityKind,
+    required this.entityId,
+    required this.groupKey,
+    required this.reasons,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['entity_kind'] = Variable<String>(entityKind);
+    map['entity_id'] = Variable<String>(entityId);
+    map['group_key'] = Variable<String>(groupKey);
+    map['reasons'] = Variable<int>(reasons);
+    return map;
+  }
+
+  SyncConflictsCompanion toCompanion(bool nullToAbsent) {
+    return SyncConflictsCompanion(
+      entityKind: Value(entityKind),
+      entityId: Value(entityId),
+      groupKey: Value(groupKey),
+      reasons: Value(reasons),
+    );
+  }
+
+  factory SyncConflict.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncConflict(
+      entityKind: serializer.fromJson<String>(json['entity_kind']),
+      entityId: serializer.fromJson<String>(json['entity_id']),
+      groupKey: serializer.fromJson<String>(json['group_key']),
+      reasons: serializer.fromJson<int>(json['reasons']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'entity_kind': serializer.toJson<String>(entityKind),
+      'entity_id': serializer.toJson<String>(entityId),
+      'group_key': serializer.toJson<String>(groupKey),
+      'reasons': serializer.toJson<int>(reasons),
+    };
+  }
+
+  SyncConflict copyWith({
+    String? entityKind,
+    String? entityId,
+    String? groupKey,
+    int? reasons,
+  }) => SyncConflict(
+    entityKind: entityKind ?? this.entityKind,
+    entityId: entityId ?? this.entityId,
+    groupKey: groupKey ?? this.groupKey,
+    reasons: reasons ?? this.reasons,
+  );
+  SyncConflict copyWithCompanion(SyncConflictsCompanion data) {
+    return SyncConflict(
+      entityKind: data.entityKind.present
+          ? data.entityKind.value
+          : this.entityKind,
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      groupKey: data.groupKey.present ? data.groupKey.value : this.groupKey,
+      reasons: data.reasons.present ? data.reasons.value : this.reasons,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncConflict(')
+          ..write('entityKind: $entityKind, ')
+          ..write('entityId: $entityId, ')
+          ..write('groupKey: $groupKey, ')
+          ..write('reasons: $reasons')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(entityKind, entityId, groupKey, reasons);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncConflict &&
+          other.entityKind == this.entityKind &&
+          other.entityId == this.entityId &&
+          other.groupKey == this.groupKey &&
+          other.reasons == this.reasons);
+}
+
+class SyncConflictsCompanion extends UpdateCompanion<SyncConflict> {
+  final Value<String> entityKind;
+  final Value<String> entityId;
+  final Value<String> groupKey;
+  final Value<int> reasons;
+  final Value<int> rowid;
+  const SyncConflictsCompanion({
+    this.entityKind = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.groupKey = const Value.absent(),
+    this.reasons = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncConflictsCompanion.insert({
+    required String entityKind,
+    required String entityId,
+    required String groupKey,
+    required int reasons,
+    this.rowid = const Value.absent(),
+  }) : entityKind = Value(entityKind),
+       entityId = Value(entityId),
+       groupKey = Value(groupKey),
+       reasons = Value(reasons);
+  static Insertable<SyncConflict> custom({
+    Expression<String>? entityKind,
+    Expression<String>? entityId,
+    Expression<String>? groupKey,
+    Expression<int>? reasons,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (entityKind != null) 'entity_kind': entityKind,
+      if (entityId != null) 'entity_id': entityId,
+      if (groupKey != null) 'group_key': groupKey,
+      if (reasons != null) 'reasons': reasons,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncConflictsCompanion copyWith({
+    Value<String>? entityKind,
+    Value<String>? entityId,
+    Value<String>? groupKey,
+    Value<int>? reasons,
+    Value<int>? rowid,
+  }) {
+    return SyncConflictsCompanion(
+      entityKind: entityKind ?? this.entityKind,
+      entityId: entityId ?? this.entityId,
+      groupKey: groupKey ?? this.groupKey,
+      reasons: reasons ?? this.reasons,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (entityKind.present) {
+      map['entity_kind'] = Variable<String>(entityKind.value);
+    }
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (groupKey.present) {
+      map['group_key'] = Variable<String>(groupKey.value);
+    }
+    if (reasons.present) {
+      map['reasons'] = Variable<int>(reasons.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncConflictsCompanion(')
+          ..write('entityKind: $entityKind, ')
+          ..write('entityId: $entityId, ')
+          ..write('groupKey: $groupKey, ')
+          ..write('reasons: $reasons, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class ConflictMutations extends Table
+    with TableInfo<ConflictMutations, ConflictMutation> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  ConflictMutations(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _mutationIdMeta = const VerificationMeta(
+    'mutationId',
+  );
+  late final GeneratedColumn<String> mutationId = GeneratedColumn<String>(
+    'mutation_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _commandSha256Meta = const VerificationMeta(
+    'commandSha256',
+  );
+  late final GeneratedColumn<String> commandSha256 = GeneratedColumn<String>(
+    'command_sha256',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (length(command_sha256) = 64 AND command_sha256 NOT GLOB \'*[^0-9a-f]*\')',
+  );
+  static const VerificationMeta _resultOriginMeta = const VerificationMeta(
+    'resultOrigin',
+  );
+  late final GeneratedColumn<String> resultOrigin = GeneratedColumn<String>(
+    'result_origin',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _resultSeqMeta = const VerificationMeta(
+    'resultSeq',
+  );
+  late final GeneratedColumn<int> resultSeq = GeneratedColumn<int>(
+    'result_seq',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    mutationId,
+    commandSha256,
+    resultOrigin,
+    resultSeq,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'conflict_mutations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ConflictMutation> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('mutation_id')) {
+      context.handle(
+        _mutationIdMeta,
+        mutationId.isAcceptableOrUnknown(data['mutation_id']!, _mutationIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_mutationIdMeta);
+    }
+    if (data.containsKey('command_sha256')) {
+      context.handle(
+        _commandSha256Meta,
+        commandSha256.isAcceptableOrUnknown(
+          data['command_sha256']!,
+          _commandSha256Meta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_commandSha256Meta);
+    }
+    if (data.containsKey('result_origin')) {
+      context.handle(
+        _resultOriginMeta,
+        resultOrigin.isAcceptableOrUnknown(
+          data['result_origin']!,
+          _resultOriginMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_resultOriginMeta);
+    }
+    if (data.containsKey('result_seq')) {
+      context.handle(
+        _resultSeqMeta,
+        resultSeq.isAcceptableOrUnknown(data['result_seq']!, _resultSeqMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_resultSeqMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {mutationId};
+  @override
+  ConflictMutation map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ConflictMutation(
+      mutationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mutation_id'],
+      )!,
+      commandSha256: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}command_sha256'],
+      )!,
+      resultOrigin: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}result_origin'],
+      )!,
+      resultSeq: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}result_seq'],
+      )!,
+    );
+  }
+
+  @override
+  ConflictMutations createAlias(String alias) {
+    return ConflictMutations(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  List<String> get customConstraints => const [
+    'FOREIGN KEY(result_origin, result_seq)REFERENCES change_log(origin_device_id, origin_seq)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class ConflictMutation extends DataClass
+    implements Insertable<ConflictMutation> {
+  final String mutationId;
+  final String commandSha256;
+  final String resultOrigin;
+  final int resultSeq;
+  const ConflictMutation({
+    required this.mutationId,
+    required this.commandSha256,
+    required this.resultOrigin,
+    required this.resultSeq,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['mutation_id'] = Variable<String>(mutationId);
+    map['command_sha256'] = Variable<String>(commandSha256);
+    map['result_origin'] = Variable<String>(resultOrigin);
+    map['result_seq'] = Variable<int>(resultSeq);
+    return map;
+  }
+
+  ConflictMutationsCompanion toCompanion(bool nullToAbsent) {
+    return ConflictMutationsCompanion(
+      mutationId: Value(mutationId),
+      commandSha256: Value(commandSha256),
+      resultOrigin: Value(resultOrigin),
+      resultSeq: Value(resultSeq),
+    );
+  }
+
+  factory ConflictMutation.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ConflictMutation(
+      mutationId: serializer.fromJson<String>(json['mutation_id']),
+      commandSha256: serializer.fromJson<String>(json['command_sha256']),
+      resultOrigin: serializer.fromJson<String>(json['result_origin']),
+      resultSeq: serializer.fromJson<int>(json['result_seq']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'mutation_id': serializer.toJson<String>(mutationId),
+      'command_sha256': serializer.toJson<String>(commandSha256),
+      'result_origin': serializer.toJson<String>(resultOrigin),
+      'result_seq': serializer.toJson<int>(resultSeq),
+    };
+  }
+
+  ConflictMutation copyWith({
+    String? mutationId,
+    String? commandSha256,
+    String? resultOrigin,
+    int? resultSeq,
+  }) => ConflictMutation(
+    mutationId: mutationId ?? this.mutationId,
+    commandSha256: commandSha256 ?? this.commandSha256,
+    resultOrigin: resultOrigin ?? this.resultOrigin,
+    resultSeq: resultSeq ?? this.resultSeq,
+  );
+  ConflictMutation copyWithCompanion(ConflictMutationsCompanion data) {
+    return ConflictMutation(
+      mutationId: data.mutationId.present
+          ? data.mutationId.value
+          : this.mutationId,
+      commandSha256: data.commandSha256.present
+          ? data.commandSha256.value
+          : this.commandSha256,
+      resultOrigin: data.resultOrigin.present
+          ? data.resultOrigin.value
+          : this.resultOrigin,
+      resultSeq: data.resultSeq.present ? data.resultSeq.value : this.resultSeq,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ConflictMutation(')
+          ..write('mutationId: $mutationId, ')
+          ..write('commandSha256: $commandSha256, ')
+          ..write('resultOrigin: $resultOrigin, ')
+          ..write('resultSeq: $resultSeq')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(mutationId, commandSha256, resultOrigin, resultSeq);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ConflictMutation &&
+          other.mutationId == this.mutationId &&
+          other.commandSha256 == this.commandSha256 &&
+          other.resultOrigin == this.resultOrigin &&
+          other.resultSeq == this.resultSeq);
+}
+
+class ConflictMutationsCompanion extends UpdateCompanion<ConflictMutation> {
+  final Value<String> mutationId;
+  final Value<String> commandSha256;
+  final Value<String> resultOrigin;
+  final Value<int> resultSeq;
+  final Value<int> rowid;
+  const ConflictMutationsCompanion({
+    this.mutationId = const Value.absent(),
+    this.commandSha256 = const Value.absent(),
+    this.resultOrigin = const Value.absent(),
+    this.resultSeq = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ConflictMutationsCompanion.insert({
+    required String mutationId,
+    required String commandSha256,
+    required String resultOrigin,
+    required int resultSeq,
+    this.rowid = const Value.absent(),
+  }) : mutationId = Value(mutationId),
+       commandSha256 = Value(commandSha256),
+       resultOrigin = Value(resultOrigin),
+       resultSeq = Value(resultSeq);
+  static Insertable<ConflictMutation> custom({
+    Expression<String>? mutationId,
+    Expression<String>? commandSha256,
+    Expression<String>? resultOrigin,
+    Expression<int>? resultSeq,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (mutationId != null) 'mutation_id': mutationId,
+      if (commandSha256 != null) 'command_sha256': commandSha256,
+      if (resultOrigin != null) 'result_origin': resultOrigin,
+      if (resultSeq != null) 'result_seq': resultSeq,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ConflictMutationsCompanion copyWith({
+    Value<String>? mutationId,
+    Value<String>? commandSha256,
+    Value<String>? resultOrigin,
+    Value<int>? resultSeq,
+    Value<int>? rowid,
+  }) {
+    return ConflictMutationsCompanion(
+      mutationId: mutationId ?? this.mutationId,
+      commandSha256: commandSha256 ?? this.commandSha256,
+      resultOrigin: resultOrigin ?? this.resultOrigin,
+      resultSeq: resultSeq ?? this.resultSeq,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (mutationId.present) {
+      map['mutation_id'] = Variable<String>(mutationId.value);
+    }
+    if (commandSha256.present) {
+      map['command_sha256'] = Variable<String>(commandSha256.value);
+    }
+    if (resultOrigin.present) {
+      map['result_origin'] = Variable<String>(resultOrigin.value);
+    }
+    if (resultSeq.present) {
+      map['result_seq'] = Variable<int>(resultSeq.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ConflictMutationsCompanion(')
+          ..write('mutationId: $mutationId, ')
+          ..write('commandSha256: $commandSha256, ')
+          ..write('resultOrigin: $resultOrigin, ')
+          ..write('resultSeq: $resultSeq, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -8455,6 +9128,16 @@ abstract class _$ReceiptDatabase extends GeneratedDatabase {
     'entity_heads_revision',
     'CREATE INDEX entity_heads_revision ON entity_heads (origin_device_id, origin_seq)',
   );
+  late final SyncConflicts syncConflicts = SyncConflicts(this);
+  late final ConflictMutations conflictMutations = ConflictMutations(this);
+  late final Trigger conflictMutationsNoUpdate = Trigger(
+    'CREATE TRIGGER conflict_mutations_no_update BEFORE UPDATE ON conflict_mutations BEGIN SELECT RAISE (ABORT, \'immutable_mutation\');END',
+    'conflict_mutations_no_update',
+  );
+  late final Trigger conflictMutationsNoDelete = Trigger(
+    'CREATE TRIGGER conflict_mutations_no_delete BEFORE DELETE ON conflict_mutations BEGIN SELECT RAISE (ABORT, \'immutable_mutation\');END',
+    'conflict_mutations_no_delete',
+  );
   late final Stores stores = Stores(this);
   late final Index storesRevision = Index(
     'stores_revision',
@@ -8560,6 +9243,10 @@ abstract class _$ReceiptDatabase extends GeneratedDatabase {
     eventDependenciesNoDelete,
     entityHeads,
     entityHeadsRevision,
+    syncConflicts,
+    conflictMutations,
+    conflictMutationsNoUpdate,
+    conflictMutationsNoDelete,
     stores,
     storesRevision,
     receipts,
@@ -8630,6 +9317,20 @@ abstract class _$ReceiptDatabase extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'event_dependencies',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'conflict_mutations',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'conflict_mutations',
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [],

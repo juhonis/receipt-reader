@@ -27,7 +27,7 @@ class ReceiptDatabase extends _$ReceiptDatabase {
   }
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   Future<void> createInitialSchema(Migrator migrator) => migrator.createAll();
 
@@ -79,16 +79,27 @@ class ReceiptDatabase extends _$ReceiptDatabase {
     await migrator.alterTable(TableMigration(changeLog));
   }
 
+  Future<void> upgradeConflicts(Migrator m) async {
+    await m.alterTable(TableMigration(changeLog));
+    await m.createTable(syncConflicts);
+    await m.createTable(conflictMutations);
+    for (final entity in allSchemaEntities.where(
+      (e) => e is! TableInfo && e.entityName.startsWith('conflict_mutations_'),
+    )) {
+      await m.create(entity);
+    }
+  }
+
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => transaction(() async {
       await createInitialSchema(m);
       // Keep schema and version atomic, including a crash before Drift's own
       // redundant version assignment after this callback returns.
-      await customStatement('PRAGMA user_version = 9');
+      await customStatement('PRAGMA user_version = 10');
     }),
     onUpgrade: (m, from, to) async {
-      if ((from < 1 || from > 8) || to != 9) {
+      if ((from < 1 || from > 9) || to != 10) {
         throw StateError('unsupported_schema');
       }
       await customStatement('PRAGMA foreign_keys = OFF');
@@ -97,14 +108,15 @@ class ReceiptDatabase extends _$ReceiptDatabase {
           if (from < 3) await upgradeTombstones(m);
           if (from < 4) await upgradeCatalog(m);
           if (from < 5) await upgradeProductLinks(m);
-          await upgradeReviewPolicy(m);
+          if (from < 9) await upgradeReviewPolicy(m);
           if (from < 9) await upgradeProductCategories(m);
+          await upgradeConflicts(m);
           if ((await customSelect(
             'PRAGMA foreign_key_check',
           ).get()).isNotEmpty) {
             throw StateError('migration_foreign_keys');
           }
-          await customStatement('PRAGMA user_version = 9');
+          await customStatement('PRAGMA user_version = 10');
         });
       } finally {
         await customStatement('PRAGMA foreign_keys = ON');
@@ -126,7 +138,7 @@ class ReceiptDatabase extends _$ReceiptDatabase {
 void configureSqlite(sqlite.Database database) {
   // Reject future databases before Drift can run any version migration.
   if ((database.select('PRAGMA user_version').single['user_version'] as int) >
-      9) {
+      10) {
     throw StateError('unsupported_schema');
   }
   database.execute('PRAGMA foreign_keys = ON');

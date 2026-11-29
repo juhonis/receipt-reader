@@ -5,6 +5,7 @@ import 'package:receipt_storage/receipt_storage.dart';
 
 import 'l10n/generated/app_localizations.dart';
 import 'local_store.dart';
+import 'conflict_notice.dart';
 import 'catalog_service.dart';
 import 'product_picker.dart';
 import 'history_filter_dialog.dart';
@@ -140,6 +141,11 @@ class _HistoryPageState extends State<HistoryPage> {
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
+                ConflictNotice(
+                  store: widget.store,
+                  refreshToken: _generation,
+                  onChanged: () => _load(refresh: true),
+                ),
                 Text(s.historyNotice),
                 TextSearchField(
                   key: ValueKey(_searchReset),

@@ -79,9 +79,11 @@ extension ProductCatalog on ReceiptRepository {
     final table = alias ? 'product_aliases' : 'products';
     final name = alias ? 'normalized_name' : 'canonical_name';
     final active = alias && activeOnly ? 'AND is_active = 1' : '';
+    final available =
+        "AND NOT EXISTS (SELECT 1 FROM sync_conflicts c WHERE c.entity_kind = '${alias ? 'alias' : 'product'}' AND c.entity_id = $table.id)";
     if (search.isEmpty) {
       return _rows(
-        'SELECT id FROM $table WHERE store_id = ? $active ORDER BY $name, id LIMIT ? OFFSET ?',
+        'SELECT id FROM $table WHERE store_id = ? $active $available ORDER BY $name, id LIMIT ? OFFSET ?',
         [storeId.value, limit, offset],
       );
     }
@@ -90,7 +92,7 @@ extension ProductCatalog on ReceiptRepository {
     String? lastName, lastId;
     while (true) {
       final rows = await _rows(
-        'SELECT id, $name AS name FROM $table WHERE store_id = ? $active '
+        'SELECT id, $name AS name FROM $table WHERE store_id = ? $active $available '
         '${lastId == null ? '' : 'AND ($name, id) > (?, ?) '}ORDER BY $name, id LIMIT 64',
         [
           storeId.value,
@@ -203,6 +205,7 @@ extension ProductCatalog on ReceiptRepository {
     String kind,
     DurableId id,
   ) async {
+    if (await _hasConflict(kind, id)) return null;
     final rows = await _rows(
       'SELECT * FROM ${_catalogTable(kind)} WHERE id = ?',
       [id.value],
@@ -217,12 +220,14 @@ extension ProductCatalog on ReceiptRepository {
       events.length == 1 &&
           events.single['entity_kind'] == kind &&
           events.single['entity_id'] == id.value &&
-          events.single['operation'] == 'snapshot',
+          ['snapshot', 'resolution'].contains(events.single['operation']),
       'catalogEvent',
     );
     final record = _CatalogRecord.decode(
       kind,
-      events.single['payload']! as String,
+      events.single['operation'] == 'resolution'
+          ? (await _effectiveEvent(revision)).payload
+          : events.single['payload']! as String,
     );
     _check(
       record.id == id &&
@@ -240,10 +245,11 @@ extension ProductCatalog on ReceiptRepository {
   Future<SaveResult> _saveCatalog(_CatalogRecord record, DurableId mutation) =>
       _guard(
         () => _db.transaction(() async {
+          if (await _needsGraphAudit()) await _verifyIntegrity();
           _check(
             (await _rows(
-              'SELECT 1 FROM local_mutations WHERE mutation_id = ?',
-              [mutation.value],
+              'SELECT 1 FROM local_mutations WHERE mutation_id = ? UNION ALL SELECT 1 FROM conflict_mutations WHERE mutation_id = ?',
+              [mutation.value, mutation.value],
             )).isEmpty,
             'mutationIdentityReused',
           );
@@ -272,6 +278,14 @@ extension ProductCatalog on ReceiptRepository {
               'retryEvent',
             );
             return SaveResult(revision, replayed: true);
+          }
+          _check(!await _hasConflict(record.kind, record.id), 'syncConflict');
+          _check(!await _hasConflict('store', record.storeId), 'syncConflict');
+          if (record.alias case final alias?) {
+            _check(
+              !await _hasConflict('product', alias.alias.productId),
+              'syncConflict',
+            );
           }
           final current = await _readCatalog(record.kind, record.id);
           _check(record.expectedHead == current?.$2, 'staleCatalog');
@@ -304,6 +318,13 @@ extension ProductCatalog on ReceiptRepository {
             );
             _check(product.revision == alias.productRevision, 'staleProduct');
             if (alias.alias.isActive) {
+              _check(
+                (await _rows(
+                  "SELECT 1 FROM product_aliases a JOIN sync_conflicts c ON c.entity_kind = 'alias' AND c.entity_id = a.id WHERE a.store_id = ? AND a.normalized_name = ? LIMIT 1",
+                  [record.storeId.value, alias.alias.normalizedName],
+                )).isEmpty,
+                'syncConflict',
+              );
               final collisions = await _rows(
                 'SELECT id FROM product_aliases WHERE store_id = ? AND normalized_name = ? AND is_active = 1 AND id <> ?',
                 [

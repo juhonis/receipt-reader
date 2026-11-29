@@ -5,9 +5,9 @@ next work, use [the roadmap](plan.md). The [storage contract](local-storage-cont
 defines persistence details; feature contracts are indexed in [the docs](README.md).
 
 The local camera/import/review/storage/analytics workflows and a storage-only sync
-engine for compatible history are implemented. Device pairing, network transport,
-durable conflict projections and conflict-resolution UI remain planned. Requirements
-for those features below describe the intended behavior, not existing capabilities.
+engine with durable conflict projections and explicit review are implemented.
+Device pairing and network transport remain planned; their requirements below
+describe intended behavior.
 Optional GitHub update checks are separate from receipt synchronization and must
 preserve an offline core. See [releases and updates](releases.md).
 
@@ -30,7 +30,7 @@ integer cents; quantities and weighted unit-price calculations use exact arithme
 
 ### Logical Drift Schema
 
-The following is a logical overview, not migration-ready SQL. The [local storage contract](local-storage-contract.md) defines concrete representations, constraints, reviewed-snapshot requirements, atomic writes, causal conflicts, and recovery behaviour for the first Drift implementation. The implemented local schema has generated snapshots and migration tests. The sync tables below remain planned.
+The following is a logical overview, not migration-ready SQL. The [local storage contract](local-storage-contract.md) defines concrete representations, constraints, reviewed-snapshot requirements, atomic writes, causal conflicts, and recovery behaviour for the first Drift implementation. The implemented local schema has generated snapshots and migration tests. Peer trust and transport tables below remain planned.
 
 | Table | Main fields and invariants |
 | :--- | :--- |
@@ -155,10 +155,11 @@ authentication. The app exposes no sync button or network endpoint yet.
   state only after commit. Replaying identical committed events is read-only.
   Malformed/truncated batches and failed transactions acknowledge nothing.
 - Compatible descendants advance by ancestry. Concurrent receipt/product/alias
-  revisions, edit/delete races and active alias-key collisions reject the entire
-  batch with `SyncRejection` conflict identities. Each device retains its own
-  candidate; incoming candidates remain with the sender/caller, not in a durable
-  conflict inbox. There is no automatic winner or clock-based overwrite.
+  revisions, edit/delete races and active alias-key collisions persist all
+  candidates, maximal heads and conflict exclusions atomically. Cursors acknowledge
+  durable receipt, even before user resolution. There is no clock-based winner.
+  The [conflict review contract](sync-conflicts.md) specifies explicit choices,
+  retry identity, analytics exclusions and concurrent resolutions.
 - Original mutation groups are indivisible. Duplicate replacement currently has
   two immutable mutation IDs, so export also fences an unacknowledged receipt
   creation with the immediately following same-origin deletion. This deliberately
@@ -168,25 +169,24 @@ authentication. The app exposes no sync button or network endpoint yet.
 - Alias handoffs materialize their selected final mappings after replay, so
   historical activations interleaving across origins cannot create a false unique
   constraint failure. Export groups unknown competing alias identities for the
-  same branch/key together; final active collisions still reject the batch.
+  same branch/key together; final active collisions disable affected mappings
+  until an atomic group choice selects one active mapping.
 - Foreign imports invalidate prepared workspace restores through the immutable
   event count as well as local identity/sequence, preventing an old preview from
   overlooking newly received changes.
 
-Protocol 1 caps each batch at 128 events and 4 MiB, state messages at 64 KiB and
+Protocol 2 caps each batch at 128 events and 4 MiB, state messages at 64 KiB and
 retained cursor origins at 128. It reuses the existing 20,000-event/64-MiB history
 and 1-MiB event limits. History verification and prefix calculation currently scan
 the bounded retained history; large-dataset performance remains a check before
-transport is enabled. SQLite schema, canonical event and backup formats are
-unchanged. The backup and sync paths share event projection replay and the same
-canonical/projection audit. Newly valid multi-origin alias handoff histories need
-this updated replay/audit implementation; older builds can reject them even with
-unchanged format syntax. Real-device sync must require compatible updated readers.
+transport is enabled. Schema 10 adds conflict projections and immutable resolution
+retry records. Resolution events use envelope 2 and payload 4; retained ordinary
+event bytes remain unchanged. Conflict/resolution history requires inner backup 7.
+Older schema/protocol/backup readers must refuse these versions safely.
 
-Next: durable conflict storage, reviewed resolution and backup support, followed
-by the authenticated transport below. App-facing calls must join the existing
-workspace operation queue and bind an exchange to the reviewed active dataset.
-Networking, peer trust and real-device synchronization remain disabled until then.
+App conflict reads/writes join the workspace operation queue. Next is authenticated
+transport, peer trust, pairing and manual exchange bound to the active dataset.
+Networking and real-device synchronization remain disabled until then.
 
 ### Roles and Pairing
 
@@ -208,7 +208,7 @@ Do not use wall-clock timestamps as delta cursors or last-write-wins conflict re
 4. Receiving devices persist events, apply valid projections or record conflicts, and advance their contiguous per-origin cursors transactionally. Cursors acknowledge durable receipt of events, not user resolution of conflicts. A receipt snapshot replaces its item collection atomically when selected as the current version.
 5. Acknowledge only committed batches. Deduplicate by event identity so lost responses and replay are harmless. Received events keep their original identity to prevent sync feedback loops. Reject cursor gaps, identity mismatches, invalid dependencies, and incompatible versions explicitly.
 6. Use revision ancestry to distinguish a newer descendant from a concurrent edit: descendants can advance automatically, ancestors are historical, and incomparable heads create a conflict. Numeric revision counts or timestamps alone cannot establish ancestry.
-7. Receipt deletion is a versioned tombstone. A concurrent edit versus deletion is a conflict; an old replay cannot resurrect a deleted receipt. Resolving a conflict creates a new event referencing all competing heads, containing the selected/reviewed snapshot or deletion.
+7. Receipt deletion is a versioned tombstone. A concurrent edit versus deletion is a conflict; an old replay cannot resurrect a deleted receipt. Resolving a conflict creates a new event referencing all competing heads, referencing the selected historical candidate or an explicitly reviewed deletion.
 
 Keep immutable events and tombstones in the MVP, with storage monitoring. Defer compaction until a consistent snapshot/bootstrap protocol exists. Initial pairing seeds an empty installation by replaying the chosen dataset's history, preserving event identities but assigning the new installation a distinct device identity. Never automatically merge populated unrelated datasets.
 
@@ -219,7 +219,7 @@ Restore must assign a fresh local device identity and preserve imported event id
 - Show both receipt versions with origin device, audit time for context only, row differences, and any delete-versus-edit state.
 - Let the user keep either version or manually produce a reviewed, reconciled version; deletion is an explicit choice. Never automatically choose the latest wall-clock timestamp.
 - Retain candidate snapshots until resolution is durably recorded. Concurrent resolutions can themselves conflict and must follow the same rules.
-- Unresolved receipt conflicts remain visible in history but are excluded from aggregate spending and price trends, with a clear warning that totals are incomplete. Never count both versions.
+- Unresolved receipt conflicts remain visible through history notices and the conflict review screen, and are excluded from aggregate spending and price trends, with a clear warning that totals are incomplete. Never count both versions.
 - Catalog conflicts and alias uniqueness collisions block affected automatic matching; unrelated records remain usable. Define deterministic projection rules for affected references before implementing sync.
 
 ### Required Sync Tests

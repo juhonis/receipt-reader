@@ -7,6 +7,10 @@ import 'package:receipt_domain/receipt_domain.dart';
 import 'package:receipt_parser/receipt_parser.dart';
 import 'package:receipt_storage/receipt_storage.dart';
 import 'package:receipt_storage/src/database.dart';
+import 'package:receipt_reader/local_store.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../test/conflicts_page_test.dart' show openConflicts, conflictTap;
 
 ReviewedReceipt _manual(
   ReceiptBranch branch, {
@@ -212,8 +216,8 @@ void main() {
   );
 
   testWidgets(
-    'native conflict detection keeps both receipt candidates and cursors unchanged',
-    (_) async {
+    'native conflict candidates, explicit UI choice and backup recovery converge',
+    (tester) async {
       await _isolated((directory, opened) async {
         final a = await ReceiptRepository.open(
           File('${directory.path}/a.sqlite'),
@@ -243,29 +247,37 @@ void main() {
           ),
         );
         await b.deleteReceipt(_deletion(old));
-        final beforeA = await a.exportBackup(),
-            beforeB = await b.exportBackup(),
-            cursors = (await b.syncState()).toBytes();
-        await expectLater(
-          _transfer(a, b),
-          throwsA(
-            isA<SyncRejection>().having((e) => e.code, 'code', 'syncConflict'),
-          ),
+        await _transfer(a, b);
+        await _transfer(b, a);
+        expect((await b.conflictStatus()).cases, 1);
+        expect((await b.spendingSummary()).totals.receiptCount, 0);
+        expect(await b.read(snapshot.id), isNull);
+        expect(await b.readDeleted(snapshot.id), isNull);
+        final cases = await b.conflicts();
+        final index = cases.cases.single.candidates.indexWhere(
+          (c) => !c.deleted,
         );
-        expect(await b.exportBackup(), beforeB);
-        expect((await b.syncState()).toBytes(), cursors);
-        await expectLater(
-          _transfer(b, a),
-          throwsA(
-            isA<SyncRejection>().having((e) => e.code, 'code', 'syncConflict'),
-          ),
-        );
-        expect(await a.exportBackup(), beforeA);
+        await openConflicts(tester, RepositoryStore(b));
+        await conflictTap(tester, 'conflicts-choose-$index');
+        expect(find.byKey(const Key('conflicts-empty')), findsOneWidget);
         expect(
-          (await a.read(snapshot.id))!.document.snapshot.items.single.name,
+          (await b.read(snapshot.id))!.document.snapshot.items.single.name,
           'PC EDIT',
         );
-        expect(await b.read(snapshot.id), isNull);
+        expect((await b.spendingSummary()).totals.receiptCount, 1);
+        await _transfer(b, a);
+        expect(await a.exportBackup(), await b.exportBackup());
+        final recoveredFiles = await ReceiptRepository.restoreBackup(
+          await b.exportBackup(),
+          stagingParent: directory,
+        );
+        final recovered = await ReceiptRepository.open(
+          recoveredFiles.databaseFile,
+        );
+        opened.add(recovered);
+        expect(await recovered.exportBackup(), await b.exportBackup());
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
       });
     },
   );

@@ -29,13 +29,13 @@ dashboard, categories, price histories and
 cross-store comparisons; encrypted backup/recovery. See the [feature references](README.md#technical-reference).
 
 The storage-only sync engine now exchanges compatible history between isolated
-replicas, preserving origin identities and atomically rejecting conflicting batches.
-It is not connected to the app UI or a network transport yet.
+replicas, preserving origin identities and durably retaining concurrent versions.
+An app review screen resolves conflicts explicitly; network transport remains deferred.
 
-Current persistence: SQLite schema 9, product payload 3, inner backup up to 6
+Current persistence: SQLite schema 10, product payload 3, inner backup up to 7
 (selected from retained history), encrypted envelope 1. Supported older datasets
 migrate forward; older apps cannot necessarily read newer databases or backups.
-The [comparison contract](cross-store-prices.md) documents the latest format change.
+The [conflict contract](sync-conflicts.md) documents the latest format change.
 
 The Windows development ZIP has a successful reported offline laptop save/reopen/
 folder-move test. Broader photograph, privacy, native-picker and clean-machine checks
@@ -59,17 +59,18 @@ deferred. Build it in reviewable stages:
    atomic retries, dependency validation and explicit conflict detection. Native
    temporary databases exercise the same SQLite replay path as backup recovery.
    See the [core contract](architecture.md#implemented-storage-only-core-november-29-2026).
-2. **Next:** durable conflict projections, retained candidates, reviewed receipt/
-   catalog/alias resolution, consistent analytics exclusions, and encrypted backup
-   recovery of unresolved/resolved histories. Concurrent resolution must remain safe.
+2. **Implemented:** durable conflict projections, retained candidates, explicit
+   receipt/product/alias choices, analytics exclusions, and encrypted backup recovery
+   of unresolved/resolved histories. Concurrent resolutions reopen for review.
 3. **Then:** authenticated encrypted LAN transport, PC endpoint, phone-initiated
    push/pull, QR pairing/revocation, explicit initial dataset choice and a manual
    sync/status screen through the workspace queue. Confirm permissions/disclosure
    before enabling networking; test real PC/phone datasets after isolated acceptance.
 
-Current conflicts stop a complete batch without changing the receiving database
-or acknowledging it. The sender retains the candidate. This first stage cannot
-store/resolve conflicts or synchronize real devices by itself.
+Valid competing events commit and advance acknowledgement cursors together.
+Unresolved receipts and receipts blocked by catalog conflicts stay out of totals,
+with notices linking to a one-at-a-time review screen. Malformed batches still
+roll back completely. This stage does not exchange data between real devices.
 
 ## Everyday phone use, duplicate protection and search
 

@@ -5,6 +5,7 @@ import 'package:receipt_domain/receipt_domain.dart';
 import 'package:receipt_storage/receipt_storage.dart';
 
 import 'backup_service.dart';
+import 'conflict_service.dart';
 import 'catalog_service.dart';
 import 'purchase_history_service.dart';
 import 'product_comparison_service.dart';
@@ -36,6 +37,7 @@ final class RepositoryStore
     implements
         LocalStore,
         ReceiptReplacementStore,
+        ConflictService,
         CatalogService,
         PurchaseHistoryService,
         ProductComparisonService,
@@ -43,6 +45,13 @@ final class RepositoryStore
         SpendingDashboardService {
   RepositoryStore(this.repository);
   final ReceiptRepository repository;
+  @override
+  Future<ConflictStatus> conflictStatus() => repository.conflictStatus();
+  @override
+  Future<ConflictOverview> conflicts() => repository.conflicts();
+  @override
+  Future<SaveResult> resolveConflict(ReviewedConflictChoice choice) =>
+      repository.resolveConflict(choice);
   @override
   Future<ProductComparisonResult> productComparison(
     DurableId productId, {
@@ -156,6 +165,7 @@ final class WorkspaceStore
     implements
         LocalStore,
         ReceiptReplacementStore,
+        ConflictService,
         BackupService,
         CatalogService,
         PurchaseHistoryService,
@@ -164,6 +174,15 @@ final class WorkspaceStore
         SpendingDashboardService {
   WorkspaceStore(this.workspace);
   final ReceiptWorkspace workspace;
+  @override
+  Future<ConflictStatus> conflictStatus() =>
+      _run(() => workspace.repository.conflictStatus());
+  @override
+  Future<ConflictOverview> conflicts() =>
+      _run(() => workspace.repository.conflicts());
+  @override
+  Future<SaveResult> resolveConflict(ReviewedConflictChoice choice) =>
+      _run(() => workspace.repository.resolveConflict(choice));
   @override
   Future<ProductComparisonResult> productComparison(
     DurableId productId, {
@@ -321,6 +340,7 @@ final class WorkspaceStore
           deleted: preview.deleted,
           events: preview.events,
           token: preview,
+          conflicts: preview.conflicts,
         );
       });
   @override

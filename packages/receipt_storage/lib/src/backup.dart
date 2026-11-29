@@ -20,11 +20,12 @@ final class RestoredReceiptBackup {
     this.eventCount,
     this.receiptCount,
     this.deletedReceiptCount,
+    this.conflictCount,
   );
   final Directory directory;
   final File databaseFile;
   final DatasetIdentity identity;
-  final int eventCount, receiptCount, deletedReceiptCount;
+  final int eventCount, receiptCount, deletedReceiptCount, conflictCount;
 }
 
 const _countKeys = [
@@ -37,21 +38,25 @@ const _countKeys = [
 ];
 
 String _backupFormat(Map<String, Object?> content) {
+  if ((content['counts']! as Map).containsKey('conflicts')) return '7';
   var linked = false;
   var categorized = false, reviewedLinks = false;
   for (final entry in content['events']! as List) {
     final event =
         jsonDecode((entry as Map)['canonical_event']! as String) as Map;
     if (event['entity_kind'] == 'product' &&
-        (event['payload'] as Map)['payload_version'] == '3')
+        (event['payload'] as Map)['payload_version'] == '3') {
       return '6';
+    }
     if (event['entity_kind'] == 'product' &&
-        (event['payload'] as Map)['payload_version'] == '2')
+        (event['payload'] as Map)['payload_version'] == '2') {
       categorized = true;
+    }
     if (event['entity_kind'] == 'receipt' && event['operation'] == 'snapshot') {
       final payload = event['payload'] as Map;
-      if ((payload['review'] as Map)['policy_version'] == '4')
+      if ((payload['review'] as Map)['policy_version'] == '4') {
         reviewedLinks = true;
+      }
       final receipt = payload['receipt'] as Map;
       if ((receipt['items'] as List).any(
         (row) => (row as Map)['product'] != null,
@@ -156,7 +161,8 @@ final class _BackupEvent {
       'payload',
     ]);
     _check(
-      event['event_version'] == '1' &&
+      event['event_version'] ==
+              (event['operation'] == 'resolution' ? '2' : '1') &&
           event['payload_version'] ==
               _eventPayloadVersion(
                 _backupString(event['entity_kind']),
@@ -192,7 +198,7 @@ final class _BackupEvent {
       DurableId.parse(_backupString(event['mutation_id'])),
       _backupNumber(event['mutation_index']).toInt(),
       _backupNumber(event['mutation_count']).toInt(),
-      references(event['parents'], 1),
+      references(event['parents'], 32),
       references(
         event['dependencies'],
         ReceiptBackupLimits.maxRowIdentities + 1,
@@ -201,12 +207,16 @@ final class _BackupEvent {
     );
     _check(
       ['store', 'receipt', 'product', 'alias'].contains(result.kind) &&
-          ['snapshot', 'tombstone'].contains(result.operation) &&
+          ['snapshot', 'tombstone', 'resolution'].contains(result.operation) &&
           (result.operation != 'tombstone' || result.kind == 'receipt') &&
           result.count >= 1 &&
-          result.count <= 2 &&
+          result.count <= 32 &&
           result.index < result.count,
       'invalidBackup',
+    );
+    _check(
+      (result.operation == 'resolution') == (event['payload_version'] == '4'),
+      'unsupportedBackup',
     );
     _check(
       canonical ==
@@ -257,7 +267,7 @@ _DecodedBackup _decodeBackup(Uint8List bytes) {
     ]);
     _check(
       root['format'] == 'receipt_reader_backup' &&
-          ['1', '2', '3', '4', '5', '6'].contains(root['format_version']),
+          ['1', '2', '3', '4', '5', '6', '7'].contains(root['format_version']),
       'unsupportedBackup',
     );
     _check(jsonEncode(root) == text, 'invalidBackup');
@@ -268,7 +278,10 @@ _DecodedBackup _decodeBackup(Uint8List bytes) {
       'events',
       'heads',
     ]);
-    _check(content['event_version'] == '1', 'unsupportedBackup');
+    _check(
+      content['event_version'] == (root['format_version'] == '7' ? '2' : '1'),
+      'unsupportedBackup',
+    );
     _check(
       root['content_sha256'] == _sha(jsonEncode(content)),
       'backupChecksum',
@@ -277,6 +290,7 @@ _DecodedBackup _decodeBackup(Uint8List bytes) {
     final countKeys = [
       ..._countKeys,
       if (root['format_version'] != '1') ...['products', 'aliases'],
+      if (root['format_version'] == '7') 'conflicts',
     ];
     final countsObject = _backupObject(content['counts'], countKeys);
     final counts = {
@@ -386,6 +400,7 @@ Future<RestoredReceiptBackup> _stageBackup(
       backup.events.length,
       backup.counts['receipts']!,
       backup.counts['deleted_receipts']!,
+      backup.counts['conflicts'] ?? 0,
     );
   } finally {
     try {
@@ -440,8 +455,7 @@ extension _BackupRepository on ReceiptRepository {
       'events': 'SELECT COUNT(*) AS n FROM change_log',
       'stores': 'SELECT COUNT(*) AS n FROM stores',
       'receipts': 'SELECT COUNT(*) AS n FROM receipts',
-      'deleted_receipts':
-          'SELECT COUNT(*) AS n FROM receipts WHERE is_deleted = 1',
+      'deleted_receipts': "SELECT COUNT(*) AS n FROM receipts WHERE is_deleted = 1 AND NOT EXISTS (SELECT 1 FROM sync_conflicts c WHERE c.entity_kind = 'receipt' AND c.entity_id = receipts.id)",
       'row_identities': 'SELECT COUNT(*) AS n FROM row_identities',
       'heads': 'SELECT COUNT(*) AS n FROM entity_heads',
     };
@@ -454,11 +468,15 @@ extension _BackupRepository on ReceiptRepository {
                   .single['n']!
               as int,
     };
-    if (catalogCounts.values.any((n) => n > 0)) {
+    final graphHistory = await _needsGraphAudit();
+    if (catalogCounts.values.any((n) => n > 0) || graphHistory) {
       countQueries.addAll({
         'products': 'SELECT COUNT(*) AS n FROM products',
         'aliases': 'SELECT COUNT(*) AS n FROM product_aliases',
       });
+    }
+    if (graphHistory) {
+      countQueries['conflicts'] = 'SELECT COUNT(*) AS n FROM sync_conflicts';
     }
     final counts = <String, String>{};
     for (final entry in countQueries.entries) {
@@ -474,7 +492,7 @@ extension _BackupRepository on ReceiptRepository {
     }
     return {
       'dataset_id': (await _identity()).datasetId.value,
-      'event_version': '1',
+      'event_version': graphHistory ? '2' : '1',
       'counts': counts,
       'events': [
         for (final event in events)
@@ -506,6 +524,26 @@ extension _BackupRepository on ReceiptRepository {
       'next_local_seq': 1,
     });
     final sequences = <DurableId, BigInt>{identity.deviceId: BigInt.zero};
+    if (backup.content['event_version'] == '2') {
+      for (final e in backup.events) {
+        await _appendEvent(
+          identity,
+          e.revision,
+          e.kind,
+          e.id,
+          e.payload,
+          e.mutation,
+          e.index,
+          e.count,
+          e.auditAt,
+          e.parents,
+          e.dependencies,
+          operation: e.operation,
+        );
+      }
+      await _materializeConflictGraph(await _buildConflictGraph());
+      return;
+    }
     for (final event in backup.events) {
       final previous = sequences[event.revision.origin] ?? BigInt.zero;
       _check(

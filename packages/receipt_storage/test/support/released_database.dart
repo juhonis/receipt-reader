@@ -13,6 +13,7 @@ import '../generated/schema_v5.dart' as v5;
 import '../generated/schema_v6.dart' as v6;
 import '../generated/schema_v7.dart' as v7;
 import '../generated/schema_v8.dart' as v8;
+import '../generated/schema_v9.dart' as v9;
 
 /// Only synthetic fixture databases may be passed to these test helpers.
 Map<String, List<Map<String, Object?>>> captureReleasedTables(
@@ -55,7 +56,7 @@ Map<String, List<Map<String, Object?>>> captureReleasedTables(
 /// Source must contain only features representable by the requested version.
 Future<void> copyToReleasedSchema(File source, File target, int version) async {
   if (version < 1 ||
-      version > 8 ||
+      version > 9 ||
       await target.exists() ||
       source.parent.absolute.path != target.parent.absolute.path) {
     throw StateError('unsafe_released_fixture_target');
@@ -75,7 +76,8 @@ Future<void> copyToReleasedSchema(File source, File target, int version) async {
     5 => v5.DatabaseAtV5(NativeDatabase(target, setup: configureSqlite)),
     6 => v6.DatabaseAtV6(NativeDatabase(target, setup: configureSqlite)),
     7 => v7.DatabaseAtV7(NativeDatabase(target, setup: configureSqlite)),
-    _ => v8.DatabaseAtV8(NativeDatabase(target, setup: configureSqlite)),
+    8 => v8.DatabaseAtV8(NativeDatabase(target, setup: configureSqlite)),
+    _ => v9.DatabaseAtV9(NativeDatabase(target, setup: configureSqlite)),
   };
   try {
     await old.customSelect('SELECT 1').get();
@@ -94,15 +96,17 @@ Future<void> copyToReleasedSchema(File source, File target, int version) async {
               'product_aliases',
               'catalog_mutations',
             }.contains(entry.key)) {
-          if (entry.value.isNotEmpty)
+          if (entry.value.isNotEmpty) {
             throw StateError('incompatible_fixture_catalog');
+          }
           continue;
         }
         for (final original in entry.value) {
           final row = Map<String, Object?>.from(original);
           if (version < 3) {
-            if (entry.key == 'receipts' && row['is_deleted'] != 0)
+            if (entry.key == 'receipts' && row['is_deleted'] != 0) {
               throw StateError('incompatible_fixture_deletion');
+            }
             row.remove('is_deleted');
           }
           raw.execute(
@@ -111,8 +115,9 @@ Future<void> copyToReleasedSchema(File source, File target, int version) async {
           );
         }
       }
-      if (raw.select('PRAGMA foreign_key_check').isNotEmpty)
+      if (raw.select('PRAGMA foreign_key_check').isNotEmpty) {
         throw StateError('fixture_foreign_keys');
+      }
       raw.execute('COMMIT');
     } catch (_) {
       raw.execute('ROLLBACK');
@@ -127,8 +132,8 @@ Future<void> copyToReleasedSchema(File source, File target, int version) async {
 class FailingReviewUpgrade extends ReceiptDatabase {
   FailingReviewUpgrade(super.executor);
   @override
-  Future<void> upgradeReviewPolicy(Migrator m) async {
-    await super.upgradeReviewPolicy(m);
+  Future<void> upgradeConflicts(Migrator m) async {
+    await super.upgradeConflicts(m);
     throw StateError('synthetic migration failure');
   }
 }

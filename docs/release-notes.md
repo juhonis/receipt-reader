@@ -43,7 +43,7 @@ executable is unsigned; this is an alpha evaluation package, not a certified rel
 
 Keep independent encrypted backups. The app stores structured data outside the
 program folder; an older executable may not open a migrated database or newer backup.
-SQLite schema 9 and inner backups up to 6 require a compatible reader.
+SQLite schema 10 and inner backups up to 7 require a compatible reader.
 
 Known limits: PC/phone synchronization, PDF/multi-image import and
 in-app update checking are not implemented. Capture one complete receipt at a time.

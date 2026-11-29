@@ -6,8 +6,9 @@ final class BackupCandidate {
     required this.deleted,
     required this.events,
     required this.token,
+    this.conflicts = 0,
   });
-  final int receipts, deleted, events;
+  final int receipts, deleted, events, conflicts;
   final Object token;
 }
 

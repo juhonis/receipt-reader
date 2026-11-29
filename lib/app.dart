@@ -10,6 +10,7 @@ import 'l10n/generated/app_localizations.dart';
 import 'review_page.dart';
 import 'receipt_import.dart';
 import 'local_store.dart';
+import 'conflict_notice.dart';
 import 'catalog_service.dart';
 import 'catalog_page.dart';
 import 'manual_receipt_page.dart';
@@ -93,6 +94,7 @@ class _HomePage extends StatefulWidget {
 
 class _HomePageState extends State<_HomePage> {
   bool _importing = false;
+  int _conflictRefresh = 0;
   late int _tab;
   @override
   void initState() {
@@ -117,15 +119,19 @@ class _HomePageState extends State<_HomePage> {
     if (saved == true && mounted && store != null) await _history();
   }
 
-  Future<void> _history() => Navigator.of(context).push<void>(
-    MaterialPageRoute(
-      builder: (_) => HistoryPage(
-        store: widget.store!,
-        imagePicker: widget.imagePicker,
-        cameraCapture: widget.cameraCapture,
+  Future<void> _history() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => HistoryPage(
+          store: widget.store!,
+          imagePicker: widget.imagePicker,
+          cameraCapture: widget.cameraCapture,
+        ),
       ),
-    ),
-  );
+    );
+
+    if (mounted) setState(() => _conflictRefresh++);
+  }
 
   Future<void> _backup() async {
     await Navigator.of(context).push<bool>(
@@ -136,7 +142,7 @@ class _HomePageState extends State<_HomePage> {
         ),
       ),
     );
-    if (mounted) setState(() {});
+    if (mounted) setState(() => _conflictRefresh++);
   }
 
   Future<void> _import({bool camera = false}) async {
@@ -245,6 +251,12 @@ class _HomePageState extends State<_HomePage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (!recovery)
+                        ConflictNotice(
+                          store: widget.store,
+                          refreshToken: _conflictRefresh,
+                          onChanged: () => setState(() => _conflictRefresh++),
+                        ),
                       const Icon(Icons.receipt_long_outlined, size: 64),
                       const SizedBox(height: 24),
                       Text(
@@ -363,7 +375,12 @@ class _HomePageState extends State<_HomePage> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: selected,
         onDestinationSelected: (index) {
-          if (index == 1 || dashboardAvailable) setState(() => _tab = index);
+          if (index == 1 || dashboardAvailable) {
+            setState(() {
+              _tab = index;
+              _conflictRefresh++;
+            });
+          }
         },
         destinations: [
           NavigationDestination(

@@ -12,15 +12,15 @@ CREATE TABLE change_log (
   dataset_id TEXT NOT NULL REFERENCES dataset_state(dataset_id),
   entity_kind TEXT NOT NULL CHECK (entity_kind IN ('store', 'receipt', 'product', 'alias')),
   entity_id TEXT NOT NULL CHECK (length(entity_id) = 36 AND entity_id GLOB '????????-????-4???-[89ab]???-????????????' AND length("replace"(entity_id, '-', '')) = 32 AND "replace"(entity_id, '-', '') NOT GLOB '*[^0-9a-f]*'),
-  payload_version INTEGER NOT NULL CHECK (payload_version = 1 OR (payload_version IN (2, 3) AND entity_kind = 'product')),
-  operation TEXT NOT NULL CHECK (operation IN ('snapshot', 'tombstone') AND (operation <> 'tombstone' OR entity_kind = 'receipt')),
+  payload_version INTEGER NOT NULL CHECK (payload_version IN (1, 4) OR (payload_version IN (2, 3) AND entity_kind = 'product')),
+  operation TEXT NOT NULL CHECK (operation IN ('snapshot', 'tombstone', 'resolution') AND (operation <> 'tombstone' OR entity_kind = 'receipt') AND ((operation = 'resolution') = (payload_version = 4))),
   payload TEXT NOT NULL CHECK (json_valid(payload)),
   canonical_event TEXT NOT NULL CHECK (json_valid(canonical_event)),
   event_sha256 TEXT NOT NULL CHECK (length(event_sha256) = 64 AND event_sha256 NOT GLOB '*[^0-9a-f]*'),
   audit_at_ms INTEGER NOT NULL CHECK (audit_at_ms >= 0),
   mutation_id TEXT NOT NULL CHECK (length(mutation_id) = 36 AND mutation_id GLOB '????????-????-4???-[89ab]???-????????????' AND length("replace"(mutation_id, '-', '')) = 32 AND "replace"(mutation_id, '-', '') NOT GLOB '*[^0-9a-f]*'),
   mutation_index INTEGER NOT NULL CHECK (mutation_index >= 0 AND mutation_index < mutation_count),
-  mutation_count INTEGER NOT NULL CHECK (mutation_count IN (1, 2)),
+  mutation_count INTEGER NOT NULL CHECK (mutation_count BETWEEN 1 AND 32),
   PRIMARY KEY (origin_device_id, origin_seq),
   UNIQUE (origin_device_id, origin_seq, entity_kind, entity_id),
   UNIQUE (origin_device_id, mutation_id, mutation_index)
@@ -66,6 +66,25 @@ CREATE TABLE entity_heads (
     REFERENCES change_log(origin_device_id, origin_seq, entity_kind, entity_id)
 ) STRICT;
 CREATE INDEX entity_heads_revision ON entity_heads(origin_device_id, origin_seq);
+
+-- Derived conflict status; immutable candidate events remain in change_log.
+CREATE TABLE sync_conflicts (
+  entity_kind TEXT NOT NULL CHECK (entity_kind IN ('store', 'receipt', 'product', 'alias')),
+  entity_id TEXT NOT NULL,
+  group_key TEXT NOT NULL,
+  reasons INTEGER NOT NULL CHECK (reasons BETWEEN 1 AND 7),
+  PRIMARY KEY (entity_kind, entity_id)
+) STRICT;
+
+CREATE TABLE conflict_mutations (
+  mutation_id TEXT NOT NULL PRIMARY KEY,
+  command_sha256 TEXT NOT NULL CHECK (length(command_sha256) = 64 AND command_sha256 NOT GLOB '*[^0-9a-f]*'),
+  result_origin TEXT NOT NULL,
+  result_seq INTEGER NOT NULL,
+  FOREIGN KEY (result_origin, result_seq) REFERENCES change_log(origin_device_id, origin_seq)
+) STRICT;
+CREATE TRIGGER conflict_mutations_no_update BEFORE UPDATE ON conflict_mutations BEGIN SELECT RAISE(ABORT, 'immutable_mutation'); END;
+CREATE TRIGGER conflict_mutations_no_delete BEFORE DELETE ON conflict_mutations BEGIN SELECT RAISE(ABORT, 'immutable_mutation'); END;
 
 CREATE TABLE stores (
   id TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id GLOB '????????-????-4???-[89ab]???-????????????' AND length("replace"(id, '-', '')) = 32 AND "replace"(id, '-', '') NOT GLOB '*[^0-9a-f]*'),

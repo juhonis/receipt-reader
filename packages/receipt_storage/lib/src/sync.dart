@@ -3,7 +3,7 @@ part of 'repository.dart';
 /// Storage-only protocol. These limits also bound work before any future
 /// transport, authentication, or peer UI is enabled.
 abstract final class ReceiptSyncLimits {
-  static const protocolVersion = '1';
+  static const protocolVersion = '2';
   static const maxBatchBytes = 4 * 1024 * 1024;
   static const maxBatchEvents = 128;
   static const maxStateBytes = 64 * 1024;
@@ -11,7 +11,7 @@ abstract final class ReceiptSyncLimits {
 }
 
 /// A rejected batch has no committed effects or acknowledgement. The sender
-/// retains the incoming candidates; conflict persistence/resolution is stage 2.
+/// retains the incoming events. Valid concurrent candidates commit as conflicts.
 final class SyncRejection implements Exception {
   SyncRejection(
     this.code, {
@@ -206,7 +206,13 @@ final class SyncBatch {
 }
 
 final class SyncApplyResult {
-  const SyncApplyResult(this.appliedEvents, this.replayedEvents, this.state);
+  const SyncApplyResult(
+    this.appliedEvents,
+    this.replayedEvents,
+    this.state, {
+    this.unresolvedCases = 0,
+  });
+  final int unresolvedCases;
   final int appliedEvents, replayedEvents;
 
   /// Acknowledgement returned only after the enclosing transaction commits.
@@ -262,7 +268,16 @@ void _validateSyncEvents(
     );
     sequences[event.revision.origin] = event.revision.sequence;
     groups.putIfAbsent(event.mutation, () => []).add(event);
-    if (event.kind == 'receipt') {
+    if (event.operation == 'resolution') {
+      final record = _ResolutionRecord.decode(event.payload);
+      _syncCheck(
+        record.kind == event.kind &&
+            record.id == event.id &&
+            record.at == event.auditAt &&
+            _sameHeads(record.heads, event.parents),
+        'invalidSyncBatch',
+      );
+    } else if (event.kind == 'receipt') {
       if (event.operation == 'snapshot') {
         final document = ReceiptDocumentCodec.decode(event.payload);
         _syncCheck(
@@ -413,8 +428,14 @@ extension ReceiptSync on ReceiptRepository {
         // independent origins. Keep the unknown revisions for competing alias
         // identities together so each committed page has a valid final mapping.
         final aliasKeys = <String, List<_BackupEvent>>{};
+        final resolutionGraph =
+            history.events.any((e) => e.operation == 'resolution')
+            ? await _buildConflictGraph()
+            : null;
         for (final e in history.events.where((e) => e.kind == 'alias')) {
-          final alias = ProductAliasDocumentCodec.decode(e.payload).alias;
+          final alias = e.operation == 'resolution'
+              ? resolutionGraph!.values[e.revision]!.catalog!.alias!.alias
+              : ProductAliasDocumentCodec.decode(e.payload).alias;
           aliasKeys
               .putIfAbsent(
                 '${alias.storeId.value}:${alias.normalizedName}',
@@ -428,8 +449,9 @@ extension ReceiptSync on ReceiptRepository {
                   .map((e) => e.id)
                   .toSet()
                   .length >
-              1)
+              1) {
             fence(group);
+          }
         }
         // Replacement currently consists of two immutable mutations in one local
         // transaction. Conservatively fence a creation and the immediately next
@@ -475,8 +497,9 @@ extension ReceiptSync on ReceiptRepository {
             if (ends[i] > end) end = ends[i];
           }
           final count = end + 1;
-          if (count > maxEvents || batch(count).toBytes().length > maxBytes)
+          if (count > maxEvents || batch(count).toBytes().length > maxBytes) {
             break;
+          }
           accepted = count;
           next = count;
         }
@@ -524,7 +547,7 @@ extension ReceiptSync on ReceiptRepository {
       final known = {for (final e in history.events) e.revision: e};
       final mutations = history.events.map((e) => e.mutation).toSet();
       final incomingMutations = <DurableId>{};
-      final aliases = <DurableId>{};
+
       var applied = 0, replayed = 0;
       for (final event in batch._events) {
         final existing = known[event.revision];
@@ -552,73 +575,44 @@ extension ReceiptSync on ReceiptRepository {
           ...event.parents,
           ...event.dependencies,
         }.where((r) => !known.containsKey(r)).toList();
-        if (missing.isNotEmpty)
+        if (missing.isNotEmpty) {
           throw SyncRejection('syncMissingHistory', missing: missing);
+        }
         for (final parent in event.parents) {
           _syncCheck(
             known[parent]!.kind == event.kind && known[parent]!.id == event.id,
             'invalidSyncBatch',
           );
         }
-        final heads = await _heads(event.kind, event.id);
-        if (heads.length != event.parents.length ||
-            !heads.every(event.parents.contains)) {
-          _syncCheck(heads.length == 1, 'invalidSyncBatch');
-          throw SyncRejection(
-            'syncConflict',
-            conflicts: [
-              SyncConflict(
-                event.kind,
-                event.id,
-                heads.single,
-                event.id,
-                event.revision,
-              ),
-            ],
-          );
-        }
-        if (event.kind == 'alias') aliases.add(event.id);
-        await _replayEvent(event, identity, deferAliases: true);
+        await _appendEvent(
+          identity,
+          event.revision,
+          event.kind,
+          event.id,
+          event.payload,
+          event.mutation,
+          event.index,
+          event.count,
+          event.auditAt,
+          event.parents,
+          event.dependencies,
+          operation: event.operation,
+        );
         known[event.revision] = event;
         sequences[event.revision.origin] = event.revision.sequence;
         applied++;
       }
-      if (aliases.isNotEmpty) {
-        await _projectAliasHeads(
-          affected: aliases,
-          onCollision: (first, second) {
-            final local = history.hashes.containsKey(second.revision)
-                ? second
-                : first;
-            final incoming = identical(local, first) ? second : first;
-            throw SyncRejection(
-              'syncConflict',
-              conflicts: [
-                SyncConflict(
-                  'alias',
-                  local.document.alias.id,
-                  local.revision,
-                  incoming.document.alias.id,
-                  incoming.revision,
-                  aliasCollision: true,
-                ),
-              ],
-            );
-          },
-        );
-      }
-      for (final origin in batch._base.keys) {
-        if (sequences[origin] == history.state.cursors[origin]?.sequence) {
-          continue;
-        }
-        await _db.customStatement(
-          'INSERT INTO received_cursors (origin_device_id, committed_seq) VALUES (?, ?) ON CONFLICT(origin_device_id) DO UPDATE SET committed_seq = excluded.committed_seq',
-          [origin.value, (sequences[origin] ?? BigInt.zero).toInt()],
-        );
+      if (applied > 0) {
+        await _materializeConflictGraph(await _buildConflictGraph());
       }
       await _checkBackupSize();
       await _verifyIntegrity();
-      return SyncApplyResult(applied, replayed, (await _syncHistory()).state);
+      return SyncApplyResult(
+        applied,
+        replayed,
+        (await _syncHistory()).state,
+        unresolvedCases: (await conflictStatus()).cases,
+      );
     }),
   );
 

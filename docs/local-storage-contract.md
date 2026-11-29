@@ -4,16 +4,11 @@ Design baseline established November 16, 2026. Local persistence, reviewed
 manual/OCR workflows, catalog links, categories and encrypted recovery are
 implemented. The [roadmap](plan.md#current-baseline) records current format versions;
 feature-specific extensions are indexed in [the reference](README.md#technical-reference).
-Numbered sections below retain the original storage design and identify rules
-for future sync; planned conflict tables/transport are not implemented capabilities.
 The [storage-only sync core](architecture.md#implemented-storage-only-core-november-29-2026)
-now exchanges compatible history and rejects conflicting batches atomically.
-Sections describing persisted conflicts/resolution remain requirements for the
-next stage, rather than current database capabilities.
-
-This makes the [architecture's data and sync rules](architecture.md#data-architecture-and-financial-rules)
-concrete. Network transport, pairing and conflict-resolution UI remain separate
-work. Restore preserves historical events but assigns a fresh installation identity.
+and [durable conflict review](sync-conflicts.md) now retain competing candidates,
+exclude unresolved financial records and append explicit resolution events.
+Network transport and pairing remain separate work. Restore preserves historical
+events and conflicts but assigns a fresh installation identity.
 
 ## 1. Ownership and database lifecycle
 
@@ -28,7 +23,7 @@ work. Restore preserves historical events but assigns a fresh installation ident
   Transactions serialize repository mutations. No UI or plugin writes SQL.
 - SQLite schema version starts at 1. Event payload version, review-policy
   version, and future wire-protocol version are independent integers, initially
-  1. The current implementation uses schema 8 with OCR review policy 3 and
+  1. The current implementation uses schema 10 with OCR review policy 3 and
   link-only policy 4, preserving historical OCR policy 2 and manual policy 1.
   Receipt payloads remain v1; categorized product payloads use v2. A schema migration
   must not rewrite historical event payloads or identities.
@@ -360,8 +355,8 @@ structured backup/restore exists. Sync propagates deletions and is not backup.
 
 The [implemented core format](backup-recovery.md) contains the dataset ID, all
 canonical events with parents/dependencies, selected heads, and a manifest with
-versions, counts and checksums. Conflicted history remains unsupported until
-conflict workflows exist. Projections can be rebuilt. It contains no receipt images,
+versions, counts and checksums. Inner format 7 preserves unresolved conflicts
+and explicit resolution events. Projections can be rebuilt. It contains no receipt images,
 OCR dumps, credentials, private keys, peer trust, or an active-device assignment.
 Historical origin device IDs remain attached to their events.
 Checksums detect corruption, not an authenticated publisher. On 2026-11-17 the

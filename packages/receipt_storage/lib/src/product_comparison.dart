@@ -28,16 +28,17 @@ extension CrossStoreProductComparison on ReceiptRepository {
       final anchor = await _product(productId);
       final key = anchor.document.product.comparisonKey;
       final members = <ComparisonMember>[];
-      if (key == null)
+      if (key == null) {
         return ProductComparisonResult(
           anchor,
           members,
           ProductComparisonBuilder(null, null).finish(),
         );
+      }
       var cursor = '';
       while (true) {
         final batch = await _rows(
-          'SELECT id FROM products WHERE id > ? ORDER BY id LIMIT 64',
+          "SELECT id FROM products WHERE id > ? AND NOT EXISTS (SELECT 1 FROM sync_conflicts c WHERE c.entity_kind = 'product' AND c.entity_id = products.id) ORDER BY id LIMIT 64",
           [cursor],
         );
         if (batch.isEmpty) break;
@@ -123,7 +124,9 @@ extension CrossStoreProductComparison on ReceiptRepository {
                     event['entity_id'] == link.id.value,
                 'productDependency',
               );
-              saved = ProductDocumentCodec.decode(event['payload']! as String)
+              saved = (await _effectiveEvent(link.revision))
+                  .catalog!
+                  .product!
                   .product;
             }
             packages[link.revision] = saved;
@@ -135,8 +138,9 @@ extension CrossStoreProductComparison on ReceiptRepository {
                 member.branch,
               );
             } on ReceiptDataException catch (e) {
-              if (e.field == 'comparison' && e.code == 'groupLimit')
+              if (e.field == 'comparison' && e.code == 'groupLimit') {
                 throw const StorageFailure('comparisonGroupLimit');
+              }
               rethrow;
             }
           }

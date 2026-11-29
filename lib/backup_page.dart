@@ -238,6 +238,11 @@ class _BackupPageState extends State<BackupPage> {
                     candidate.events,
                   ),
                 ),
+                if (candidate.conflicts > 0)
+                  Text(
+                    s.conflictsBackup(candidate.conflicts),
+                    key: const Key('backup-conflicts'),
+                  ),
                 Text(s.backupReplaceNotice),
                 CheckboxListTile(
                   key: const Key('backup-reviewed'),

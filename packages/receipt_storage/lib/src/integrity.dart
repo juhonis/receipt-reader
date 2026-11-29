@@ -2,9 +2,13 @@ part of 'repository.dart';
 
 extension _Integrity on ReceiptRepository {
   /// Audits complete local/recovered history. Multiple historical origins are
-  /// supported for restore and compatible sync. Concurrent revisions are rejected
-  /// before commit until durable conflict projections/resolution are implemented.
+  /// supported for restore and compatible sync. Concurrent revisions and explicit
+  /// resolutions use the complete conflict graph audit.
   Future<void> _verifyIntegrity() async {
+    if (await _needsGraphAudit()) {
+      await _verifyConflictIntegrity();
+      return;
+    }
     final integrity = await _rows('PRAGMA integrity_check');
     _check(
       integrity.length == 1 && integrity.single.values.single == 'ok',

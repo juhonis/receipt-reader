@@ -18,6 +18,7 @@ final class RestorePreview {
   int get receipts => restored.receiptCount;
   int get deleted => restored.deletedReceiptCount;
   int get events => restored.eventCount;
+  int get conflicts => restored.conflictCount;
 }
 
 /// One exclusive application workspace. Receipt DBs are never renamed or replaced.

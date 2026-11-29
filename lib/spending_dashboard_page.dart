@@ -9,6 +9,7 @@ import 'history_filter_dialog.dart';
 import 'history_page.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'local_store.dart';
+import 'conflict_notice.dart';
 import 'receipt_format.dart';
 import 'spending_service.dart';
 import 'dashboard_range_dialog.dart';
@@ -374,6 +375,11 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
             child: ListView(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
               children: [
+                ConflictNotice(
+                  store: widget.store,
+                  refreshToken: _result,
+                  onChanged: _reload,
+                ),
                 Wrap(
                   spacing: 4,
                   runSpacing: 4,
