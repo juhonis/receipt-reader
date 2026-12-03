@@ -284,6 +284,32 @@ snapshot validation remain correct on compact phone and wide Windows layouts.
 
 ### 5. Native OCR quality and product-text assistance
 
+The initial Windows measurement slice is implemented; see the
+[opt-in preprocessing experiment](testing.md#explicit-windows-preprocessing-experiment).
+On December 3, six fixed variants were measured against each of the two independent
+private references, with captures compared both before and after mapping back to
+the original image. On the seven-row receipt, unchanged pixels yielded six parsed
+amounts and four matching names; contrast 1.5 yielded all seven amounts,
+quantities/rates, date/time and total, with six matching names. Every variant
+still failed automatic layout on the harder sixteen-row receipt. Separate replay
+with the historical manual boundaries returned only twelve to fourteen rows;
+it was never counted as automatic success. Rotation also clipped a few OCR boxes.
+
+No production preprocessing change is justified by these two photos. Keep the
+original production path while expanding representative evidence and considering
+measured alternatives. The experiment preserves original/reference hashes, writes
+no images, opens no database, and records the pinned worker/model provenance.
+Synthetic checks cover inverse boxes, baseline mapping, clipping, rejected mapped
+slopes, rendered pixels and source preservation. Android and the app OCR path are
+unchanged. Catalog assistance, broader native quality and actual review-effort
+measurement remain open; the existing suggestion UI should be assessed before
+adding another interaction.
+
+Validation for this slice: clean root analysis, 335 app/unit/widget tests passed,
+and the opt-in worker experiment passed separately on both original photographs.
+Its unconfigured test is deliberately skipped in the normal suite. No native app
+build or emulator installation was changed by this developer-only measurement.
+
 - Evaluate Windows recognition separately against original images. Measure a
   small bounded set of in-memory crop/deskew/lighting variants. Change the engine
   or models only if measured results justify it. Check Android for regressions.

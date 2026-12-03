@@ -63,6 +63,64 @@ remain null until measured in the UI. Output must be a new file, preserving
 baseline captures, annotations and previous reports. Terminal output omits private
 content; the explicitly requested report contains it.
 
+## Explicit Windows preprocessing experiment
+
+`tools/windows_ocr/quality_probe_test.dart` is a development-only Flutter test,
+skipped without `OCR_QUALITY_MANIFEST`. It invokes the pinned production worker
+directly, without installing an app, changing its entry point or opening a
+database. Prepare the Windows bundle using [setup](windows-ocr.md) first.
+
+Create an ignored local JSON manifest with one to ten explicitly chosen inputs:
+
+```json
+{
+  "inputs": [
+    {
+      "input": "C:/private/receipt.jpg",
+      "expected": "C:/private/receipt.expected.json"
+    }
+  ]
+}
+```
+
+Use the independent expectation contract above, including the original image's
+`sourceSha256`. Absolute paths avoid working-directory ambiguity. Supply a new
+output path whose parent already exists; existing reports are refused.
+
+```powershell
+$qualityManifest = (Resolve-Path localreceipts/quality-inputs.json).Path
+$qualityBundle = (Resolve-Path build/windows-ocr/bundle).Path
+$qualityOutput = Join-Path (Get-Location) localreceipts/quality-new.json
+$qualityCommit = git rev-parse HEAD
+flutter test tools/windows_ocr/quality_probe_test.dart --dart-define="OCR_QUALITY_MANIFEST=$qualityManifest" --dart-define="OCR_QUALITY_OUTPUT=$qualityOutput" --dart-define="OCR_QUALITY_BUNDLE=$qualityBundle" --dart-define="OCR_QUALITY_COMMIT=$qualityCommit"
+```
+
+The fixed set is unchanged pixels, 2.5% crop per edge, rotations of minus/plus
+two degrees, contrast 1.5 about mid-gray, and contrast 1.5 plus two-degree
+rotation. Rotation keeps canvas dimensions and fills exposed pixels white;
+cropping and rotation may remove edge content. These are exploratory transforms,
+not an automatic deskew/lighting estimator or a production selection policy.
+Expectations never choose a variant, provide layout hints or repair OCR text.
+
+The private report contains all recognized words, timings, transform matrices,
+bundle manifest/hash, source commit, reference hashes and separate comparisons
+in variant and original coordinates. Inverse word boxes enclose all four corners;
+line directions and centre intercepts are transformed too. Clipped boxes are
+counted. Wholly outside text or an unsupported mapped slope disables the mapped
+comparison, while retaining the raw capture. No variant is selected or merged.
+An unavailable automatic layout means field checks have no draft to evaluate;
+zero matching parsed rows is not a raw OCR digit-recovery score. Separate manual
+replay through `compare_capture.dart` remains a diagnostic, never an automatic pass.
+
+Original/reference/manifest hashes are checked for changes, no images are written,
+and terminal errors omit private text. The JSON deliberately contains private
+OCR content: retain it in ignored local storage. Review-action counts remain
+unmeasured. Synthetic mapping and rendering checks run in the normal app suite:
+
+```powershell
+flutter test test/windows_ocr_quality_test.dart
+```
+
 ## Native integration workflows
 
 Use the emulator, not a phone retaining real release data. Pick a focused workflow
