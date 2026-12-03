@@ -1,6 +1,9 @@
 # Temporary receipt image import
 
-The home screen's **Avaa kuittikuva** opens one JPEG/PNG for manual review.
+The home screen's **Avaa kuittikuva** opens one JPEG/PNG and starts local
+recognition automatically. A supported layout opens an editable draft for review;
+unsupported layouts offer explicit manual boundaries. Progress, cancellation and
+retry follow the [review lifecycle](receipt-review.md#everyday-workflow).
 Android uses the system document picker; Windows uses the native file picker.
 The image is displayed above the fields on narrow screens and beside them at
 widths of 1000 logical pixels or more. Zoom/pan allows comparison with the

@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -76,6 +77,7 @@ class _RowFields {
   final rate = TextEditingController();
   final reason = TextEditingController();
   Object? depositParent;
+  Object? automaticDepositBasis;
   ReceiptProductLink? product;
   String? productName;
   bool standaloneDeposit = false;
@@ -209,7 +211,7 @@ class _ReviewPageState extends State<ReviewPage> {
         ? proposedName ?? ''
         : _branches!.firstWhere((b) => b.id.value == value).name;
     _branchConfirmed = false;
-    _edit();
+    _markEdited(financial: false);
   }
 
   ReceiptBranch? get _selectedBranch => _branchChoice == 'new'
@@ -617,7 +619,6 @@ class _ReviewPageState extends State<ReviewPage> {
         _rememberFinding(i);
       }
       _reviewed = false;
-      _edited = true;
       _advanceProblem();
     });
   }
@@ -969,7 +970,6 @@ class _ReviewPageState extends State<ReviewPage> {
         _rememberFinding(index);
       }
       _reviewed = false;
-      _edited = true;
     });
   }
 
@@ -1031,7 +1031,6 @@ class _ReviewPageState extends State<ReviewPage> {
       _findingNotes[index] = decision.note;
       _rememberFinding(index);
       _reviewed = false;
-      _edited = true;
     });
   }
 
@@ -1094,43 +1093,65 @@ class _ReviewPageState extends State<ReviewPage> {
   ReceiptRecognition? _recognition;
   bool _recognizing = false;
   bool _ocrFailed = false;
-  bool _edited = false;
+  bool _ocrCancelled = false, _manualLayout = false;
+  int _recognitionGeneration = 0, _financialEdits = 0;
   double _itemTop = .2, _priceLeft = .75;
 
   Future<void> _recognize() async {
-    if (_recognizing || _edited || _draft != null) return;
+    if (_recognizing || _financialEdits != 0 || _draft != null) return;
+    final generation = ++_recognitionGeneration;
+    final evidence = widget.evidence!;
+    bool current() =>
+        mounted &&
+        generation == _recognitionGeneration &&
+        _financialEdits == 0 &&
+        _draft == null &&
+        identical(widget.evidence, evidence) &&
+        !evidence.isDisposed;
     setState(() {
       _recognizing = true;
       _ocrFailed = false;
+      _ocrCancelled = false;
     });
     try {
+      // Cancellation may finish before a native worker has released its slot.
+      // Observe its actual shutdown before a retry starts another worker.
+      await _recognition?.stopped;
+      if (!current()) return;
       final custom = widget.recognizer;
       final Future<OcrPage> result;
       if (custom == null) {
-        final request = ReceiptRecognition(widget.evidence!);
+        final request = ReceiptRecognition(evidence);
         _recognition = request;
         result = request.result;
       } else {
-        result = custom(widget.evidence!);
+        result = custom(evidence);
       }
       final page = await result;
-      if (!mounted) return;
+      if (!current()) return;
       final proposal = proposeLayout(page);
-      setState(() {
-        _ocr = page;
-        if (proposal.available) {
-          _itemTop = proposal.itemTop! / page.height;
-          _priceLeft = proposal.priceColumnLeft! / page.width;
-        }
-      });
+      if (proposal.available) {
+        _installDraft(
+          parseReceipt(
+            page,
+            itemTop: proposal.itemTop!,
+            priceColumnLeft: proposal.priceColumnLeft!,
+          ),
+        );
+      } else {
+        setState(() {
+          _ocr = page;
+          _manualLayout = false;
+        });
+      }
     } catch (_) {
-      if (mounted) {
+      if (current()) {
         setState(() {
           _ocrFailed = true;
         });
       }
     } finally {
-      if (mounted) {
+      if (mounted && generation == _recognitionGeneration) {
         setState(() {
           _recognizing = false;
         });
@@ -1138,18 +1159,37 @@ class _ReviewPageState extends State<ReviewPage> {
     }
   }
 
+  void _cancelRecognition() {
+    _recognitionGeneration++;
+    _recognition?.cancel();
+    setState(() {
+      _recognizing = false;
+      _ocrCancelled = true;
+    });
+  }
+
   void _applyLayout() {
-    if (_edited || _draft != null || _ocr == null) return;
+    if (_financialEdits != 0 ||
+        _draft != null ||
+        _ocr == null ||
+        !_manualLayout) {
+      return;
+    }
     final draft = parseReceipt(
       _ocr!,
       itemTop: _itemTop * _ocr!.height,
       priceColumnLeft: _priceLeft * _ocr!.width,
     );
+    _installDraft(draft);
+  }
+
+  void _installDraft(ReceiptDraft draft) {
     final oldRows = List.of(_rows);
     setState(() {
       _rows.clear();
       _seed(draft);
       _reviewed = false;
+      _manualLayout = false;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       for (final row in oldRows) {
@@ -1166,6 +1206,11 @@ class _ReviewPageState extends State<ReviewPage> {
       _rows.single.dispose();
       _rows.clear();
       _seed(widget.draft!);
+    } else if (widget.evidence != null &&
+        (supportsReceiptOcr || widget.recognizer != null)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_recognize());
+      });
     }
   }
 
@@ -1208,11 +1253,18 @@ class _ReviewPageState extends State<ReviewPage> {
           '${date.second == null ? '' : ':${date.second!.toString().padLeft(2, '0')}'}';
     }
     _sourceRows = List.of(_rows);
+    for (final proposal in proposeDepositParents(draft)) {
+      final deposit = _rows[proposal.depositIndex];
+      final product = _rows[proposal.productIndex];
+      deposit.depositParent = product;
+      deposit.automaticDepositBasis = _depositBasis(deposit, product);
+    }
     _recommendBranch();
   }
 
   @override
   void dispose() {
+    _recognitionGeneration++;
     _recognition?.cancel();
     widget.evidence?.dispose();
     _reviewScroll.dispose();
@@ -1225,9 +1277,39 @@ class _ReviewPageState extends State<ReviewPage> {
     super.dispose();
   }
 
-  void _edit([String? _]) => setState(() {
+  Object _depositBasis(_RowFields deposit, _RowFields product) => (
+    _rows.indexOf(deposit),
+    _rows.indexOf(product),
+    _rowEvidence(deposit).map((w) => _ocr!.words.indexOf(w)).join(','),
+    _rowEvidence(product).map((w) => _ocr!.words.indexOf(w)).join(','),
+  );
+
+  void _edit([String? _]) => _markEdited();
+
+  void _markEdited({bool financial = true}) => setState(() {
+    if (financial) {
+      _financialEdits++;
+      if (_recognizing) {
+        _recognitionGeneration++;
+        _recognition?.cancel();
+        _recognizing = false;
+        _ocrCancelled = true;
+      }
+    }
     _savePreparationFailed = false;
     for (final row in _rows) {
+      if (row.automaticDepositBasis != null &&
+          (row.depositParent is! _RowFields ||
+              !_rows.contains(row.depositParent) ||
+              !canRetainDepositParent(
+                (row.depositParent as _RowFields).input,
+                row.input,
+              ) ||
+              row.automaticDepositBasis !=
+                  _depositBasis(row, row.depositParent as _RowFields))) {
+        row.depositParent = null;
+        row.automaticDepositBasis = null;
+      }
       if (row.kind != LineKind.product ||
           row.name.text.trim() != row.productName ||
           row.product?.storeId.value != _branchChoice) {
@@ -1235,7 +1317,6 @@ class _ReviewPageState extends State<ReviewPage> {
       }
     }
     _reviewed = false;
-    _edited = true;
     _retainValidFindingReviews();
     _resetRowComparisons();
   });
@@ -1386,7 +1467,7 @@ class _ReviewPageState extends State<ReviewPage> {
                         image: widget.evidence!.image,
                         fit: BoxFit.contain,
                       ),
-                      if (_ocr != null && _draft == null) ...[
+                      if (_ocr != null && _draft == null && _manualLayout) ...[
                         Positioned(
                           top: _itemTop * widget.evidence!.image.height,
                           left: 0,
@@ -1439,46 +1520,69 @@ class _ReviewPageState extends State<ReviewPage> {
                         if (_draft == null && _ocr == null)
                           OutlinedButton(
                             key: const Key('recognize'),
-                            onPressed: _recognizing || _edited
+                            onPressed: _recognizing || _financialEdits != 0
                                 ? null
                                 : _recognize,
                             child: Text(
                               _recognizing ? s.ocrLoading : s.ocrRecognize,
                             ),
                           ),
+                        if (_recognizing) ...[
+                          const LinearProgressIndicator(
+                            key: Key('ocr-preparing'),
+                          ),
+                          TextButton(
+                            key: const Key('ocr-cancel'),
+                            onPressed: _cancelRecognition,
+                            child: Text(s.cancelAction),
+                          ),
+                        ],
                         if (_ocrFailed) Text(s.ocrFailure),
-                        if (_edited && _draft == null) Text(s.ocrEditsKept),
-                        if (_ocr != null && _draft == null && !_edited) ...[
+                        if (_ocrCancelled) Text(s.ocrCancelled),
+                        if (_financialEdits != 0 && _draft == null)
+                          Text(s.ocrEditsKept),
+                        if (_ocr != null &&
+                            _draft == null &&
+                            _financialEdits == 0) ...[
                           Text(
-                            proposeLayout(_ocr!).available
-                                ? s.ocrLayoutProposal
-                                : s.ocrLayoutManual,
+                            s.ocrLayoutManual,
+                            key: const Key('ocr-layout-unavailable'),
                           ),
-                          Text(s.ocrItemTop),
-                          Slider(
-                            key: const Key('ocr-layout-item-top'),
-                            value: _itemTop.clamp(0, .99),
-                            min: 0,
-                            max: .99,
-                            onChanged: (v) => setState(() {
-                              _itemTop = v;
-                            }),
-                          ),
-                          Text(s.ocrPriceLeft),
-                          Slider(
-                            key: const Key('ocr-layout-price-left'),
-                            value: _priceLeft.clamp(.01, .99),
-                            min: .01,
-                            max: .99,
-                            onChanged: (v) => setState(() {
-                              _priceLeft = v;
-                            }),
-                          ),
-                          OutlinedButton(
-                            key: const Key('ocr-use-layout'),
-                            onPressed: _applyLayout,
-                            child: Text(s.ocrUseLayout),
-                          ),
+                          if (!_manualLayout)
+                            OutlinedButton(
+                              key: const Key('ocr-manual-layout'),
+                              onPressed: () =>
+                                  setState(() => _manualLayout = true),
+                              child: Text(s.ocrManualLayout),
+                            ),
+                          if (_manualLayout) ...[
+                            Text(s.ocrManualDefaults),
+                            Text(s.ocrItemTop),
+                            Slider(
+                              key: const Key('ocr-layout-item-top'),
+                              value: _itemTop.clamp(0, .99),
+                              min: 0,
+                              max: .99,
+                              onChanged: (v) => setState(() {
+                                _itemTop = v;
+                              }),
+                            ),
+                            Text(s.ocrPriceLeft),
+                            Slider(
+                              key: const Key('ocr-layout-price-left'),
+                              value: _priceLeft.clamp(.01, .99),
+                              min: .01,
+                              max: .99,
+                              onChanged: (v) => setState(() {
+                                _priceLeft = v;
+                              }),
+                            ),
+                            OutlinedButton(
+                              key: const Key('ocr-use-layout'),
+                              onPressed: _applyLayout,
+                              child: Text(s.ocrUseLayout),
+                            ),
+                          ],
                         ],
                         if (_ocr != null)
                           ExpansionTile(
@@ -1768,8 +1872,7 @@ class _ReviewPageState extends State<ReviewPage> {
                         key: _branchAnchor,
                         child: TextField(
                           enabled:
-                              !_recognizing &&
-                              (widget.store == null || _branchChoice == 'new'),
+                              widget.store == null || _branchChoice == 'new',
                           key: const Key('branch'),
                           controller: _branch,
                           decoration: InputDecoration(
@@ -1787,7 +1890,7 @@ class _ReviewPageState extends State<ReviewPage> {
                             _branchTouched = true;
                             _automaticBranchChoice = null;
                             _branchConfirmed = false;
-                            _edit();
+                            _markEdited(financial: false);
                           },
                         ),
                       ),
@@ -1800,7 +1903,6 @@ class _ReviewPageState extends State<ReviewPage> {
                           onChanged: (value) => setState(() {
                             _branchConfirmed = value ?? false;
                             _invalidatePageEvidence();
-                            _edited = true;
                             _reviewed = false;
                           }),
                         ),
@@ -2151,6 +2253,10 @@ class _ReviewPageState extends State<ReviewPage> {
                                     itemHeight: null,
                                     decoration: InputDecoration(
                                       labelText: s.manualRelationship,
+                                      helperText:
+                                          _rows[i].automaticDepositBasis != null
+                                          ? s.ocrAutomaticDeposit
+                                          : null,
                                       errorText:
                                           !_rows[i].standaloneDeposit &&
                                               _rows[i].depositParent == null
@@ -2175,6 +2281,7 @@ class _ReviewPageState extends State<ReviewPage> {
                                         ),
                                     ],
                                     onChanged: (value) {
+                                      _rows[i].automaticDepositBasis = null;
                                       _rows[i].standaloneDeposit =
                                           value == 'standalone';
                                       _rows[i].depositParent =

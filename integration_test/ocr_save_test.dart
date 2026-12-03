@@ -105,8 +105,10 @@ void runOcrSaveSmoke({
           OcrWord('16.11.2026', PixelBox(10, 10, 150, 26)),
           OcrWord('MILK', PixelBox(10, 70, 150, 86)),
           OcrWord('2,00', PixelBox(400, 70, 480, 86)),
+          OcrWord('BREAD', PixelBox(10, 140, 150, 156)),
+          OcrWord('3,00', PixelBox(400, 140, 480, 156)),
           OcrWord('YHTEENSÄ', PixelBox(10, 220, 200, 236)),
-          OcrWord('2,00', PixelBox(400, 220, 480, 236)),
+          OcrWord('5,00', PixelBox(400, 220, 480, 236)),
         ];
         // Synthetic source pixels and seeded geometry test saving, not recognition accuracy.
         final recorder = ui.PictureRecorder();
@@ -158,35 +160,29 @@ void runOcrSaveSmoke({
                 ReviewPage(draft: draft, evidence: evidence, store: initial),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
         if (recognizeWithEngine) {
           expect(supportsReceiptOcr, isTrue);
-          await tap(tester, 'recognize');
           for (
             var i = 0;
             i < 1800 &&
-                find.byKey(const Key('ocr-use-layout')).evaluate().isEmpty;
+                find.byKey(const Key('ocr-draft-blocked')).evaluate().isEmpty &&
+                find
+                    .byKey(const Key('ocr-layout-unavailable'))
+                    .evaluate()
+                    .isEmpty;
             i++
           ) {
             await tester.pump(const Duration(milliseconds: 50));
           }
-          if (!shippedReceipt) {
-            await visible(tester, 'ocr-layout-item-top');
-            tester
-                .widget<Slider>(find.byKey(const Key('ocr-layout-item-top')))
-                .onChanged!(.08);
-            await tester.pumpAndSettle();
-            await visible(tester, 'ocr-layout-price-left');
-            tester
-                .widget<Slider>(find.byKey(const Key('ocr-layout-price-left')))
-                .onChanged!(.7);
-            await tester.pumpAndSettle();
-          }
-          await tap(tester, 'ocr-use-layout');
+          // Both native fixtures must reach a draft without recognition or
+          // layout actions. A manual fallback would conceal a regression here.
+          expect(find.byKey(const Key('ocr-layout-unavailable')), findsNothing);
           await visible(tester, 'ocr-draft-blocked');
           expect(find.byKey(const Key('ocr-draft-blocked')), findsOneWidget);
           expect(await initial.repository.history(), isEmpty);
         }
+        await tester.pumpAndSettle();
         if (!shippedReceipt) {
           await tap(tester, 'ocr-branch');
           await tester.tap(find.text('Luo uusi toimipiste').last);
@@ -233,11 +229,8 @@ void runOcrSaveSmoke({
               : ReceiptReviewMethod.guided,
         );
         expect(saved.document.snapshot.items.first.rawName, 'MILK');
-        expect(saved.document.snapshot.items.length, shippedReceipt ? 2 : 1);
-        expect(
-          saved.document.snapshot.totalCents,
-          BigInt.from(shippedReceipt ? 500 : 200),
-        );
+        expect(saved.document.snapshot.items.length, 2);
+        expect(saved.document.snapshot.totalCents, BigInt.from(500));
         if (shippedReceipt) {
           expect(
             sha256.convert(await File(fixturePath).readAsBytes()).toString(),

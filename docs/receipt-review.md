@@ -6,7 +6,8 @@ on narrow screens. Recognition and parsing still run locally.
 
 ## Everyday workflow
 
-1. Import a JPEG/PNG, run recognition and check/apply the proposed layout.
+1. Import a JPEG/PNG or capture a photo. Recognition starts automatically and
+   prepares an editable draft when the layout is supported.
 2. Check the suggested branch, choose a stored branch or enter a new branch's
    name/location. There is no extra branch-confirmation checkbox.
 3. Compare the displayed data to the original and edit anything incorrect. Field
@@ -19,6 +20,19 @@ on narrow screens. Recognition and parsing still run locally.
 remaining blocker. It does not promise OCR accuracy: a wrong product name, omitted
 text the engine never recognized, or compensating amount errors can escape these
 checks. Every field remains editable even when the totals match.
+
+Recognition shows progress and **Peruuta**. Cancellation leaves the image and
+form available; retry starts a new request and ignores the cancelled result.
+Branch choices and edits made while recognition runs are preserved. Financial
+edits prevent later recognition from replacing the form. Leaving review cancels
+the request and releases the route's image; native work may finish shutting down
+before a retry can start.
+
+When layout detection abstains, **Aseta rajat käsin** opens explicit manual
+boundaries. Initial slider positions are examples, not detected boundaries.
+After draft preparation, **Tarkista kuitin asettelu** keeps layout inspection
+and adjustment available. Original OCR words and image evidence remain accessible.
+Recognition failure offers retry or manual entry; it never saves automatically.
 
 ## Possible duplicate receipts
 
@@ -133,6 +147,30 @@ from spelling comparison. These limits keep local work bounded; they do not impl
 a confidence score, package equivalence or general spelling correction. Without
 an appropriate catalog entry, correct the name manually. No image processing,
 OCR engine, schema, saved payload or backup format changed.
+
+## Deposit recommendations
+
+A supported adjacent beverage/deposit pair now starts with its product relationship
+selected and a visible automatic-selection reminder. The user can change it or
+choose a standalone deposit. A valid deposit continuation retains its own quantity
+and unit rate; it never replaces the drink's price or quantity.
+
+Prefilling requires geometric adjacency without an intervening unknown row,
+recognized beverage/container evidence and consistent counts/rates. An explicit
+multipack can support the container count without assigning a missing purchased
+pack quantity. A readable conflicting denomination/container, quantity mismatch,
+uncertain row geometry, unsupported beverage wording, refund or standalone label
+leaves the relationship for review. Intact continuation evidence may supply a rate
+when duplicated label text is damaged; raw text and financial digits are not
+rewritten.
+
+Edits revalidate an inferred relationship: supported name corrections retain it;
+contradictory fields, changed order or source assignments clear it. Unrelated
+edits retain it, and explicit user choices are preserved.
+The final receipt approval binds the actual current deposit relationships along
+with the other displayed values. Prefilling never saves a receipt. The existing
+policy-3 approval, snapshot encoding and SQLite representation remain unchanged;
+proposal evidence and selection state are temporary.
 
 ## Optional guided review
 

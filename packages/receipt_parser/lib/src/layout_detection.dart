@@ -28,9 +28,8 @@ class LayoutProposal {
 /// Requires a header date, one pre-footer total and two aligned posted amounts.
 LayoutProposal proposeLayout(OcrPage page) {
   LayoutProposal fail(LayoutIssue issue) => LayoutProposal(null, null, [issue]);
-  bool sameLine(OcrWord a, OcrWord b) =>
-      (page.baselineY(a) - page.baselineY(b)).abs() <=
-      (a.box.height < b.box.height ? a.box.height : b.box.height) * .45;
+  bool sameLine(OcrWord a, OcrWord b) => ReceiptBands.sameLine(page, a, b);
+  final reconstructed = ReceiptBands(page);
   final footers = page.words.where((w) => receiptFooterLabel(w.text)).toList();
   final footerY = footers.isEmpty
       ? double.infinity
@@ -56,26 +55,16 @@ LayoutProposal proposeLayout(OcrPage page) {
   if (receiptTotalLabel(labelWords.map((w) => w.text).join(' ')) == null) {
     return fail(LayoutIssue.ambiguousTotal);
   }
-  final headerWords =
-      page.words
-          .where((w) => page.baselineY(w) < page.baselineY(label))
-          .toList()
-        ..sort((a, b) => page.baselineY(a).compareTo(page.baselineY(b)));
-  final headerLines = <List<OcrWord>>[];
-  for (final word in headerWords) {
-    final matching = headerLines
-        .where((line) => sameLine(line.first, word))
-        .toList();
-    if (matching.length > 1) return fail(LayoutIssue.ambiguousColumn);
-    if (matching.isEmpty) {
-      headerLines.add([word]);
-    } else {
-      matching.single.add(word);
-    }
+  if (reconstructed.ambiguous.any(
+    (words) => words.any((w) => page.baselineY(w) < page.baselineY(label)),
+  )) {
+    return fail(LayoutIssue.ambiguousColumn);
   }
-  for (final line in headerLines) {
-    line.sort((a, b) => a.box.left.compareTo(b.box.left));
-  }
+  final headerLines = reconstructed.bands
+      .where(
+        (line) => line.every((w) => page.baselineY(w) < page.baselineY(label)),
+      )
+      .toList();
   final dates = headerLines
       .where(
         (line) =>
@@ -120,7 +109,23 @@ LayoutProposal proposeLayout(OcrPage page) {
   // An additional decimal column may be unit prices or another receipt. Do not
   // silently decide its meaning, even if one interpretation reconciles.
   if (amounts.any(
-    (w) => w.box.right < boundary && candidates.any((p) => sameLine(p, w)),
+    (w) =>
+        w.box.right < boundary &&
+        candidates.any((p) => sameLine(p, w)) &&
+        !headerLines.any((line) {
+          final description = line
+              .where((s) => s.box.right < boundary)
+              .toList();
+          final denomination = receiptDepositDenomination(
+            description.map((s) => s.text).join(' '),
+          );
+          return denomination != null &&
+              description.any(
+                (s) => s.box.left <= w.box.left && s.box.right >= w.box.left,
+              ) &&
+              amountCandidates(description).length == 1 &&
+              sameLine(line.first, w);
+        }),
   ))
     return fail(LayoutIssue.ambiguousColumn);
   // Preserve unpriced lines before the first recognized price for review.

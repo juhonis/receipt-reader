@@ -16,6 +16,9 @@ Root analysis excludes the historical standalone `tools/ocr_spike` package, whos
 experimental dependencies are not part of the app. When working on that harness,
 run `flutter pub get` and `flutter analyze` in its own directory. Main-app analysis
 must also pass without the harness's ignored `.dart_tool/package_config.json`.
+Ignored private receipt/diagnostic folders are excluded from root analysis;
+explicit local checks remain opt-in. Committed source and synthetic tests are
+still analyzed normally.
 
 In each affected package (`packages/receipt_domain`, `packages/receipt_parser`,
 `packages/receipt_storage`), run `dart pub get`, `dart analyze` and `dart test`.
@@ -26,6 +29,97 @@ license tooling. Release tooling uses
 `python -m unittest discover -s tools/ci -p 'test_*.py'` and the checksum-pinned
 `python tools/ci/dev_tools.py actionlint`. For artifact/notice checks, follow the
 [dependency audit](dependency-licenses.md#reproduce-and-update).
+
+## Explicit local capture comparison
+
+`packages/receipt_parser/bin/compare_capture.dart` replays either normalized OCR
+v1 JSON (`blocks`/`image`) or a private diagnostic capture (`words`, image
+dimensions, `baselineSlope` and optional `lineSlopes` observations with `y`,
+`height`, `slope`). Preserve observations in new captures; old flat captures
+without them continue to use only global geometry. It performs no OCR, image loading or database
+writes. Keep private captures, annotations and reports in ignored local storage.
+
+```powershell
+dart run packages/receipt_parser/bin/compare_capture.dart --capture localreceipts/capture.json --expected localreceipts/reference.expected.json --output localreceipts/comparison/new-result.json
+```
+
+The independent expected JSON has `schemaVersion: 1`, a Finnish `date` string,
+`totalCents` as an integer string, optional `sourceSha256`/`branch`, and ordered
+`rows`. Every row has `name`, `kind` and `cents`; an explicit quantity requires
+`quantity`, `unit` (`piece`, `kg`, `litre`) and `rateMicros`. A deposit can specify
+its product's zero-based `parentIndex`, compared with source-backed proposals;
+actual UI selection and persistence require their separate workflow checks.
+Quantities, row sums and parent references
+are checked for annotation consistency. Names permit case/whitespace differences;
+other differences remain visible. `branchCandidate` tests extracted text, not
+database identity or actual branch selection.
+
+An unavailable layout produces no draft or fallback success. Explicit paired
+`--item-top` and `--price-left` options run a separately labelled manual diagnostic
+that can never pass as automatic recognition. Expected fields never influence
+layout or parsing. Reports include individual field checks and unresolved parser
+findings; matching expected fields is not approval to save. Review-action metrics
+remain null until measured in the UI. Output must be a new file, preserving
+baseline captures, annotations and previous reports. Terminal output omits private
+content; the explicitly requested report contains it.
+
+## Explicit Windows preprocessing experiment
+
+`tools/windows_ocr/quality_probe_test.dart` is a development-only Flutter test,
+skipped without `OCR_QUALITY_MANIFEST`. It invokes the pinned production worker
+directly, without installing an app, changing its entry point or opening a
+database. Prepare the Windows bundle using [setup](windows-ocr.md) first.
+
+Create an ignored local JSON manifest with one to ten explicitly chosen inputs:
+
+```json
+{
+  "inputs": [
+    {
+      "input": "C:/private/receipt.jpg",
+      "expected": "C:/private/receipt.expected.json"
+    }
+  ]
+}
+```
+
+Use the independent expectation contract above, including the original image's
+`sourceSha256`. Absolute paths avoid working-directory ambiguity. Supply a new
+output path whose parent already exists; existing reports are refused.
+
+```powershell
+$qualityManifest = (Resolve-Path localreceipts/quality-inputs.json).Path
+$qualityBundle = (Resolve-Path build/windows-ocr/bundle).Path
+$qualityOutput = Join-Path (Get-Location) localreceipts/quality-new.json
+$qualityCommit = git rev-parse HEAD
+flutter test tools/windows_ocr/quality_probe_test.dart --dart-define="OCR_QUALITY_MANIFEST=$qualityManifest" --dart-define="OCR_QUALITY_OUTPUT=$qualityOutput" --dart-define="OCR_QUALITY_BUNDLE=$qualityBundle" --dart-define="OCR_QUALITY_COMMIT=$qualityCommit"
+```
+
+The fixed set is unchanged pixels, 2.5% crop per edge, rotations of minus/plus
+two degrees, contrast 1.5 about mid-gray, and contrast 1.5 plus two-degree
+rotation. Rotation keeps canvas dimensions and fills exposed pixels white;
+cropping and rotation may remove edge content. These are exploratory transforms,
+not an automatic deskew/lighting estimator or a production selection policy.
+Expectations never choose a variant, provide layout hints or repair OCR text.
+
+The private report contains all recognized words, timings, transform matrices,
+bundle manifest/hash, source commit, reference hashes and separate comparisons
+in variant and original coordinates. Inverse word boxes enclose all four corners;
+line directions and centre intercepts are transformed too. Clipped boxes are
+counted. Wholly outside text or an unsupported mapped slope disables the mapped
+comparison, while retaining the raw capture. No variant is selected or merged.
+An unavailable automatic layout means field checks have no draft to evaluate;
+zero matching parsed rows is not a raw OCR digit-recovery score. Separate manual
+replay through `compare_capture.dart` remains a diagnostic, never an automatic pass.
+
+Original/reference/manifest hashes are checked for changes, no images are written,
+and terminal errors omit private text. The JSON deliberately contains private
+OCR content: retain it in ignored local storage. Review-action counts remain
+unmeasured. Synthetic mapping and rendering checks run in the normal app suite:
+
+```powershell
+flutter test test/windows_ocr_quality_test.dart
+```
 
 ## Native integration workflows
 
@@ -52,7 +146,9 @@ an isolated build directory and restore its configuration afterward.
 | Changed area | Relevant integration entry point |
 | --- | --- |
 | Bundled OCR/import/save | `receipt_ocr_engine_test.dart` |
+| Automatic preparation, cancellation/retry, stale completion and compact/wide review | `recognition_preparation_test.dart` (synthetic pixels and fake storage) |
 | Header branch recommendations and automatic selection | `branch_recommendations_test.dart` (synthetic pixels and fake storage) |
+| Deposit prefilling, edit invalidation and native SQL save/reopen | `deposit_review_test.dart` (synthetic pixels, fake UI storage and isolated real SQL persistence) |
 | Explicit product-name/catalog suggestions | `product_suggestion_review_test.dart` (synthetic pixels and fake storage) |
 | Sequential problems, optional comments and retained review progress | `sequential_problem_review_test.dart` (synthetic pixels and fake storage) |
 | Duplicate comparison and atomic replacement | `duplicate_receipt_review_test.dart` (synthetic UI plus real temporary SQLite rollback/reopen/backup checks) |

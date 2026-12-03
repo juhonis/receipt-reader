@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:receipt_reader/app.dart';
 import 'package:receipt_reader/receipt_import.dart';
 
+import 'support/empty_ocr.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('receipt_reader/import');
@@ -67,6 +69,7 @@ void main() {
   testWidgets('camera opens review and disposes evidence when review closes', (
     tester,
   ) async {
+    final finishOcr = mockEmptyOcr(tester);
     final evidence = (await tester.runAsync(
       () async => ReceiptEvidence.decode(
         await File('test/fixtures/rotated.jpg').readAsBytes(),
@@ -83,7 +86,7 @@ void main() {
       ),
     );
     await tester.tap(find.byKey(const Key('capture-receipt')));
-    await tester.pumpAndSettle();
+    await finishOcr();
     expect(find.byKey(const Key('receipt-evidence')), findsOneWidget);
     expect(galleryCalls, 0);
     expect(evidence.isDisposed, isFalse);

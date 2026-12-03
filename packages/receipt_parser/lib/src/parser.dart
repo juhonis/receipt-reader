@@ -178,7 +178,7 @@ ReceiptDraft parseReceipt(
     );
   }
 
-  if (page.baselineSlope.abs() > .005) {
+  if (page.skewAdjusted) {
     activeWords = page.words;
     report(ParseIssue.skewAdjusted, geometryKind: GeometryFindingKind.skew);
   }
@@ -200,34 +200,14 @@ ReceiptDraft parseReceipt(
       report(ParseIssue.ambiguousGeometry, geometryKind: kind);
     }
   }
-  final bands = <List<OcrWord>>[];
-  final ordered = page.words.toList()
-    ..sort((a, b) {
-      final y = page.baselineY(a).compareTo(page.baselineY(b));
-      return y != 0 ? y : a.box.left.compareTo(b.box.left);
-    });
-  for (final word in ordered) {
-    activeWords = [word];
-    final matches = bands.where((band) {
-      final anchor = band.first.box;
-      final tolerance =
-          (anchor.height < word.box.height ? anchor.height : word.box.height) *
-          .45;
-      return (page.baselineY(band.first) - page.baselineY(word)).abs() <=
-          tolerance;
-    }).toList();
-    if (matches.length > 1) {
-      activeWords = [word, ...matches.expand((band) => band)];
-      report(
-        ParseIssue.ambiguousGeometry,
-        geometryKind: GeometryFindingKind.ambiguousBand,
-      );
-    }
-    if (matches.isEmpty) {
-      bands.add([word]);
-    } else {
-      matches.first.add(word);
-    }
+  final reconstructed = ReceiptBands(page);
+  final bands = reconstructed.bands;
+  for (final words in reconstructed.ambiguous) {
+    activeWords = words;
+    report(
+      ParseIssue.ambiguousGeometry,
+      geometryKind: GeometryFindingKind.ambiguousBand,
+    );
   }
   for (final band in bands) {
     activeWords = band;
@@ -468,7 +448,7 @@ ReceiptDraft parseReceipt(
       activeWords = rowEvidence.last;
       report(ParseIssue.wrappedNameNeedsReview);
     }
-    canAttachQuantity = kind == LineKind.product;
+    canAttachQuantity = kind == LineKind.product || kind == LineKind.deposit;
   }
   return ReceiptDraft(
     rows,

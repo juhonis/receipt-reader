@@ -19,13 +19,28 @@ class OcrWord {
   final PixelBox box;
 }
 
+/// A geometric slope observation from one native text line. Line membership is
+/// never used as a financial-row assignment; neighbouring observations must agree.
+class OcrLineSlope {
+  OcrLineSlope(this.y, this.height, this.slope) {
+    if (![y, height, slope].every((n) => n.isFinite) ||
+        height <= 0 ||
+        slope.abs() > .15) {
+      throw const FormatException('Invalid local slope');
+    }
+  }
+  final double y, height, slope;
+}
+
 class OcrPage {
   OcrPage(
     this.width,
     this.height,
     Iterable<OcrWord> words, {
     this.baselineSlope = 0,
-  }) : words = List.unmodifiable(words) {
+    Iterable<OcrLineSlope> lineSlopes = const [],
+  }) : words = List.unmodifiable(words),
+       lineSlopes = List.unmodifiable(lineSlopes) {
     if (!baselineSlope.isFinite ||
         baselineSlope.abs() > .15 ||
         width <= 0 ||
@@ -36,12 +51,72 @@ class OcrPage {
   }
   final int width, height;
   final List<OcrWord> words;
+  final List<OcrLineSlope> lineSlopes;
 
   /// Robust local text-line estimate, not a receipt-row or price association.
   final double baselineSlope;
+  final _slopeCache = <OcrWord, double>{};
+  final _uncertainSlopes = <OcrWord>{};
+  double slopeAt(OcrWord word) =>
+      _slopeCache.putIfAbsent(word, () => _localSlope(word));
+
+  double _localSlope(OcrWord word) {
+    if (lineSlopes.length < 3) return baselineSlope;
+    var y =
+        word.box.centerY -
+        baselineSlope * ((word.box.left + word.box.right) / 2 - width / 2);
+    for (var iteration = 0; iteration < 5; iteration++) {
+      final nearby =
+          lineSlopes
+              .where((sample) => (sample.y - y).abs() <= 8 * word.box.height)
+              .toList()
+            ..sort((a, b) {
+              final distance = (a.y - y).abs().compareTo((b.y - y).abs());
+              if (distance != 0) return distance;
+              final yOrder = a.y.compareTo(b.y);
+              return yOrder != 0 ? yOrder : a.slope.compareTo(b.slope);
+            });
+      // Multiple observations of one baseline cannot establish a local profile.
+      final distinct = <OcrLineSlope>[];
+      for (final sample in nearby) {
+        final overlaps = distinct.where(
+          (s) =>
+              (s.y - sample.y).abs() <=
+              .6 * (s.height < sample.height ? s.height : sample.height),
+        );
+        if (overlaps.any((s) => (s.slope - sample.slope).abs() > .015)) {
+          _uncertainSlopes.add(word);
+          return baselineSlope;
+        }
+        if (overlaps.isEmpty && distinct.length < 5) {
+          distinct.add(sample);
+        }
+      }
+      if (distinct.length < 3) return baselineSlope;
+      final slopes = distinct.map((s) => s.slope).toList()..sort();
+      final center = _median(slopes);
+      final deviations = slopes.map((s) => (s - center).abs()).toList()..sort();
+      if (_median(deviations) > .03) {
+        _uncertainSlopes.add(word);
+        return baselineSlope;
+      }
+      final projected =
+          word.box.centerY -
+          center * ((word.box.left + word.box.right) / 2 - width / 2);
+      if ((projected - y).abs() < .1) return center;
+      y = projected;
+    }
+    _uncertainSlopes.add(word);
+    return baselineSlope;
+  }
+
   double baselineY(OcrWord word) =>
       word.box.centerY -
-      baselineSlope * ((word.box.left + word.box.right) / 2 - width / 2);
+      slopeAt(word) * ((word.box.left + word.box.right) / 2 - width / 2);
+
+  bool get skewAdjusted =>
+      baselineSlope.abs() > .005 ||
+      words.any((word) => slopeAt(word).abs() > .005);
 
   /// Reads the spike's v1 contract. Blocks and engine line order are ignored.
   factory OcrPage.fromJson(Map<String, dynamic> json) {
@@ -51,6 +126,7 @@ class OcrPage {
     }
     final words = <OcrWord>[];
     final slopes = <double>[];
+    final local = <OcrLineSlope>[];
     for (final block in json['blocks'] as List) {
       for (final line in block['lines'] as List) {
         final lineWords = <OcrWord>[];
@@ -76,7 +152,40 @@ class OcrPage {
           final span = (last.left + last.right - first.left - first.right) / 2;
           if (span > (image['width'] as int) * .1) {
             final slope = (last.centerY - first.centerY) / span;
-            if (slope.abs() <= .15) slopes.add(slope);
+            if (slope.abs() <= .15) {
+              slopes.add(slope);
+              // Reject overlapping native-line boxes and non-linear runs.
+              final fits = lineWords.indexed.every(
+                (entry) =>
+                    (entry.$1 == 0 ||
+                        lineWords[entry.$1 - 1].box.right <=
+                            entry.$2.box.left) &&
+                    (entry.$2.box.centerY -
+                                first.centerY -
+                                slope *
+                                    ((entry.$2.box.left +
+                                            entry.$2.box.right -
+                                            first.left -
+                                            first.right) /
+                                        2))
+                            .abs() <=
+                        entry.$2.box.height * .3,
+              );
+              if (fits) {
+                local.add(
+                  OcrLineSlope(
+                    first.centerY -
+                        slope *
+                            ((first.left + first.right) / 2 -
+                                (image['width'] as int) / 2),
+                    lineWords
+                        .map((w) => w.box.height)
+                        .reduce((a, b) => a < b ? a : b),
+                    slope,
+                  ),
+                );
+              }
+            }
           }
         }
       }
@@ -99,6 +208,50 @@ class OcrPage {
       image['height'] as int,
       words,
       baselineSlope: slope,
+      lineSlopes: local,
     );
   }
+}
+
+double _median(List<double> sorted) => sorted.length.isOdd
+    ? sorted[sorted.length ~/ 2]
+    : (sorted[sorted.length ~/ 2 - 1] + sorted[sorted.length ~/ 2]) / 2;
+
+/// Shared reconstruction for layout and parsing, retaining ambiguous assignments
+/// for review. Original boxes, words and monetary literals are never rewritten.
+class ReceiptBands {
+  ReceiptBands(OcrPage page) {
+    final ordered = page.words.toList()
+      ..sort((a, b) {
+        final y = page.baselineY(a).compareTo(page.baselineY(b));
+        if (y != 0) return y;
+        final x = a.box.left.compareTo(b.box.left);
+        return x != 0 ? x : a.text.compareTo(b.text);
+      });
+    for (final word in ordered) {
+      final matches = bands
+          .where((band) => sameLine(page, band.first, word))
+          .toList();
+      if (matches.length > 1) {
+        ambiguous.add([word, ...matches.expand((band) => band)]);
+      }
+      if (matches.isEmpty) {
+        bands.add([word]);
+      } else {
+        matches.first.add(word);
+      }
+    }
+    for (final band in bands) {
+      band.sort((a, b) => a.box.left.compareTo(b.box.left));
+    }
+    ambiguous.addAll(
+      page.words.where(page._uncertainSlopes.contains).map((word) => [word]),
+    );
+  }
+  final bands = <List<OcrWord>>[];
+  final ambiguous = <List<OcrWord>>[];
+
+  static bool sameLine(OcrPage page, OcrWord a, OcrWord b) =>
+      (page.baselineY(a) - page.baselineY(b)).abs() <=
+      (a.box.height < b.box.height ? a.box.height : b.box.height) * .45;
 }

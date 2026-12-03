@@ -14,6 +14,9 @@ analyzer:
     - build/**
     - android/**
     - windows/**
+    # Opt-in private captures/diagnostics are not application or public test code.
+    - localreceipts/**
+    - local_receipts/**
     # Historical standalone package; resolve/analyze it from its own directory.
     - tools/ocr_spike/**
 

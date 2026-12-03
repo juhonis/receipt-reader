@@ -14,6 +14,7 @@ import 'package:receipt_reader/review_page.dart';
 
 import 'support/navigation.dart';
 import 'support/fake_store.dart';
+import 'support/empty_ocr.dart';
 
 void main() {
   StoredReceipt original(FakeStore store) {
@@ -29,7 +30,11 @@ void main() {
     return result;
   }
 
-  Future<void> tap(WidgetTester tester, String key) async {
+  Future<void> tap(
+    WidgetTester tester,
+    String key, {
+    Future<void> Function()? afterTap,
+  }) async {
     final f = find.byKey(Key(key));
     if (f.evaluate().isEmpty) {
       await tester.scrollUntilVisible(f, 250, scrollable: verticalScrollable());
@@ -37,7 +42,11 @@ void main() {
     await tester.ensureVisible(f);
     await tester.pumpAndSettle();
     await tester.tap(f);
-    await tester.pumpAndSettle();
+    if (afterTap == null) {
+      await tester.pumpAndSettle();
+    } else {
+      await afterTap();
+    }
   }
 
   Future<void> open(
@@ -195,12 +204,13 @@ void main() {
   testWidgets(
     'cancelled fresh review disposes its pixels and keeps saved detail',
     (tester) async {
+      final finishOcr = mockEmptyOcr(tester);
       final store = FakeStore();
       original(store);
       final evidence = await pixels(tester);
       await open(tester, store, () async => evidence);
       await tap(tester, 'ocr-correction-original');
-      await tap(tester, 'ocr-correction-image');
+      await tap(tester, 'ocr-correction-image', afterTap: finishOcr);
       expect(find.byType(ReviewPage), findsOneWidget);
       Navigator.of(tester.element(find.byType(ReviewPage))).pop();
       await tester.pumpAndSettle();
@@ -232,13 +242,14 @@ void main() {
   testWidgets(
     'completed correction returns to refreshed history while cancelled review does not',
     (tester) async {
+      final finishOcr = mockEmptyOcr(tester);
       final store = FakeStore();
       original(store);
       final evidence = await pixels(tester);
       await open(tester, store, () async => evidence);
       final calls = store.historyCalls;
       await tap(tester, 'ocr-correction-original');
-      await tap(tester, 'ocr-correction-image');
+      await tap(tester, 'ocr-correction-image', afterTap: finishOcr);
       Navigator.of(tester.element(find.byType(ReviewPage))).pop(true);
       await tester.pumpAndSettle();
       expect(find.byType(ReceiptDetailPage), findsNothing);
