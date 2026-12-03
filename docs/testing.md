@@ -27,6 +27,35 @@ license tooling. Release tooling uses
 `python tools/ci/dev_tools.py actionlint`. For artifact/notice checks, follow the
 [dependency audit](dependency-licenses.md#reproduce-and-update).
 
+## Explicit local capture comparison
+
+`packages/receipt_parser/bin/compare_capture.dart` replays either normalized OCR
+v1 JSON (`blocks`/`image`) or a private diagnostic capture (`words`, image
+dimensions and `baselineSlope`). It performs no OCR, image loading or database
+writes. Keep private captures, annotations and reports in ignored local storage.
+
+```powershell
+dart run packages/receipt_parser/bin/compare_capture.dart --capture localreceipts/capture.json --expected localreceipts/reference.expected.json --output localreceipts/comparison/new-result.json
+```
+
+The independent expected JSON has `schemaVersion: 1`, a Finnish `date` string,
+`totalCents` as an integer string, optional `sourceSha256`/`branch`, and ordered
+`rows`. Every row has `name`, `kind` and `cents`; an explicit quantity requires
+`quantity`, `unit` (`piece`, `kg`, `litre`) and `rateMicros`. A deposit can specify
+its product's zero-based `parentIndex`. Quantities, row sums and parent references
+are checked for annotation consistency. Names permit case/whitespace differences;
+other differences remain visible. `branchCandidate` tests extracted text, not
+database identity or actual branch selection.
+
+An unavailable layout produces no draft or fallback success. Explicit paired
+`--item-top` and `--price-left` options run a separately labelled manual diagnostic
+that can never pass as automatic recognition. Expected fields never influence
+layout or parsing. Reports include individual field checks and unresolved parser
+findings; matching expected fields is not approval to save. Review-action metrics
+remain null until measured in the UI. Output must be a new file, preserving
+baseline captures, annotations and previous reports. Terminal output omits private
+content; the explicitly requested report contains it.
+
 ## Native integration workflows
 
 Use the emulator, not a phone retaining real release data. Pick a focused workflow

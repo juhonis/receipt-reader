@@ -1,6 +1,6 @@
 # Project plan
 
-Updated December 1, 2026. The immediate goal is a dependable personal-use alpha
+Updated December 3, 2026. The immediate goal is a dependable personal-use alpha
 on a real Android phone and Windows, distributed through versioned GitHub Releases.
 [Documentation index](README.md) · [Architecture](architecture.md) · [Release plan](releases.md)
 
@@ -131,7 +131,7 @@ OnePlus and the existing phone/release acceptance checks remain open.
 
 ## Planned recognition improvements: layout, deposits and review effort
 
-Planning only, December 1, 2026; these changes are not implemented. A second
+Implementation started December 3, 2026; uncompleted slices below remain planned. A second
 visually confirmed private receipt fails automatic layout on both native engines.
 Its Android OCR contains the financial digits, but inline deposit denominations
 trigger an additional-column rejection and changing local text slopes detach
@@ -149,6 +149,12 @@ Deliver the following slices in order, with independent regression checks and a
 private-reference comparison after each relevant parser change.
 
 ### 1. Repeatable comparison and regression cases
+
+Implemented the explicit capture-replay comparator and independent field checks;
+see [local comparison](testing.md#explicit-local-capture-comparison). Its invented
+regressions reproduce the inline-deposit layout failure and verify that matching
+totals/manual boundaries cannot conceal missing quantities, names or links.
+Geometric and relationship regression cases accompany their implementation slices.
 
 - Make the private comparison helpers reusable with explicit input, engine,
   capture/replay mode and output arguments. Keep visual expected readings
