@@ -121,10 +121,14 @@ Map<String, Object?> compareCapture(
         : formatFixed(row.quantity!.value, row.quantity!.scale),
     'unit': row.quantity?.unit.name,
     'rateMicros': row.rateMicros?.toString(),
-    'parentIndex':
-        null, // Report missing support rather than guessing a parent.
+    'parentIndex': null,
   };
   final actual = draft?.rows.map(rowJson).toList() ?? [];
+  if (draft != null) {
+    for (final proposal in proposeDepositParents(draft)) {
+      actual[proposal.depositIndex]['parentIndex'] = proposal.productIndex;
+    }
+  }
   String normalizedName(Object? text) =>
       text.toString().trim().replaceAll(RegExp(r'\s+'), ' ').toUpperCase();
   final rowChecks = [
@@ -201,6 +205,8 @@ Map<String, Object?> compareCapture(
     'engine': capture['engine'] ?? capture['platform'],
     'baselineSlope': page.baselineSlope,
     'localSlopeObservations': page.lineSlopes.length,
+    'parentLinkSource':
+        'sourceBackedProposals; UI/persistence checked separately',
     'layout': {
       'available': proposal.available,
       'issues': proposal.issues.map((issue) => issue.name).toList(),

@@ -16,6 +16,9 @@ Root analysis excludes the historical standalone `tools/ocr_spike` package, whos
 experimental dependencies are not part of the app. When working on that harness,
 run `flutter pub get` and `flutter analyze` in its own directory. Main-app analysis
 must also pass without the harness's ignored `.dart_tool/package_config.json`.
+Ignored private receipt/diagnostic folders are excluded from root analysis;
+explicit local checks remain opt-in. Committed source and synthetic tests are
+still analyzed normally.
 
 In each affected package (`packages/receipt_domain`, `packages/receipt_parser`,
 `packages/receipt_storage`), run `dart pub get`, `dart analyze` and `dart test`.
@@ -44,7 +47,9 @@ The independent expected JSON has `schemaVersion: 1`, a Finnish `date` string,
 `totalCents` as an integer string, optional `sourceSha256`/`branch`, and ordered
 `rows`. Every row has `name`, `kind` and `cents`; an explicit quantity requires
 `quantity`, `unit` (`piece`, `kg`, `litre`) and `rateMicros`. A deposit can specify
-its product's zero-based `parentIndex`. Quantities, row sums and parent references
+its product's zero-based `parentIndex`, compared with source-backed proposals;
+actual UI selection and persistence require their separate workflow checks.
+Quantities, row sums and parent references
 are checked for annotation consistency. Names permit case/whitespace differences;
 other differences remain visible. `branchCandidate` tests extracted text, not
 database identity or actual branch selection.
@@ -84,6 +89,7 @@ an isolated build directory and restore its configuration afterward.
 | --- | --- |
 | Bundled OCR/import/save | `receipt_ocr_engine_test.dart` |
 | Header branch recommendations and automatic selection | `branch_recommendations_test.dart` (synthetic pixels and fake storage) |
+| Deposit prefilling, edit invalidation and native SQL save/reopen | `deposit_review_test.dart` (synthetic pixels, fake UI storage and isolated real SQL persistence) |
 | Explicit product-name/catalog suggestions | `product_suggestion_review_test.dart` (synthetic pixels and fake storage) |
 | Sequential problems, optional comments and retained review progress | `sequential_problem_review_test.dart` (synthetic pixels and fake storage) |
 | Duplicate comparison and atomic replacement | `duplicate_receipt_review_test.dart` (synthetic UI plus real temporary SQLite rollback/reopen/backup checks) |

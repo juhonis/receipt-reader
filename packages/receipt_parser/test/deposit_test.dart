@@ -1,0 +1,189 @@
+import 'package:receipt_parser/receipt_parser.dart';
+import 'package:test/test.dart';
+
+import 'fixtures/deposit_receipt.dart';
+
+void main() {
+  test(
+    'retaining a proposal requires valid current fields and matching counts',
+    () {
+      const product = ReviewRowInput(
+        'TEST DRINK 0,25L TLK',
+        '1,60',
+        LineKind.product,
+        quantity: '4',
+        rate: '0,40',
+        unit: QuantityUnit.piece,
+      );
+      const deposit = ReviewRowInput(
+        'PANTTI 0,20 EUR TÖLKKI',
+        '0,80',
+        LineKind.deposit,
+        quantity: '4',
+        rate: '0,20',
+        unit: QuantityUnit.piece,
+      );
+      expect(canRetainDepositParent(product, deposit), isTrue);
+      for (final changed in [
+        const ReviewRowInput('TEST DRINK 0,25L TLK', 'I,60', LineKind.product),
+        const ReviewRowInput(
+          'TEST FOOD TLK',
+          '1,60',
+          LineKind.product,
+          quantity: '4',
+          rate: '0,40',
+          unit: QuantityUnit.piece,
+        ),
+        const ReviewRowInput(
+          'TEST DRINK 0,25L TLK',
+          '1,60',
+          LineKind.product,
+          quantity: '3',
+          rate: '0,40',
+          unit: QuantityUnit.piece,
+        ),
+        const ReviewRowInput(
+          'TEST DRINK 0,25L TLK',
+          '1,60',
+          LineKind.product,
+          quantity: '1e2',
+          rate: '0,40',
+          unit: QuantityUnit.piece,
+        ),
+      ]) {
+        expect(canRetainDepositParent(changed, deposit), isFalse);
+      }
+    },
+  );
+  test(
+    'two deposits retain independent quantities, charges and source parents',
+    () {
+      final draft = depositDraft();
+      expect(draft.rows.map((r) => r.cents), [
+        BigInt.from(160),
+        BigInt.from(80),
+        BigInt.from(150),
+        BigInt.from(60),
+        BigInt.from(200),
+      ]);
+      expect(draft.totals.state, TotalState.matched);
+      expect(draft.rows[0].quantity!.value, BigInt.from(4000000));
+      expect(draft.rows[0].rateMicros, BigInt.from(400000));
+      expect(draft.rows[1].quantity!.value, BigInt.from(4000000));
+      expect(draft.rows[1].rateMicros, BigInt.from(200000));
+      expect(draft.rows[3].quantity!.value, BigInt.from(3000000));
+      expect(draft.rows[3].quantityMatches, isTrue);
+      expect(draft.rows[2].quantity, isNull); // A posted pack, not three packs.
+      expect(draft.rows[2].rateMicros, isNull);
+      expect(draft.issues, isEmpty);
+      final proposals = proposeDepositParents(draft);
+      expect(proposals.map((p) => (p.depositIndex, p.productIndex)), [
+        (1, 0),
+        (3, 2),
+      ]);
+      expect(proposals.first.evidence, containsAll(draft.rowEvidence[1]));
+      expect(() => proposals.clear(), throwsUnsupportedError);
+      expect(() => proposals.first.evidence.clear(), throwsUnsupportedError);
+    },
+  );
+  test(
+    'explicit purchased packs multiply container count without altering price',
+    () {
+      final draft = depositDraft(
+        depositReceipt(
+          product: 'TEST DRINK 3X250ML TLK',
+          productQuantity: '2 KPL 0,80 EUR/KPL',
+          depositQuantity: '6 KPL 0,20 EUR/KPL',
+          depositAmount: '1,20',
+        ),
+      );
+      expect(proposeDepositParents(draft).first.productIndex, 0);
+      expect(draft.rows[0].quantity!.value, BigInt.from(2000000));
+      expect(draft.rows[0].cents, BigInt.from(160));
+    },
+  );
+  test('intact continuation supports a damaged duplicate label without rewriting it', () {
+    final draft = depositDraft(
+      depositReceipt(deposit: 'PANTTI O,2O EUR TÕLKKI'),
+    );
+    expect(proposeDepositParents(draft).first.depositIndex, 1);
+    expect(draft.rows[1].name, 'PANTTI O,2O EUR TÕLKKI');
+    expect(draft.rows[1].rateMicros, BigInt.from(200000));
+  });
+  test(
+    'unsupported or contradictory pairs remain manual, not proximity matches',
+    () {
+      for (final page in [
+        depositReceipt(product: 'TEST TUNA 0,25L TLK'),
+        depositReceipt(product: 'TEST DRINK 0,25L'),
+        depositReceipt(product: 'TEST DRINK 0,25L PULLO'),
+        depositReceipt(product: 'TEST DRINK 0,25L TLK PULLO'),
+        depositReceipt(productQuantity: ''),
+        depositReceipt(productQuantity: '3 KPL 0,40 EUR/KPL'),
+        depositReceipt(deposit: 'PANTTI 0,30 EUR TÖLKKI'),
+        depositReceipt(deposit: 'PANTTI 0,20 EUR TÖLKKI PULLO'),
+        depositReceipt(deposit: 'PANTTI ERILLINEN'),
+        depositReceipt(deposit: 'PANTTI PALAUTUS'),
+        depositReceipt(depositQuantity: '3 KPL 0,20 EUR/KPL'),
+        depositReceipt(depositQuantity: '4 KG 0,20 EUR/KG'),
+        depositReceipt(
+          depositQuantity: '4,5 KPL 0,20 EUR/KPL',
+          depositAmount: '0,90',
+        ),
+        depositReceipt(
+          depositQuantity: '-4 KPL 0,20 EUR/KPL',
+          depositAmount: '-0,80',
+        ),
+        depositReceipt(
+          product: 'TEST DRINK 4X0,25L 2X0,50L TLK',
+          productQuantity: '',
+        ),
+        depositReceipt(interrupted: true),
+      ]) {
+        final draft = depositDraft(page);
+        expect(
+          proposeDepositParents(draft).map((p) => p.depositIndex),
+          isNot(contains(1)),
+          reason: draft.rows.first.name,
+        );
+      }
+    },
+  );
+  test('overlapping product source prevents an automatic relationship', () {
+    final original = depositReceipt();
+    final draft = depositDraft(
+      OcrPage(original.width, original.height, [
+        ...original.words,
+        OcrWord('OTHER', PixelBox(100, 100, 200, 116)),
+      ]),
+    );
+    expect(
+      proposeDepositParents(draft).map((p) => p.depositIndex),
+      isNot(contains(1)),
+    );
+  });
+  test(
+    'mismatched and orphan deposit quantities retain their review findings',
+    () {
+      final mismatch = depositDraft(
+        depositReceipt(depositQuantity: '3 KPL 0,20 EUR/KPL'),
+      );
+      expect(mismatch.rows[1].cents, BigInt.from(80));
+      expect(
+        mismatch.findings.any(
+          (f) => f.issue == ParseIssue.quantityMismatch && f.rowIndex == 1,
+        ),
+        isTrue,
+      );
+      final source = depositReceipt();
+      final orphan = depositDraft(
+        OcrPage(source.width, source.height, [
+          ...source.words,
+          OcrWord('2 KPL 0,20 EUR/KPL', PixelBox(30, 238, 370, 254)),
+        ]),
+      );
+      expect(orphan.issues, contains(ParseIssue.quantityWithoutProduct));
+      expect(orphan.rows[1].quantity!.value, BigInt.from(4000000));
+    },
+  );
+}

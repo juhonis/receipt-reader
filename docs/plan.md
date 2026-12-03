@@ -208,6 +208,17 @@ OCR digits remain an explicit engine limitation, not a parser recovery claim.
 
 ### 3. Deposit quantities and automatic parent proposals
 
+Implemented deposit quantity/rate continuation attachment and source-backed
+parent proposals for supported adjacent beverage/container patterns. Review
+prefills these choices, shows a reminder, revalidates links after relevant edits
+and preserves supported corrections and explicit user choices. Synthetic parser/UI checks
+cover multipacks, contradictions, refunds, unknown rows, edits and removals;
+isolated SQL checks retain charges, quantities and parent IDs after reopening.
+The private native capture now matches all annotated quantities and parents;
+raw product-text errors remain separately reported. Review policy, persistence
+schema and existing product-price semantics are unchanged. See
+[deposit recommendations](receipt-review.md#deposit-recommendations).
+
 Primary code: shared parser/relationships, `lib/review_page.dart` and domain OCR
 review validation.
 

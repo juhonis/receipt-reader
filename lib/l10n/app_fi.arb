@@ -510,6 +510,7 @@
   "ocrQuickDraftNotice": "Tekstintunnistuksen ehdotus. Korjaa kuvan perusteella havaitsemasi virheet ja sovelluksen merkitsemät puutteet ennen hyväksymistä.",
   "ocrCheckTotal": "Tarkista loppusumma ja tuoterivien summat",
   "ocrChooseDeposit": "Valitse pantin tuote tai merkitse pantti erilliseksi.",
+  "ocrAutomaticDeposit": "Pantti kohdistettiin automaattisesti. Voit muuttaa kohdistusta.",
   "softwareInfoTitle": "Tietoja ja lisenssit",
   "softwareInfoEngines": "Kuitin teksti tunnistetaan tällä laitteella. Android käyttää Google ML Kit -tekstintunnistusta. Windows käyttää Tesseractia sekä suomen ja englannin kielimalleja.",
   "softwareInfoPrivacy": "Kuittikuvaa tai tunnistettua tekstimassaa ei lähetetä pilveen. Googlen ML Kit sisältää diagnostiikka- ja käyttömittausosia. Androidin verkkolupa on käytössä itse käynnistettävään lähiverkkosynkronointiin. Androidin Java-verkkopinon HTTPS-luottamus ja salaamattomat yhteydet on estetty; synkronointi käyttää erikseen kiinnitettyä laitevarmennetta. Sovellus ei lisää pilvi-OCR:ää tai omaa telemetriaa.",

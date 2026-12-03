@@ -134,6 +134,30 @@ a confidence score, package equivalence or general spelling correction. Without
 an appropriate catalog entry, correct the name manually. No image processing,
 OCR engine, schema, saved payload or backup format changed.
 
+## Deposit recommendations
+
+A supported adjacent beverage/deposit pair now starts with its product relationship
+selected and a visible automatic-selection reminder. The user can change it or
+choose a standalone deposit. A valid deposit continuation retains its own quantity
+and unit rate; it never replaces the drink's price or quantity.
+
+Prefilling requires geometric adjacency without an intervening unknown row,
+recognized beverage/container evidence and consistent counts/rates. An explicit
+multipack can support the container count without assigning a missing purchased
+pack quantity. A readable conflicting denomination/container, quantity mismatch,
+uncertain row geometry, unsupported beverage wording, refund or standalone label
+leaves the relationship for review. Intact continuation evidence may supply a rate
+when duplicated label text is damaged; raw text and financial digits are not
+rewritten.
+
+Edits revalidate an inferred relationship: supported name corrections retain it;
+contradictory fields, changed order or source assignments clear it. Unrelated
+edits retain it, and explicit user choices are preserved.
+The final receipt approval binds the actual current deposit relationships along
+with the other displayed values. Prefilling never saves a receipt. The existing
+policy-3 approval, snapshot encoding and SQLite representation remain unchanged;
+proposal evidence and selection state are temporary.
+
 ## Optional guided review
 
 **Tarkista vaiheittain** opens the four-part image checklist: header, footer,

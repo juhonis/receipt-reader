@@ -105,7 +105,8 @@ Supported candidates:
 - An immediately following quantity/rate line such as `0,250 kg 2,00 €/kg`
   or `3 kpl × 1,00 €/kpl`, with optional `x`/`×`, Unicode minus for returns,
   and matching units (`kg`, `kpl`, `l`). Attachment
-  is to the immediately preceding product only, never across another row.
+  is to the immediately preceding product or deposit only, never across another
+  row. Deposit arithmetic is checked independently of its product.
 - A unique `YHTEENSÄ` before recognized payment/VAT boundaries as the total.
   Exact colon and euro annotations such as `YHTEENSÄ (EUR)` are supported.
   Posted amounts may end in `€`/`EUR`; a final standalone currency token may
@@ -132,7 +133,11 @@ Wrapped descriptions, malformed prices, unsupported quantity syntax, and orphan
 amounts are preserved in draft notes and flagged. Wrapped names are not silently
 joined to the next product. Complex multi-buy offers, arbitrary footer formats,
 discount-parent relationships, and automatic rounding adjustments need further
-fixtures and implementation. Parent links and product identity are not inferred.
+fixtures and implementation. Product identity is not inferred. The separate
+`proposeDepositParents` helper supplies transient source-backed proposals for
+supported adjacent beverage/deposit pairs; it does not rewrite financial rows,
+assign purchased pack quantities or authorize persistence. See
+[deposit recommendations](receipt-review.md#deposit-recommendations).
 
 The [Finnish corpus](finnish-ocr-corpus.md) records the expanded hand-annotated
 synthetic cases, actual Tesseract/ML Kit captures, review gates and limitations.

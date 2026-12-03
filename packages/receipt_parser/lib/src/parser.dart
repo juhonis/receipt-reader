@@ -448,7 +448,7 @@ ReceiptDraft parseReceipt(
       activeWords = rowEvidence.last;
       report(ParseIssue.wrappedNameNeedsReview);
     }
-    canAttachQuantity = kind == LineKind.product;
+    canAttachQuantity = kind == LineKind.product || kind == LineKind.deposit;
   }
   return ReceiptDraft(
     rows,

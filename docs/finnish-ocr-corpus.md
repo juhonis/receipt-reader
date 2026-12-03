@@ -31,7 +31,7 @@ package units/currencies and an ambiguous Helsinki autumn clock time.
   payment/VAT/footer vocabulary.
 - Quantity/rate lines accept optional `x` or `×`, explicit matching `kg`, `kpl`
   or `l` units, and Unicode minus on returned quantities. Attachment is only to
-  the immediately preceding product. Printed cents remain authoritative;
+  the immediately preceding product or deposit. Printed cents remain authoritative;
   quantity arithmetic is an independent check.
 - A leading OCR en/em dash in a posted amount can propose a negative value,
   with `normalizedOcrAmount` attached to the original source evidence.
@@ -49,7 +49,8 @@ review-policy change was needed; the development parser compatibility tag remain
 Nine new widget checks exercise the shared review flow. Three clean receipts save
 the exact typed values through policy-3 quick review. Matching totals cannot
 bypass quantity mismatches, unknown footer evidence, discounts or normalization
-warnings. Deposits require explicit parent/standalone choices before saving.
+warnings. Deposits require valid parent/standalone metadata approved with the
+receipt before saving; supported parent relationships can now be prefilled.
 
 ## Actual engine checks
 

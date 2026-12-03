@@ -76,6 +76,7 @@ class _RowFields {
   final rate = TextEditingController();
   final reason = TextEditingController();
   Object? depositParent;
+  Object? automaticDepositBasis;
   ReceiptProductLink? product;
   String? productName;
   bool standaloneDeposit = false;
@@ -1208,6 +1209,12 @@ class _ReviewPageState extends State<ReviewPage> {
           '${date.second == null ? '' : ':${date.second!.toString().padLeft(2, '0')}'}';
     }
     _sourceRows = List.of(_rows);
+    for (final proposal in proposeDepositParents(draft)) {
+      final deposit = _rows[proposal.depositIndex];
+      final product = _rows[proposal.productIndex];
+      deposit.depositParent = product;
+      deposit.automaticDepositBasis = _depositBasis(deposit, product);
+    }
     _recommendBranch();
   }
 
@@ -1225,9 +1232,28 @@ class _ReviewPageState extends State<ReviewPage> {
     super.dispose();
   }
 
+  Object _depositBasis(_RowFields deposit, _RowFields product) => (
+    _rows.indexOf(deposit),
+    _rows.indexOf(product),
+    _rowEvidence(deposit).map((w) => _ocr!.words.indexOf(w)).join(','),
+    _rowEvidence(product).map((w) => _ocr!.words.indexOf(w)).join(','),
+  );
+
   void _edit([String? _]) => setState(() {
     _savePreparationFailed = false;
     for (final row in _rows) {
+      if (row.automaticDepositBasis != null &&
+          (row.depositParent is! _RowFields ||
+              !_rows.contains(row.depositParent) ||
+              !canRetainDepositParent(
+                (row.depositParent as _RowFields).input,
+                row.input,
+              ) ||
+              row.automaticDepositBasis !=
+                  _depositBasis(row, row.depositParent as _RowFields))) {
+        row.depositParent = null;
+        row.automaticDepositBasis = null;
+      }
       if (row.kind != LineKind.product ||
           row.name.text.trim() != row.productName ||
           row.product?.storeId.value != _branchChoice) {
@@ -2151,6 +2177,10 @@ class _ReviewPageState extends State<ReviewPage> {
                                     itemHeight: null,
                                     decoration: InputDecoration(
                                       labelText: s.manualRelationship,
+                                      helperText:
+                                          _rows[i].automaticDepositBasis != null
+                                          ? s.ocrAutomaticDeposit
+                                          : null,
                                       errorText:
                                           !_rows[i].standaloneDeposit &&
                                               _rows[i].depositParent == null
@@ -2175,6 +2205,7 @@ class _ReviewPageState extends State<ReviewPage> {
                                         ),
                                     ],
                                     onChanged: (value) {
+                                      _rows[i].automaticDepositBasis = null;
                                       _rows[i].standaloneDeposit =
                                           value == 'standalone';
                                       _rows[i].depositParent =
