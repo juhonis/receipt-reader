@@ -38,11 +38,21 @@ local skew evidence: endpoint word centers must span more than 10% of image
 width, with slope magnitude at most 0.15. At least five estimates are required;
 their median is accepted only when the median absolute deviation is at most
 0.025. Otherwise the parser uses zero slope. This is a conservative global
-approximation, not perspective or fold correction.
+approximation. Valid native lines also provide temporary local slope observations:
+their boxes must not overlap and intermediate centers must fit the endpoint line.
+At least three distinct nearby baselines must support a local correction. The
+nearest observations supply a bounded median profile; contradictory duplicates,
+inconsistent slopes and a projection that does not stabilize remain geometry
+findings. Sparse observations use the global fallback. This supports limited
+local variation, not general perspective or fold correction.
 
-The parser groups by projected baseline height (`centerY - slope * centeredX`),
-then orders each band from left to right. Original pixel boxes are untouched;
-the private evaluation records `baselineSlope`. Adjustments above 0.005 magnitude
+Layout and parsing share `ReceiptBands`, grouping by projected baseline height
+(`centerY - slope * centeredX`) with the supported local slope or global fallback,
+then ordering each band from left to right. Original pixel boxes are untouched;
+private captures record `baselineSlope` and optional `lineSlopes` observations so
+replay can retain the same evidence. Older flat captures without observations
+retain the global behavior; they cannot establish a local-correction result.
+Adjustments above 0.005 magnitude
 raise `skewAdjusted` for review. Grouping tolerance
 is 45% of the smaller word height; overlapping words are flagged. This heuristic
 is an initial single-column layout implementation, not a general layout solver.
@@ -59,7 +69,11 @@ unclassified rows; tune neither hints nor expected outputs to hide failures.
 markers, exactly one amount to its right on the projected baseline, a unique
 reconstructed header date, and at least two earlier amounts aligned with the
 total's right edge (within one total-amount box height). It rejects additional
-decimal columns and ambiguous baseline grouping. Nearby tokens on a projected
+decimal columns and ambiguous baseline grouping. One complete `PANTTI` label may
+contain a readable denomination, euro marker and supported can/bottle label;
+that inline denomination is descriptive unit-price evidence rather than another
+posted-price column. Unknown labels, extra amounts and damaged numeric labels do
+not receive a general column exemption. Nearby tokens on a projected
 baseline can form one amount, including `1,` + `25`, `1` + `,25`, or
 `1` + `,` + `25`. Layout and parsing share the same monetary-field joining rules:
 non-currency gaps cannot exceed the smaller adjacent word height, and adjacent

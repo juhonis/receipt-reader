@@ -78,18 +78,31 @@ Map<String, Object?> compareCapture(
   }
   final page = capture['blocks'] != null
       ? OcrPage.fromJson(capture)
-      : OcrPage(capture['imageWidth'] as int, capture['imageHeight'] as int, [
-          for (final word in capture['words'] as List)
-            OcrWord(
-              word['text'] as String,
-              PixelBox(
-                (word['left'] as num).toDouble(),
-                (word['top'] as num).toDouble(),
-                (word['right'] as num).toDouble(),
-                (word['bottom'] as num).toDouble(),
+      : OcrPage(
+          capture['imageWidth'] as int,
+          capture['imageHeight'] as int,
+          [
+            for (final word in capture['words'] as List)
+              OcrWord(
+                word['text'] as String,
+                PixelBox(
+                  (word['left'] as num).toDouble(),
+                  (word['top'] as num).toDouble(),
+                  (word['right'] as num).toDouble(),
+                  (word['bottom'] as num).toDouble(),
+                ),
               ),
-            ),
-        ], baselineSlope: (capture['baselineSlope'] as num?)?.toDouble() ?? 0);
+          ],
+          baselineSlope: (capture['baselineSlope'] as num?)?.toDouble() ?? 0,
+          lineSlopes: [
+            for (final sample in capture['lineSlopes'] as List? ?? [])
+              OcrLineSlope(
+                (sample['y'] as num).toDouble(),
+                (sample['height'] as num).toDouble(),
+                (sample['slope'] as num).toDouble(),
+              ),
+          ],
+        );
   final proposal = proposeLayout(page);
   final manual = itemTop != null;
   final draft = manual || proposal.available
@@ -187,6 +200,7 @@ Map<String, Object?> compareCapture(
     'sourceSha256': sourceHash,
     'engine': capture['engine'] ?? capture['platform'],
     'baselineSlope': page.baselineSlope,
+    'localSlopeObservations': page.lineSlopes.length,
     'layout': {
       'available': proposal.available,
       'issues': proposal.issues.map((issue) => issue.name).toList(),

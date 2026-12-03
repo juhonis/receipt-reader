@@ -152,7 +152,7 @@ private-reference comparison after each relevant parser change.
 
 Implemented the explicit capture-replay comparator and independent field checks;
 see [local comparison](testing.md#explicit-local-capture-comparison). Its invented
-regressions reproduce the inline-deposit layout failure and verify that matching
+regressions distinguish inline-deposit denominations from unsupported columns and verify that matching
 totals/manual boundaries cannot conceal missing quantities, names or links.
 Geometric and relationship regression cases accompany their implementation slices.
 
@@ -174,6 +174,15 @@ Geometric and relationship regression cases accompany their implementation slice
 receipt remains a regression reference; no database or reference is altered.
 
 ### 2. Shared row geometry and semantic layout detection
+
+Implemented shared band reconstruction, bounded local slope observations from
+validated native-line geometry, and the complete deposit-label denomination
+exception. Invented regressions cover changing slopes, source/order preservation,
+missing prices, sparse/conflicting observations and unsupported additional
+columns. Private captured native-geometry replay recovers all annotated financial
+rows on the failing receipt and retains the earlier confirmed receipt's amounts;
+fresh native verification accompanies this slice. This is limited local geometry
+support; broader perspective, raw text and missing native OCR digits remain open.
 
 Primary code: `packages/receipt_parser/lib/src/geometry.dart`,
 `amount_geometry.dart`, `layout_detection.dart` and `parser.dart`.

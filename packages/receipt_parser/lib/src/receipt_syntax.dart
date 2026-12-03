@@ -35,3 +35,10 @@ bool receiptFooterLabel(String text) => RegExp(
 bool receiptHeaderNotice(String text) =>
     RegExp(r'^ASIAKASOMISTAJAN EDUT ON HUOMIOITU\.?$')
         .hasMatch(text.trim().toUpperCase().replaceAll(RegExp(r'\s+'), ' '));
+
+/// A denomination in a complete deposit label, never a second posted charge.
+/// Only decimal whitespace is normalized; letters cannot supply missing digits.
+String? receiptDepositDenomination(String text) => RegExp(
+  r'^PANTTI\s+([0-9]+[,.][0-9]{2})\s+(?:EUR|€)\s+(?:TÖLKKI|TOLKKI|PULLO)$',
+  caseSensitive: false,
+).firstMatch(normalizedOcrAmountLiteral(text.trim()))?.group(1);

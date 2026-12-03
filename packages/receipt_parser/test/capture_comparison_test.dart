@@ -69,16 +69,23 @@ void main() {
       expect(report['automaticPass'], isFalse);
     },
   );
-  test(
-    'baseline reproduces inline deposit layout failure without fallback',
-    () {
-      final report = compareCapture(capture(inline: true), expectation());
-      expect((report['layout'] as Map)['issues'], ['ambiguousColumn']);
-      expect(report['appliedLayout'], isNull);
-      expect(report['actualRowCount'], 0);
-      expect(report['automaticPass'], isFalse);
-    },
-  );
+  test('unrecognized inline amount remains ambiguous without fallback', () {
+    final input = capture(inline: true);
+    input['words'][4]['text'] = 'UNKNOWN';
+    final report = compareCapture(input, expectation());
+    expect((report['layout'] as Map)['issues'], ['ambiguousColumn']);
+    expect(report['appliedLayout'], isNull);
+    expect(report['actualRowCount'], 0);
+    expect(report['automaticPass'], isFalse);
+  });
+  test('complete deposit denomination is not a second posted price', () {
+    final expected = expectation();
+    expected['rows'][1]['name'] = 'PANTTI 0,20 EUR TÖLKKI';
+    expect(
+      compareCapture(capture(inline: true), expected)['automaticPass'],
+      isTrue,
+    );
+  });
   test('manual diagnostic can never count as an automatic pass', () {
     final report = compareCapture(
       capture(),

@@ -31,7 +31,9 @@ license tooling. Release tooling uses
 
 `packages/receipt_parser/bin/compare_capture.dart` replays either normalized OCR
 v1 JSON (`blocks`/`image`) or a private diagnostic capture (`words`, image
-dimensions and `baselineSlope`). It performs no OCR, image loading or database
+dimensions, `baselineSlope` and optional `lineSlopes` observations with `y`,
+`height`, `slope`). Preserve observations in new captures; old flat captures
+without them continue to use only global geometry. It performs no OCR, image loading or database
 writes. Keep private captures, annotations and reports in ignored local storage.
 
 ```powershell
