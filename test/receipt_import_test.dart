@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart' show BackButton;
 import 'package:receipt_reader/app.dart';
 import 'package:receipt_reader/receipt_import.dart';
 
+import 'support/empty_ocr.dart';
+
 void main() {
   testWidgets('late picker result is disposed after its screen is removed', (
     tester,
@@ -86,6 +88,7 @@ void main() {
   testWidgets('import shows route-owned evidence and releases it on back', (
     tester,
   ) async {
+    final finishOcr = mockEmptyOcr(tester);
     final evidence = (await tester.runAsync(
       () async => ReceiptEvidence.decode(
         await File('test/fixtures/rotated.jpg').readAsBytes(),
@@ -95,7 +98,7 @@ void main() {
       ReceiptReaderApp(imagePicker: () async => evidence),
     );
     await tester.tap(find.text('Avaa kuittikuva'));
-    await tester.pumpAndSettle();
+    await finishOcr();
     expect(find.byKey(const Key('receipt-evidence')), findsOneWidget);
     expect(evidence.isDisposed, isFalse);
     expect(PaintingBinding.instance.imageCache.currentSize, 0);
@@ -129,6 +132,7 @@ void main() {
   });
 
   testWidgets('desktop preview stays beside review fields', (tester) async {
+    final finishOcr = mockEmptyOcr(tester);
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -142,7 +146,7 @@ void main() {
       ReceiptReaderApp(imagePicker: () async => evidence),
     );
     await tester.tap(find.text('Avaa kuittikuva'));
-    await tester.pumpAndSettle();
+    await finishOcr();
     expect(
       tester.getTopLeft(find.byKey(const Key('branch'))).dx,
       greaterThan(

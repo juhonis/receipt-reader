@@ -88,6 +88,7 @@ an isolated build directory and restore its configuration afterward.
 | Changed area | Relevant integration entry point |
 | --- | --- |
 | Bundled OCR/import/save | `receipt_ocr_engine_test.dart` |
+| Automatic preparation, cancellation/retry, stale completion and compact/wide review | `recognition_preparation_test.dart` (synthetic pixels and fake storage) |
 | Header branch recommendations and automatic selection | `branch_recommendations_test.dart` (synthetic pixels and fake storage) |
 | Deposit prefilling, edit invalidation and native SQL save/reopen | `deposit_review_test.dart` (synthetic pixels, fake UI storage and isolated real SQL persistence) |
 | Explicit product-name/catalog suggestions | `product_suggestion_review_test.dart` (synthetic pixels and fake storage) |

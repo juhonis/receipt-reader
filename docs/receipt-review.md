@@ -6,7 +6,8 @@ on narrow screens. Recognition and parsing still run locally.
 
 ## Everyday workflow
 
-1. Import a JPEG/PNG, run recognition and check/apply the proposed layout.
+1. Import a JPEG/PNG or capture a photo. Recognition starts automatically and
+   prepares an editable draft when the layout is supported.
 2. Check the suggested branch, choose a stored branch or enter a new branch's
    name/location. There is no extra branch-confirmation checkbox.
 3. Compare the displayed data to the original and edit anything incorrect. Field
@@ -19,6 +20,19 @@ on narrow screens. Recognition and parsing still run locally.
 remaining blocker. It does not promise OCR accuracy: a wrong product name, omitted
 text the engine never recognized, or compensating amount errors can escape these
 checks. Every field remains editable even when the totals match.
+
+Recognition shows progress and **Peruuta**. Cancellation leaves the image and
+form available; retry starts a new request and ignores the cancelled result.
+Branch choices and edits made while recognition runs are preserved. Financial
+edits prevent later recognition from replacing the form. Leaving review cancels
+the request and releases the route's image; native work may finish shutting down
+before a retry can start.
+
+When layout detection abstains, **Aseta rajat käsin** opens explicit manual
+boundaries. Initial slider positions are examples, not detected boundaries.
+After draft preparation, **Tarkista kuitin asettelu** keeps layout inspection
+and adjustment available. Original OCR words and image evidence remain accessible.
+Recognition failure offers retry or manual entry; it never saves automatically.
 
 ## Possible duplicate receipts
 

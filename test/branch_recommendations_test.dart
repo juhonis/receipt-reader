@@ -35,9 +35,11 @@ ReceiptDraft _draft({String name = 'TEST MARKET NORTH'}) => parseReceipt(
     OcrWord(name, PixelBox(20, 20, 400, 36)),
     OcrWord('19.11.2026', PixelBox(20, 80, 200, 96)),
     OcrWord('TEST PRODUCT', PixelBox(20, 150, 200, 166)),
-    OcrWord('2,00', PixelBox(650, 150, 720, 166)),
-    OcrWord('YHTEENSÄ', PixelBox(20, 200, 200, 216)),
-    OcrWord('2,00', PixelBox(650, 200, 720, 216)),
+    OcrWord('1,00', PixelBox(650, 150, 720, 166)),
+    OcrWord('TEST SECOND PRODUCT', PixelBox(20, 200, 300, 216)),
+    OcrWord('1,00', PixelBox(650, 200, 720, 216)),
+    OcrWord('YHTEENSÄ', PixelBox(20, 250, 200, 266)),
+    OcrWord('2,00', PixelBox(650, 250, 720, 266)),
   ]),
   itemTop: 120,
   priceColumnLeft: 600,
@@ -217,27 +219,22 @@ void runBranchRecommendationTests() {
     },
   );
 
-  testWidgets('applying a layout updates an already mounted branch selector', (
-    tester,
-  ) async {
-    final match = _branch('TEST MARKET NORTH');
-    final store = _BranchStore([match]);
-    await _open(
-      tester,
-      store,
-      recognizer: (_) async => _draft().parseContext!.page,
-    );
-    await tester.pumpAndSettle();
-    expect(_choice(tester), isNull);
-    await tester.tap(find.byKey(const Key('recognize')));
-    await tester.pumpAndSettle();
-    await reveal(tester, 'ocr-use-layout');
-    await tester.tap(find.byKey(const Key('ocr-use-layout')));
-    await tester.pumpAndSettle();
-    await reveal(tester, 'branch');
-    expect(_name(tester), match.name);
-    expect(_choice(tester), match.id.value);
-  });
+  testWidgets(
+    'automatic preparation updates an already mounted branch selector',
+    (tester) async {
+      final match = _branch('TEST MARKET NORTH');
+      final store = _BranchStore([match]);
+      final result = Completer<OcrPage>();
+      await _open(tester, store, recognizer: (_) => result.future);
+      await revealWhileLoading(tester);
+      expect(_choice(tester), isNull);
+      result.complete(_draft().parseContext!.page);
+      await tester.pumpAndSettle();
+      await reveal(tester, 'branch');
+      expect(_name(tester), match.name);
+      expect(_choice(tester), match.id.value);
+    },
+  );
 
   testWidgets('a branch chosen during recognition survives the late result', (
     tester,
@@ -250,9 +247,6 @@ void runBranchRecommendationTests() {
       _BranchStore([match, other]),
       recognizer: (_) => result.future,
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('recognize')));
-    await tester.pump();
     await revealWhileLoading(tester);
     await tester.tap(find.byKey(const Key('ocr-branch')));
     await tester.pump(const Duration(seconds: 1));

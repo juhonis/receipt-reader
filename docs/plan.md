@@ -249,6 +249,16 @@ policy migration without a concrete compatibility requirement.
 
 ### 4. Automatic preparation and focused review
 
+Implemented automatic recognition after import/capture and automatic draft
+preparation for usable layouts. Progress and cancellation retain the original
+image; generation checks reject stale completions and protect financial edits,
+while branch choices survive preparation. Manual layout boundaries now require
+an explicit action and explain their example defaults. Existing layout inspection,
+grouped problem review, deposit prefilling and final save approval remain available.
+Synthetic lifecycle and compact/wide checks cover the automatic flow; native
+recognition/save/reopen checks require a draft without recognition/layout actions.
+Broader receipt accuracy and real-phone acceptance remain in slices 5–6.
+
 Primary code: import/recognition lifecycle, `lib/review_page.dart` and finding
 presentation, retaining the current offline and image-disposal contracts.
 

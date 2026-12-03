@@ -13,7 +13,8 @@ corrections. Historical policy-2 documents remain unchanged and readable. See
    Compare the saved branch, date and amount, then confirm that you will select
    this receipt's original image. The app has no retained image or image hash;
    it relies on this explicit confirmation, not automatic source verification.
-2. Select the original JPEG/PNG. Run recognition and review the layout. The
+2. Select the original JPEG/PNG. Recognition and supported draft preparation
+   start automatically; inspect or adjust the layout as needed. The
    correction starts with fresh recognition, not a reconstructed saved audit.
    Existing saved names, quantities and relationships are not copied into this
    review; verify and enter all necessary values against the image again.

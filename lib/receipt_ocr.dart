@@ -21,6 +21,17 @@ final class ReceiptRecognition {
   late final Future<OcrPage> result;
   WindowsOcrTask? _windows;
   bool _cancelled = false;
+
+  /// Waits for native shutdown even when [result] has already timed out.
+  Future<void> get stopped async {
+    try {
+      await result;
+    } catch (_) {
+      /* Completion is observed by the caller. */
+    }
+    await _windows?.stopped;
+  }
+
   void cancel() {
     _cancelled = true;
     _windows?.cancel();
