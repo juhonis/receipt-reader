@@ -11,7 +11,11 @@ import '../packages/receipt_parser/test/fixtures/deposit_receipt.dart';
 import 'support/fake_store.dart';
 import 'ocr_review_guidance_test.dart' show reveal;
 
-Future<FakeStore> _open(WidgetTester tester, {bool compact = false}) async {
+Future<FakeStore> _open(
+  WidgetTester tester, {
+  bool compact = false,
+  bool normalizedDeposit = false,
+}) async {
   tester.view.physicalSize = compact
       ? const Size(360, 960)
       : const Size(1400, 2400);
@@ -35,8 +39,13 @@ Future<FakeStore> _open(WidgetTester tester, {bool compact = false}) async {
   await tester.pumpAndSettle();
   Navigator.of(tester.element(find.byKey(const Key('open-history')))).push(
     MaterialPageRoute<void>(
-      builder: (_) =>
-          ReviewPage(draft: depositDraft(), evidence: evidence, store: store),
+      builder: (_) => ReviewPage(
+        draft: depositDraft(
+          normalizedDeposit ? depositReceipt(depositAmount: '0, 80') : null,
+        ),
+        evidence: evidence,
+        store: store,
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -63,6 +72,64 @@ void main() => runDepositReviewChecks();
 
 /// Also exercised on native Windows/Android, entirely with fake storage.
 void runDepositReviewChecks() {
+  testWidgets(
+    'deposit confirmation shows live product context and reopens after reassignment',
+    (tester) async {
+      await _open(tester, compact: true, normalizedDeposit: true);
+      await reveal(tester, 'problem-row-summary');
+      final summary = find.byKey(const Key('problem-row-summary'));
+      expect(
+        find.descendant(
+          of: summary,
+          matching: find.text('TEST DRINK 0,25L TLK'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: summary, matching: find.text('4 kpl')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: summary, matching: find.text('0,20 €/kpl')),
+        findsOneWidget,
+      );
+      await reveal(tester, 'problem-accept');
+      await tester.tap(find.byKey(const Key('problem-accept')));
+      await tester.pumpAndSettle();
+      await reveal(tester, 'problem-progress');
+      expect(find.text('Käsitelty 1/1'), findsOneWidget);
+      await reveal(tester, 'row-name-4');
+      await tester.enterText(
+        find.byKey(const Key('row-name-4')),
+        'RENAMED FOOD',
+      );
+      await tester.pumpAndSettle();
+      await reveal(tester, 'problem-progress');
+      expect(find.text('Käsitelty 1/1'), findsOneWidget);
+      await _parent(tester, 1);
+      await tester.tap(_deposit(1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Erillinen pantti tai pantin palautus').last);
+      await tester.pumpAndSettle();
+      await reveal(tester, 'problem-progress');
+      expect(find.text('Käsitelty 0/1'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: summary,
+          matching: find.text('Erillinen pantti tai pantin palautus'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: summary,
+          matching: find.text('TEST DRINK 0,25L TLK'),
+        ),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
   for (final compact in [false, true]) {
     testWidgets(
       'supported deposits save without relationship selections: compact=$compact',

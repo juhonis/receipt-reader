@@ -86,6 +86,25 @@ does not resolve anything. Previous/next navigation also lets you inspect comple
 items and change their handling. **Jatka tallentamiseen** reaches the final save
 action after the queue is complete; classification never saves by itself.
 
+Row-specific problems show the current product name and separately labelled
+quantity, price per kg/piece/litre, row amount and calculated amount. A mismatch
+also shows calculated amount minus row amount. Calculations use exact decimal
+arithmetic and the parser's cent rounding; the entered row amount is never
+replaced automatically. The same summary updates while editing quantity/rate
+fields or attaching a quantity continuation. Decimal keyboards support editing
+these values on phones, and labels/long names wrap at enlarged text sizes.
+
+Deposit confirmations name the currently linked product, or explicitly show a
+standalone deposit or missing choice. Changing that relationship or the linked
+product's name reopens the affected approval; unrelated edits preserve it. This
+context adds no new confirmation step. The original source text and receipt crop
+remain available for comparison with the current editable values.
+
+Verified December 4, 2026: 341 app tests and clean analysis, including exact
+quantity calculations, refunds, precision and enlarged phone text. Six native
+Windows deposit review/save/reopen checks pass. No Android emulator was connected
+for this revision; physical-phone acceptance of the updated layout remains open.
+
 Comments are optional for every finding, relationship, row-evidence, geometry and
 page review. The quick flow uses the explicit action as confirmation, without a
 second comparison checkbox. Optional comments remain temporary and are excluded

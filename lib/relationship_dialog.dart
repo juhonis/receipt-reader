@@ -5,6 +5,7 @@ import 'package:receipt_parser/receipt_parser.dart';
 
 import 'l10n/generated/app_localizations.dart';
 import 'receipt_evidence_painter.dart';
+import 'review_row_summary.dart';
 
 class RelationshipTarget {
   const RelationshipTarget(this.id, this.input, this.position);
@@ -229,6 +230,10 @@ class _RelationshipDialogState extends State<RelationshipDialog> {
               if (_isQuantity) ...[
                 TextField(
                   key: const Key('relationship-quantity'),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                    signed: true,
+                  ),
                   controller: _quantity,
                   decoration: InputDecoration(labelText: s.quantityLabel),
                   onChanged: (_) => setState(() {
@@ -237,6 +242,9 @@ class _RelationshipDialogState extends State<RelationshipDialog> {
                 ),
                 TextField(
                   key: const Key('relationship-rate'),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   controller: _rate,
                   decoration: InputDecoration(labelText: s.rateLabel),
                   onChanged: (_) => setState(() {
@@ -265,12 +273,7 @@ class _RelationshipDialogState extends State<RelationshipDialog> {
                     _compared = false;
                   }),
                 ),
-                if (proposed != null)
-                  Text(switch (proposed.quantityState) {
-                    QuantityReviewState.matched => s.quantityMatched,
-                    QuantityReviewState.mismatched => s.quantityMismatch,
-                    _ => s.quantityInvalid,
-                  }),
+                if (proposed != null) ReviewRowSummary(row: proposed),
                 if (replacing) ...[
                   Text(
                     s.relationshipCurrentQuantity(
