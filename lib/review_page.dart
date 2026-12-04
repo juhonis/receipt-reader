@@ -23,6 +23,7 @@ import 'branch_recommendations.dart';
 import 'product_suggestion_dialog.dart';
 import 'finding_review.dart';
 import 'duplicate_receipts.dart';
+import 'review_row_summary.dart';
 
 class ReviewPage extends StatefulWidget {
   const ReviewPage({
@@ -501,6 +502,13 @@ class _ReviewPageState extends State<ReviewPage> {
 
   Object? _findingSignature(int index) {
     final finding = _findings[index];
+    Object? depositContext(_RowFields row) => row.kind != LineKind.deposit
+        ? null
+        : (
+            row.depositParent,
+            row.standaloneDeposit,
+            (row.depositParent as _RowFields?)?.name.text,
+          );
     Object? input(_RowFields? row) => row == null
         ? null
         : (
@@ -511,6 +519,7 @@ class _ReviewPageState extends State<ReviewPage> {
             row.quantity.text,
             row.rate.text,
             row.unit,
+            depositContext(row),
           );
     final disposition = _rowDecisions[index];
     if (disposition != null) {
@@ -536,6 +545,7 @@ class _ReviewPageState extends State<ReviewPage> {
               row.rate.text,
               row.unit,
               row.kind,
+              depositContext(row),
             );
     }
     return (finding.issue, _total.text);
@@ -658,6 +668,11 @@ class _ReviewPageState extends State<ReviewPage> {
     if (groups.isEmpty) return const SizedBox.shrink();
     final position = _activeProblem.clamp(0, groups.length - 1);
     final group = groups[position], finding = group.finding;
+    final row =
+        _findingRow(finding) ??
+        (_relationships[group.indices.first] == null
+            ? null
+            : _relationshipTarget(_relationships[group.indices.first]!));
     final audit = _evidenceAudit;
     final unresolved = audit?.unresolved ?? const <int>{};
     final completed = groups.where((g) => _problemDone(g, unresolved)).length;
@@ -680,6 +695,9 @@ class _ReviewPageState extends State<ReviewPage> {
         message:
             '${label(finding)}${_rowDecisions[group.indices.first] == null ? '' : '\n${rowEvidenceKindLabel(AppLocalizations.of(context)!, _rowDecisions[group.indices.first]!.kind)}'}',
         image: widget.evidence?.image,
+        rowSummary: row == null
+            ? null
+            : _rowSummary(row, key: const Key('problem-row-summary')),
         note: _findingNotes[group.indices.first] ?? '',
         onNoteChanged: (value) => _findingNotes[group.indices.first] = value,
         onAccept: canAccept ? () => _acceptProblem(group) : null,
@@ -1041,6 +1059,26 @@ class _ReviewPageState extends State<ReviewPage> {
     return _rows.contains(row) ? row : null;
   }
 
+  ReviewRowSummary _rowSummary(
+    _RowFields row, {
+    Key? key,
+    bool showName = true,
+  }) {
+    final parent = row.depositParent as _RowFields?;
+    return ReviewRowSummary(
+      key: key,
+      row: row.input,
+      showName: showName,
+      depositProduct:
+          parent != null &&
+              _rows.contains(parent) &&
+              parent.kind == LineKind.product
+          ? parent.name.text
+          : null,
+      standaloneDeposit: row.standaloneDeposit,
+    );
+  }
+
   bool _canResolve(ParseFinding finding) => canResolveFinding(
     finding,
     row: _findingRow(finding)?.input,
@@ -1068,6 +1106,7 @@ class _ReviewPageState extends State<ReviewPage> {
       await _reviewRelationship(index);
       return;
     }
+    final row = _findingRow(finding);
     final note = await showDialog<String>(
       context: context,
       builder: (_) => _FindingDialog(
@@ -1076,6 +1115,7 @@ class _ReviewPageState extends State<ReviewPage> {
         message: message,
         initialNote: _findingNotes[index] ?? '',
         allowed: _canResolve(finding),
+        rowSummary: row == null ? null : _rowSummary(row),
       ),
     );
     if (mounted && note != null) {
@@ -2103,6 +2143,11 @@ class _ReviewPageState extends State<ReviewPage> {
                                   children: [
                                     TextField(
                                       key: ValueKey('row-quantity-$i'),
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                            decimal: true,
+                                            signed: true,
+                                          ),
                                       controller: _rows[i].quantity,
                                       decoration: InputDecoration(
                                         labelText: s.quantityLabel,
@@ -2121,6 +2166,10 @@ class _ReviewPageState extends State<ReviewPage> {
                                     ),
                                     TextField(
                                       key: ValueKey('row-rate-$i'),
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                            decimal: true,
+                                          ),
                                       controller: _rows[i].rate,
                                       decoration: InputDecoration(
                                         labelText: s.rateLabel,
@@ -2155,16 +2204,11 @@ class _ReviewPageState extends State<ReviewPage> {
                                         }
                                       },
                                     ),
-                                    Text(switch (_rows[i].input.quantityState) {
-                                      QuantityReviewState.absent =>
-                                        s.quantityAbsent,
-                                      QuantityReviewState.invalid =>
-                                        s.quantityInvalid,
-                                      QuantityReviewState.matched =>
-                                        s.quantityMatched,
-                                      QuantityReviewState.mismatched =>
-                                        s.quantityMismatch,
-                                    }),
+                                    if (_rows[i].input.quantityState ==
+                                        QuantityReviewState.absent)
+                                      Text(s.quantityAbsent)
+                                    else
+                                      _rowSummary(_rows[i], showName: false),
                                   ],
                                 ),
                                 if (_rowEvidence(_rows[i]).isNotEmpty)
@@ -2556,11 +2600,13 @@ class _FindingDialog extends StatefulWidget {
     required this.message,
     required this.initialNote,
     required this.allowed,
+    this.rowSummary,
   });
   final ParseFinding finding;
   final ui.Image? image;
   final String message, initialNote;
   final bool allowed;
+  final Widget? rowSummary;
   @override
   State<_FindingDialog> createState() => _FindingDialogState();
 }
@@ -2597,6 +2643,7 @@ class _FindingDialogState extends State<_FindingDialog> {
                   ),
                 ),
               SelectableText(widget.finding.words.map((w) => w.text).join(' ')),
+              if (widget.rowSummary != null) widget.rowSummary!,
               Text(s.findingCompareHint),
               if (!widget.allowed) Text(s.findingPrerequisite),
               if (widget.image == null) Text(s.findingImageRequired),

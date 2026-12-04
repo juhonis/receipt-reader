@@ -85,6 +85,7 @@ class FindingReviewPanel extends StatelessWidget {
     required this.onNext,
     required this.onFinish,
     this.image,
+    this.rowSummary,
     this.onAccept,
     this.onDismiss,
     this.onClassify,
@@ -94,6 +95,7 @@ class FindingReviewPanel extends StatelessWidget {
   final bool done;
   final String message, note;
   final ui.Image? image;
+  final Widget? rowSummary;
   final ValueChanged<String> onNoteChanged;
   final VoidCallback onReview, onPrevious, onNext, onFinish;
   final VoidCallback? onAccept, onDismiss;
@@ -121,6 +123,13 @@ class FindingReviewPanel extends StatelessWidget {
               ],
             ),
             Text(message),
+            if (rowSummary != null) ...[
+              const SizedBox(height: 12),
+              Text(s.reviewCurrentValues),
+              const SizedBox(height: 8),
+              rowSummary!,
+              const SizedBox(height: 12),
+            ],
             if (image != null && group.finding.words.isNotEmpty)
               SizedBox(
                 height: 180,
