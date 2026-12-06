@@ -124,7 +124,10 @@ void main() {
       expect(result.rows.last.kind, LineKind.discount);
       expect(result.totals.state, TotalState.matched);
       expect(result.issues, {ParseIssue.discountNeedsReview});
-      expect(result.findings.single.discountKind, DiscountFindingKind.postedDiscount);
+      expect(
+        result.findings.single.discountKind,
+        DiscountFindingKind.postedDiscount,
+      );
       expect(result.findings.single.rowIndex, 5);
       expect(result.requiresReview, isTrue);
     },

@@ -1,7 +1,7 @@
 part of '../receipt_domain.dart';
 
 /// Parser build associated with the supported OCR evidence policy.
-const receiptOcrParserVersion = 'receipt_parser/0.1.0';
+const receiptOcrParserVersion = 'receipt_parser/0.2.0';
 
 /// Extra financial semantics not represented by temporary OCR row inputs.
 final class OcrRowDetails {
@@ -50,6 +50,7 @@ final class OcrReviewRecord extends ReceiptReviewRecord {
     Iterable<OcrDecisionRecord> decisions,
     this.originalFindingCount, {
     this.receiptReviewMethod,
+    this.parserVersion = receiptOcrParserVersion,
   }) : originalRowIds = List.unmodifiable(originalRows),
        decisions = List.unmodifiable(decisions),
        super._();
@@ -57,6 +58,7 @@ final class OcrReviewRecord extends ReceiptReviewRecord {
   final List<OcrDecisionRecord> decisions;
   final int originalFindingCount;
   final ReceiptReviewMethod? receiptReviewMethod;
+  final String parserVersion;
   @override
   String get source => 'ocr';
   @override
@@ -351,8 +353,9 @@ Map<String, Object?> _ocrEvidenceObject(
   List<OcrDecisionRecord> decisions,
   int originalFindingCount, {
   ReceiptReviewMethod? receiptReviewMethod,
+  String parserVersion = receiptOcrParserVersion,
 }) => {
-  'parser_version': receiptOcrParserVersion,
+  'parser_version': parserVersion,
   'image_matches_source': true,
   if (receiptReviewMethod == null) ...{
     'rows_compared': true,

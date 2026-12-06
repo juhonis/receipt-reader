@@ -1673,6 +1673,18 @@ class _ReviewPageState extends State<ReviewPage> {
                             child: Text(s.layoutReviewTitle),
                           ),
                         if (_streamlined) _problemQueue(findingText),
+                        if (draft.diagnostics.isNotEmpty)
+                          ExpansionTile(
+                            key: const Key('ocr-cleanup-information'),
+                            title: Text(s.ocrCleanupInformation),
+                            children: [
+                              Text(s.ocrCleanupHint),
+                              for (final diagnostic in draft.diagnostics)
+                                SelectableText(
+                                  diagnostic.words.map((w) => w.text).join(' '),
+                                ),
+                            ],
+                          ),
                         if (!_streamlined)
                           for (var f = 0; f < _findings.length; f++)
                             Card(

@@ -62,7 +62,10 @@ void main() {
     final text = ReceiptDocumentCodec.encode(command.document);
     expect(
       text,
-      File('test/fixtures/ocr_document_v1.json').readAsStringSync().trim(),
+      File('test/fixtures/ocr_document_v1.json')
+          .readAsStringSync()
+          .trim()
+          .replaceAll('receipt_parser/0.1.0', receiptOcrParserVersion),
     );
     expect(
       ReceiptDocumentCodec.encode(ReceiptDocumentCodec.decode(text)),

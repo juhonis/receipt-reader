@@ -11,6 +11,7 @@ import 'package:receipt_reader/review_page.dart';
 
 import 'ocr_review_guidance_test.dart' show reveal;
 import 'support/fake_store.dart';
+import 'support/legacy_review_draft.dart';
 
 Future<ReceiptDraft> _open(
   WidgetTester t,
@@ -37,37 +38,39 @@ Future<ReceiptDraft> _open(
   addTearDown(evidence.dispose);
   OcrWord word(String text, double x, double y, double width) =>
       OcrWord(text, PixelBox(x, y, x + width, y + 16));
-  final draft = parseReceipt(
-    OcrPage(800, 600, [
-      word(store.branch.name, 20, 20, 400),
-      word('19.11.2026', 20, 60, 200),
-      if (noisy) word('1 kpl 1,00 EUR/kpl', 20, 105, 350),
-      word('TEST MILK', 20, 170, 200),
-      word(normalizedItem ? '2, 00' : '2,00', 650, 170, 70),
-      word('TEST BREAD', 20, 220, 200),
-      word('3,00', 650, 220, 70),
-      word('YHTEENSÄ', 20, 270, 200),
-      word(
-        boundary
-            ? '5,00'
-            : missing
-            ? '6, 00'
-            : noisy
-            ? '5,00'
-            : '5, 00',
-        650,
-        270,
-        70,
-      ),
-      if (noisy || missing) ...[
-        word('TEST', 20, 320, 50),
-        word('FOOTER', 90, 320, 90),
-        word('NOTE', 200, 320, 60),
-      ],
-      word('VISA', 20, 400, 100),
-    ], baselineSlope: noisy ? .01 : 0),
-    itemTop: boundary ? 180 : 90,
-    priceColumnLeft: 600,
+  final draft = legacyReviewDraft(
+    parseReceipt(
+      OcrPage(800, 600, [
+        word(store.branch.name, 20, 20, 400),
+        word('19.11.2026', 20, 60, 200),
+        if (noisy) word('1 kpl 1,00 EUR/kpl', 20, 105, 350),
+        word('TEST MILK', 20, 170, 200),
+        word(normalizedItem ? '2, 00' : '2,00', 650, 170, 70),
+        word('TEST BREAD', 20, 220, 200),
+        word('3,00', 650, 220, 70),
+        word('YHTEENSÄ', 20, 270, 200),
+        word(
+          boundary
+              ? '5,00'
+              : missing
+              ? '6, 00'
+              : noisy
+              ? '5,00'
+              : '5, 00',
+          650,
+          270,
+          70,
+        ),
+        if (noisy || missing) ...[
+          word('TEST', 20, 320, 50),
+          word('FOOTER', 90, 320, 90),
+          word('NOTE', 200, 320, 60),
+        ],
+        word('VISA', 20, 400, 100),
+      ], baselineSlope: noisy ? .01 : 0),
+      itemTop: boundary ? 180 : 90,
+      priceColumnLeft: 600,
+    ),
   );
   await t.pumpWidget(const ReceiptReaderApp());
   Navigator.of(t.element(find.text('Kokeile kuitin tarkistusta'))).push(

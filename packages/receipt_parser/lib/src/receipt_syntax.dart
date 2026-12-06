@@ -12,7 +12,8 @@ bool euroCurrencyMarker(String text) =>
     RegExp(r'^(?:€|EUR)$', caseSensitive: false).hasMatch(text.trim());
 
 /// Recovery is confined to a monetary field and must be surfaced as a finding
-/// by its caller. It never changes product names or strict manual parsing.
+/// or successful-cleanup diagnostic by its caller. It never changes product names
+/// or strict manual parsing.
 String normalizedOcrAmountLiteral(String text) =>
     amountWithoutCurrency(text)
         .replaceFirst(RegExp(r'^[\u2013\u2014](?=[0-9])'), '-')

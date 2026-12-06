@@ -243,7 +243,8 @@ const finnishReceiptFixtures = [
   ),
   FinnishReceiptFixture(
     id: 'quantity_decimal_whitespace',
-    purpose: 'Nearby split quantity/rate decimals retain an explicit review warning.',
+    purpose:
+        'Nearby split quantity/rate decimals retain an informational trace.',
     lines: [
       ReceiptLineFixture('OMENA', '-1,00'),
       ReceiptLineFixture('-0, 500 kg x 2, 00 €/kg'),
@@ -261,7 +262,6 @@ const finnishReceiptFixtures = [
       ),
       ExpectedReceiptRow('LEIPÄ', 240),
     ],
-    findings: [ExpectedReceiptFinding(ParseIssue.normalizedOcrAmount, row: 0)],
     total: 140,
   ),
   FinnishReceiptFixture(
@@ -438,14 +438,13 @@ const finnishReceiptFixtures = [
   ),
   FinnishReceiptFixture(
     id: 'decimal_whitespace',
-    purpose: 'Bounded OCR decimal recovery remains a visible finding.',
+    purpose: 'Bounded OCR decimal recovery remains visible as a successful-cleanup diagnostic.',
     lines: [
       ReceiptLineFixture('KEKSI', '', ['1, 99']),
       ReceiptLineFixture('TEE', '1,29'),
       ReceiptLineFixture('YHTEENSÄ', '3,28'),
     ],
     rows: [ExpectedReceiptRow('KEKSI', 199), ExpectedReceiptRow('TEE', 129)],
-    findings: [ExpectedReceiptFinding(ParseIssue.normalizedOcrAmount, row: 0)],
     total: 328,
   ),
   FinnishReceiptFixture(

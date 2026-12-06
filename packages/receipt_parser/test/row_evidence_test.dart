@@ -53,7 +53,7 @@ void main() {
         word('YHTEENSÄ', 120),
         word('1, 00', 120, x: 400, right: 480),
       ]);
-      final finding = draft.findings.single;
+      final finding = draft.diagnostics.single;
       expect(finding.issue, ParseIssue.normalizedOcrAmount);
       expect(finding.scope, FindingScope.total);
       expect(finding.rowIndex, isNull);

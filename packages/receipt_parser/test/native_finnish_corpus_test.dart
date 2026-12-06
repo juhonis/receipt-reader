@@ -70,7 +70,7 @@ void main() {
       // unit rate into "2," and "00". Both require human evidence review.
       expect(
         draft.findings.map((f) => (f.issue, f.rowIndex, f.scope)),
-        fixture.id == 'weighed_return'
+        fixture.id == 'weighed_return' && capture['backend'] == 'tesseract'
             ? [(ParseIssue.normalizedOcrAmount, 0, FindingScope.item)]
             : isEmpty,
       );

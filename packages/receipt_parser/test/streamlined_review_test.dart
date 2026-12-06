@@ -16,6 +16,59 @@ ReceiptDraft overlapDraft() => parseReceipt(
 
 void main() {
   test(
+    'safe cleanup is diagnostic while final receipt approval remains required',
+    () {
+      final page = OcrPage(500, 500, [
+        OcrWord('19.11.2026', PixelBox(10, 10, 200, 26)),
+        OcrWord('TEST', PixelBox(10, 70, 200, 86)),
+        OcrWord('1, 99', PixelBox(400, 70, 480, 86)),
+        OcrWord('YHTEENSĂ', PixelBox(10, 150, 200, 166)),
+        OcrWord('1,99', PixelBox(400, 150, 480, 166)),
+      ]);
+      final draft = parseReceipt(page, itemTop: 40, priceColumnLeft: 350);
+      expect(draft.findings, isEmpty);
+      expect(
+        draft.diagnostics.map((f) => f.issue),
+        containsAll([
+          ParseIssue.normalizedOcrAmount,
+          ParseIssue.totalLabelNeedsReview,
+        ]),
+      );
+      final id = Object();
+      final snapshot = OcrReviewSnapshot(
+        draft,
+        'TEST BRANCH',
+        '19.11.2026',
+        '1,99',
+        true,
+        [
+          OcrReviewRow(
+            id,
+            const ReviewRowInput('TEST', '1,99', LineKind.product),
+            false,
+            draft.rowEvidence.single,
+          ),
+        ],
+      );
+      OcrEvidenceAudit audit({bool approve = false}) => OcrEvidenceAudit(
+        snapshot: snapshot,
+        findings: reviewFindingsForDraft(draft, streamlined: true),
+        decisions: {},
+        originalRowIds: [id],
+        imageMatchesSource: true,
+        pageApproval: null,
+        policy: OcrReviewPolicy.receipt,
+        receiptApproval: approve
+            ? ReceiptReviewApproval(snapshot, ReceiptReviewMethod.quick)
+            : null,
+      );
+      expect(audit().automaticReady, isTrue);
+      expect(audit().ready, isFalse);
+      expect(audit(approve: true).ready, isTrue);
+      expect(identical(draft.rowEvidence.single.last, page.words[2]), isTrue);
+    },
+  );
+  test(
     'boundary acceptance still requires every cut word to be accounted for',
     () {
       final draft = parseReceipt(

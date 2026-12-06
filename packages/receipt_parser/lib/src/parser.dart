@@ -105,6 +105,7 @@ class ReceiptDraft {
     Iterable<WrappedNameCandidate> wrappedNames, {
     Iterable<Iterable<OcrWord>> rowEvidence = const [],
     Iterable<ParseFinding> findings = const [],
+    Iterable<ParseFinding> diagnostics = const [],
     this.evidenceCoverage,
     this.parseContext,
     Iterable<ReceiptBranchCandidate> branchCandidates = const [],
@@ -116,9 +117,13 @@ class ReceiptDraft {
        notes = List.unmodifiable(notes),
        wrappedNames = List.unmodifiable(wrappedNames),
        findings = List.unmodifiable(findings),
+       diagnostics = List.unmodifiable(diagnostics),
        branchCandidates = List.unmodifiable(branchCandidates);
   final List<ReceiptBranchCandidate> branchCandidates;
   final List<ParseFinding> findings;
+
+  /// Source-backed successful cleanup; not a pending user decision.
+  final List<ParseFinding> diagnostics;
   final ReceiptEvidenceCoverage? evidenceCoverage;
   final ReceiptParseContext? parseContext;
   final List<FinancialRow> rows;
@@ -155,6 +160,7 @@ ReceiptDraft parseReceipt(
   }
   final issues = <ParseIssue>{};
   final findings = <ParseFinding>[];
+  final diagnostics = <ParseFinding>[];
   Iterable<OcrWord> activeWords = const [];
   int? activeRow;
   var activeScope = FindingScope.receipt;
@@ -163,9 +169,10 @@ ReceiptDraft parseReceipt(
     QuantityRateCandidate? quantityCandidate,
     DiscountFindingKind? discountKind,
     GeometryFindingKind? geometryKind,
+    bool informational = false,
   }) {
-    issues.add(issue);
-    findings.add(
+    if (!informational) issues.add(issue);
+    (informational ? diagnostics : findings).add(
       ParseFinding(
         issue,
         rowIndex: activeRow,
@@ -238,7 +245,11 @@ ReceiptDraft parseReceipt(
     // The printed value is proposed with an explicit review finding.
     final normalized = normalizedOcrAmountLiteral(text);
     final parsed = parseCents(normalized);
-    if (parsed != null) report(ParseIssue.normalizedOcrAmount);
+    if (parsed != null)
+      report(
+        ParseIssue.normalizedOcrAmount,
+        informational: !RegExp(r'^[\u2013\u2014]').hasMatch(text),
+      );
     return parsed;
   }
 
@@ -279,7 +290,7 @@ ReceiptDraft parseReceipt(
   } else {
     total = amount(price(candidates.single));
     if (receiptTotalLabel(label(candidates.single)) != 'YHTEENSÄ') {
-      report(ParseIssue.totalLabelNeedsReview);
+      report(ParseIssue.totalLabelNeedsReview, informational: true);
     }
     if (total == null) report(ParseIssue.invalidAmount);
   }
@@ -386,7 +397,8 @@ ReceiptDraft parseReceipt(
         rowEvidence.last.addAll(band);
         activeRow = rows.length - 1;
         activeWords = rowEvidence.last;
-        if (quantityText != fullText) report(ParseIssue.normalizedOcrAmount);
+        if (quantityText != fullText)
+          report(ParseIssue.normalizedOcrAmount, informational: true);
         if (rows.last.quantityMatches == false)
           report(ParseIssue.quantityMismatch);
       }
@@ -459,6 +471,7 @@ ReceiptDraft parseReceipt(
     wrappedNames,
     rowEvidence: rowEvidence,
     findings: findings,
+    diagnostics: diagnostics,
     branchCandidates: branchCandidates,
     parseContext: ReceiptParseContext(page, itemTop, priceColumnLeft),
     evidenceCoverage: ReceiptEvidenceCoverage(

@@ -14,7 +14,7 @@ void main() {
         OcrWord('3,00', PixelBox(400, 250, 460, 270)),
       ]);
       final draft = parseReceipt(page, itemTop: 50, priceColumnLeft: 350);
-      final findings = draft.findings
+      final findings = draft.diagnostics
           .where((f) => f.issue == ParseIssue.normalizedOcrAmount)
           .toList();
       expect(findings.length, 2);
@@ -23,7 +23,7 @@ void main() {
       expect(findings[1].words.first.text, 'SECOND');
       expect(() => findings[0].words.clear(), throwsUnsupportedError);
       expect(() => draft.findings.clear(), throwsUnsupportedError);
-      expect(draft.issues, contains(ParseIssue.normalizedOcrAmount));
+      expect(draft.issues, isNot(contains(ParseIssue.normalizedOcrAmount)));
     },
   );
 

@@ -72,6 +72,7 @@ void main() {
     'euro_duplicates',
     'weighed_multiplication',
     'weighed_return',
+    'quantity_decimal_whitespace',
   ]) {
     testWidgets('$id saves typed financial values through quick review', (
       t,
@@ -119,7 +120,6 @@ void main() {
     'unknown_footer',
     'posted_discounts',
     'ocr_dash_sign',
-    'quantity_decimal_whitespace',
   ]) {
     testWidgets(
       '$id cannot bypass required evidence review merely because totals match',

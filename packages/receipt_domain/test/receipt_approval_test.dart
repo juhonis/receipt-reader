@@ -44,6 +44,7 @@ void main() {
         final golden = File('test/fixtures/ocr_document_v3_quick.json')
             .readAsStringSync()
             .trim()
+            .replaceAll('receipt_parser/0.1.0', receiptOcrParserVersion)
             .replaceFirst(
               '"review_method":"quick"',
               '"review_method":"${method.name}"',

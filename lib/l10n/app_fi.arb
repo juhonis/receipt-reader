@@ -110,6 +110,8 @@
   "ocrPriceLeft": "Sininen raja: rivisummien sarakkeen vasen reuna",
   "ocrUseLayout": "Muodosta riviehdotus näillä rajoilla",
   "ocrSourceWords": "Alkuperäiset tunnistetut sanat ja sijainnit",
+  "ocrCleanupInformation": "Automaattisesti siistityt OCR-tiedot",
+  "ocrCleanupHint": "Nämä tiedot eivät vaadi erillistä kuittausta. Vertaa silti kuitin tietoja alkuperäiseen kuvaan ennen tallentamista.",
   "quantityDetails": "Määrä ja yksikköhinta",
   "reviewCurrentValues": "Tarkistettavat tiedot",
   "reviewQuantity": "Määrä",
