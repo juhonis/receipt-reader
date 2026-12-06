@@ -34,7 +34,7 @@ bool receiptFooterLabel(String text) => RegExp(
 /// A complete printed boilerplate notice, not a fuzzy product-name classifier.
 /// The parser additionally requires a leading position after a printed date.
 bool receiptHeaderNotice(String text) =>
-    RegExp(r'^ASIAKASOMISTAJAN EDUT ON HUOMIOITU\.?$')
+    RegExp(r'^ASIAKASOMISTAJAN EDUT ON HUOMIO[I1L]TU\.?$')
         .hasMatch(text.trim().toUpperCase().replaceAll(RegExp(r'\s+'), ' '));
 
 /// A denomination in a complete deposit label, never a second posted charge.
