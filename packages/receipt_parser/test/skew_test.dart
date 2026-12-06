@@ -77,7 +77,10 @@ void main() {
       expect(draft.rows.every((r) => r.name == 'TEST PRODUCT'), isTrue);
       expect(draft.rows.map((r) => r.cents), everyElement(BigInt.from(100)));
       expect(draft.totals.state, TotalState.matched);
-      expect(draft.issues, contains(ParseIssue.skewAdjusted));
+      expect(
+        draft.diagnostics.map((f) => f.issue),
+        contains(ParseIssue.skewAdjusted),
+      );
       expect(page.words.first.box.top, topBefore);
     }
   });

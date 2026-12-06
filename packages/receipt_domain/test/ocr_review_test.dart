@@ -368,7 +368,7 @@ void main() {
     final review = decoded.review as OcrReviewRecord;
     expect(
       review.decisions.any((d) => d.geometryKind == GeometryFindingKind.skew),
-      isTrue,
+      isFalse,
     );
     expect(
       review.decisions.any(

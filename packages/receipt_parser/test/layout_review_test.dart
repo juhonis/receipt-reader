@@ -17,7 +17,7 @@ void main() {
     expect(draft.parseContext!.itemTop, 40);
     expect(draft.parseContext!.priceColumnLeft, 350);
     expect(
-      draft.findings
+      draft.diagnostics
           .firstWhere((f) => f.issue == ParseIssue.skewAdjusted)
           .words,
       page.words,
@@ -49,7 +49,10 @@ void main() {
       expect(original.evidenceCoverage!.complete, isFalse);
       expect(original.parseContext!.itemTop, 40);
       expect(fresh.parseContext!.itemTop, 25);
-      expect(fresh.issues, contains(ParseIssue.skewAdjusted));
+      expect(
+        fresh.diagnostics.map((f) => f.issue),
+        contains(ParseIssue.skewAdjusted),
+      );
       expect(fresh.requiresReview, isTrue);
     },
   );

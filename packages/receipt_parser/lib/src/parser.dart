@@ -187,7 +187,11 @@ ReceiptDraft parseReceipt(
 
   if (page.skewAdjusted) {
     activeWords = page.words;
-    report(ParseIssue.skewAdjusted, geometryKind: GeometryFindingKind.skew);
+    report(
+      ParseIssue.skewAdjusted,
+      geometryKind: GeometryFindingKind.skew,
+      informational: true,
+    );
   }
   for (final kind in [
     GeometryFindingKind.sectionBoundary,
