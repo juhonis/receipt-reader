@@ -1,52 +1,42 @@
-# v0.2.0-alpha.13
+# v0.2.0-alpha.14
 
-Reduces repetitive receipt-review work and adds direct editing of displayed row
-values. Targets Android build **14** with the existing permanent signing identity.
+Improves automatic receipt recognition for multipack deposits and curved receipt
+photos. This is Android build **15**, using the existing permanent signing identity.
 Keep an independent encrypted backup before upgrading a retained installation.
 
-- Receipt item names use consistent uppercase formatting. Supported complete
-  Finnish words and receipt labels receive bounded diacritic corrections; original
-  OCR text remains available. Foreign accents, uncertain names and package digits
-  stay editable, and catalog identities are preserved.
-- Safe decimal-spacing recovery, recognized total-label variants and successful
-  skew correction are informational. Missing values, quantity mismatches,
-  competing totals and genuine layout/row ambiguity still require review.
-- A supported leading loyalty notice no longer generates duplicate header and
-  product-name checks. Adjacent normal-price/campaign explanations share one
-  product-specific confirmation when their geometry and exact arithmetic agree
-  with the posted net charge. The discount is never subtracted again.
-- Review cards fit short receipt crops, keep zoom available and put duplicate raw
-  text behind an expandable control. Quantity, unit price and row total open a
-  focused editor with a live calculated amount and difference. Applying changes
-  does not approve the check or save the receipt; cancellation preserves values
-  and approvals, while relevant edits reopen affected checks.
+- A readable multipack count can link a deposit even when OCR drops the volume
+  unit from the product name. Matching still requires an adjacent beverage/container
+  and consistent deposit counts/rates. The missing unit is not guessed or inserted,
+  and the pack count does not replace the independently entered product quantity.
+- Price-column detection follows locally aligned amounts along a gently drifting
+  column. Earlier product rows and deposits remain intact when their printed prices
+  shift sideways relative to the receipt total. No amounts are inferred from sums.
+- Conflicting columns, uncertain geometry, missing digits and inconsistent
+  quantities remain reviewable. Final **Hyväksy ja tallenna** approval stays explicit.
 
-Final **Hyv?ksy ja tallenna** approval remains explicit. A matching total or an
-empty review queue does not prove that every product name/package string is correct.
-Recognition engines are unchanged, and difficult Windows photos can still lose
-digits or fail automatic layout.
+Includes alpha.13's uppercase receipt names, bounded Finnish character repair,
+informational OCR cleanup, combined promotion explanations and focused editing.
+Original OCR text remains available; product-name/package errors can still require
+visual correction. Recognition engines and dependency pins are unchanged.
 
-Includes prior alpha features: automatic draft preparation, deposit context and
-links, duplicate comparison/replacement, text search, conflict review and manual
-pinned-HTTPS PC/phone sync. SQLite schema **10**, sync protocol **2** and inner
-backups up to **7** are unchanged. Retain a compatible app for recovery; sync does
-not replace a backup. See the [sync setup guide](https://github.com/juhonis/receipt-reader/blob/v0.2.0-alpha.13/docs/lan-sync.md).
+Local validation passes 352 app tests and 195 parser tests, with clean analysis.
+Native Android/Windows checks cover deposit selection, saving and SQL reopen.
+Fresh Android Debug and optimized Release recognition match the independently
+checked financial fields in two annotated receipt photos; the shared review UI
+reaches Save without edits or pending findings. The earlier four receipt cases retain their
+checked amounts, quantities and deposit links. Original images and retained
+application data were preserved during testing.
 
-Android: use the universal APK; minimum Android 7/API 24. Windows: close the old
-app, extract the entire x64 ZIP to a fresh folder and run `receipt_reader.exe`.
-Windows executables remain unsigned; OCR models and runtime files are bundled.
+Retest this exact build on the phone: upgrade from alpha.13 without data loss,
+import multipack and curved-receipt photos, verify the deposit links and row values,
+then save and reopen. Phone acceptance of these fixes remains pending. Difficult Windows
+photos can still lose digits or fail layout recognition. Windows executables remain
+unsigned; extract the entire x64 ZIP to a fresh folder while the old app is closed.
 
-Local validation passes 349 app tests, all shared-package checks, and native
-Windows/Android review, SQL reopen, backup recovery and synthetic OCR checks.
-Fresh Android photo queues require 1 / 1 / 0 checks, with financial fields matching
-independent references in Debug and optimized Release recognition. These checks
-preserve the remaining product-name and Windows photo-recognition limitations.
-
-Phone retesting remains required for keyboard/scrolling, enlarged text, name
-corrections, promotion context, import/capture, save/reopen and a retained-data
-upgrade from alpha.12. Broader physical-device and real Wi-Fi sync acceptance
-remain open. PDF/multi-image import and in-app update checking remain unavailable.
-Receipt deletion retains history and is not secure erasure.
+SQLite schema **10**, sync protocol **2** and inner backups up to **7** are unchanged.
+Retain a compatible app for recovery; sync does not replace a backup. See the
+[sync setup guide](https://github.com/juhonis/receipt-reader/blob/v0.2.0-alpha.14/docs/lan-sync.md).
+PDF/multi-image import and in-app update checking remain unavailable.
 
 The release workflow creates a **draft pre-release** for testing before public
 publication. Source is MIT; dependencies retain their own terms and notices.
