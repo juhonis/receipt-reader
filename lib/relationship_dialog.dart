@@ -170,14 +170,9 @@ class _RelationshipDialogState extends State<RelationshipDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (widget.image != null && widget.finding.words.isNotEmpty)
-                SizedBox(
-                  height: 220,
-                  child: CustomPaint(
-                    painter: ReceiptEvidencePainter(
-                      widget.image!,
-                      widget.finding.words,
-                    ),
-                  ),
+                ReceiptEvidenceCrop(
+                  image: widget.image!,
+                  words: widget.finding.words,
                 ),
               SelectableText(widget.finding.words.map((w) => w.text).join(' ')),
               if (widget.explanationSummary != null) widget.explanationSummary!,

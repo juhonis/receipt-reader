@@ -112,6 +112,8 @@ class FindingReviewPanel extends StatelessWidget {
     this.onAccept,
     this.onDismiss,
     this.onClassify,
+    this.evidenceWords,
+    this.reviewLabel,
   });
   final FindingReviewGroup group;
   final int position, total, completed;
@@ -124,9 +126,12 @@ class FindingReviewPanel extends StatelessWidget {
   final VoidCallback onReview, onPrevious, onNext, onFinish;
   final VoidCallback? onAccept, onDismiss;
   final ValueChanged<RowEvidenceKind>? onClassify;
+  final List<OcrWord>? evidenceWords;
+  final String? reviewLabel;
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
+    final words = evidenceWords ?? group.finding.words;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -155,25 +160,20 @@ class FindingReviewPanel extends StatelessWidget {
               rowSummary!,
               const SizedBox(height: 12),
             ],
-            if (image != null && group.finding.words.isNotEmpty)
-              SizedBox(
-                height: 180,
-                child: InteractiveViewer(
-                  maxScale: 8,
-                  child: SizedBox.expand(
-                    child: CustomPaint(
-                      painter: ReceiptEvidencePainter(
-                        image!,
-                        group.finding.words,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+            if (image != null && words.isNotEmpty)
+              ReceiptEvidenceCrop(image: image!, words: words),
             if (isGeometryFinding(group.finding)) Text(s.problemGeometryHint),
             if (!isGeometryFinding(group.finding) &&
                 group.finding.words.isNotEmpty)
-              SelectableText(group.finding.words.map((w) => w.text).join(' ')),
+              ExpansionTile(
+                key: const Key('problem-source-text'),
+                title: Text(s.reviewSourceText),
+                children: [
+                  SelectableText(
+                    group.finding.words.map((w) => w.text).join(' '),
+                  ),
+                ],
+              ),
             if (completed == total)
               TextButton(
                 key: const Key('problem-finish'),
@@ -218,7 +218,9 @@ class FindingReviewPanel extends StatelessWidget {
             TextButton(
               key: ValueKey('finding-${group.indices.first}'),
               onPressed: onReview,
-              child: Text(done ? s.problemReopen : s.problemDetails),
+              child: Text(
+                reviewLabel ?? (done ? s.problemReopen : s.problemDetails),
+              ),
             ),
             ExpansionTile(
               title: Text(s.problemOptionalComment),

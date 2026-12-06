@@ -130,6 +130,7 @@ void runSequentialProblemReviewTests() {
       await _progress(t, 0, 3);
       await _tap(t, 'problem-dismiss');
       await _progress(t, 1, 3);
+      await _tap(t, 'problem-source-text');
       expect(find.text('TEST FOOTER NOTE'), findsOneWidget);
       await _tap(t, 'problem-category-paymentOrTax');
       await _progress(t, 2, 3);

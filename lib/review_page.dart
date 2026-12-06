@@ -24,6 +24,7 @@ import 'product_suggestion_dialog.dart';
 import 'finding_review.dart';
 import 'duplicate_receipts.dart';
 import 'review_row_summary.dart';
+import 'review_value_editor.dart';
 
 class ReviewPage extends StatefulWidget {
   const ReviewPage({
@@ -809,6 +810,19 @@ class _ReviewPageState extends State<ReviewPage> {
         message:
             '${label(finding)}${_rowDecisions[group.indices.first] == null ? '' : '\n${rowEvidenceKindLabel(AppLocalizations.of(context)!, _rowDecisions[group.indices.first]!.kind)}'}',
         image: widget.evidence?.image,
+        evidenceWords: {
+          ...finding.words,
+          if (row != null) ..._rowEvidence(row),
+        }.toList(),
+        reviewLabel: group.promotion != null || _isRelationship(finding)
+            ? AppLocalizations.of(context)!.reviewEditRelationship
+            : isGeometryFinding(finding)
+            ? AppLocalizations.of(context)!.reviewInspectLayout
+            : isUnparsedItemFinding(finding)
+            ? AppLocalizations.of(context)!.problemDetails
+            : row != null
+            ? AppLocalizations.of(context)!.reviewEditRow
+            : AppLocalizations.of(context)!.ocrCheckTotal,
         promotionSummary: group.promotion == null
             ? null
             : _promotionSummary(group),
@@ -833,7 +847,12 @@ class _ReviewPageState extends State<ReviewPage> {
           } else if (isUnparsedItemFinding(finding)) {
             await _reviewUnparsedRow(group.indices.first, group: group);
           } else if (!isGeometryFinding(finding) && !_isRelationship(finding)) {
-            await _showField(_findingRow(finding)?.anchor ?? _totalAnchor);
+            final row = _findingRow(finding);
+            if (row != null) {
+              await _editRowValues(row, ReviewValueField.name);
+            } else {
+              await _showField(_totalAnchor);
+            }
           } else {
             await _reviewFinding(group.indices.first, label(finding));
           }
@@ -1182,6 +1201,7 @@ class _ReviewPageState extends State<ReviewPage> {
     _RowFields row, {
     Key? key,
     bool showName = true,
+    bool editable = true,
   }) {
     final parent = row.depositParent as _RowFields?;
     return ReviewRowSummary(
@@ -1195,7 +1215,47 @@ class _ReviewPageState extends State<ReviewPage> {
           ? parent.name.text
           : null,
       standaloneDeposit: row.standaloneDeposit,
+      onEdit: editable ? (field) => _editRowValues(row, field) : null,
     );
+  }
+
+  Future<void> _editRowValues(_RowFields row, ReviewValueField focus) async {
+    final before = row.input;
+    final generation = _financialEdits;
+    final edited = await showDialog<ReviewRowInput>(
+      context: context,
+      builder: (_) => ReviewValueEditor(initial: before, focus: focus),
+    );
+    if (!mounted ||
+        edited == null ||
+        !_rows.contains(row) ||
+        _saving ||
+        generation != _financialEdits) {
+      return;
+    }
+    if ((
+          before.name,
+          before.amount,
+          before.quantity,
+          before.rate,
+          before.unit,
+        ) ==
+        (
+          edited.name,
+          edited.amount,
+          edited.quantity,
+          edited.rate,
+          edited.unit,
+        )) {
+      return;
+    }
+    row.name.text = edited.name;
+    row.amount.text = edited.amount;
+    row.quantity.text = edited.quantity;
+    row.rate.text = edited.rate;
+    row.unit = edited.unit;
+    _edit();
+    _revealProblem();
   }
 
   bool _canResolve(ParseFinding finding) => canResolveFinding(
@@ -1234,7 +1294,7 @@ class _ReviewPageState extends State<ReviewPage> {
         message: message,
         initialNote: _findingNotes[index] ?? '',
         allowed: _canResolve(finding),
-        rowSummary: row == null ? null : _rowSummary(row),
+        rowSummary: row == null ? null : _rowSummary(row, editable: false),
       ),
     );
     if (mounted && note != null) {
@@ -2346,7 +2406,11 @@ class _ReviewPageState extends State<ReviewPage> {
                                         QuantityReviewState.absent)
                                       Text(s.quantityAbsent)
                                     else
-                                      _rowSummary(_rows[i], showName: false),
+                                      _rowSummary(
+                                        _rows[i],
+                                        showName: false,
+                                        editable: false,
+                                      ),
                                   ],
                                 ),
                                 if (_rowEvidence(_rows[i]).isNotEmpty)
@@ -2770,15 +2834,9 @@ class _FindingDialogState extends State<_FindingDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.image != null && widget.finding.words.isNotEmpty)
-                SizedBox(
-                  height: 220,
-                  width: 600,
-                  child: CustomPaint(
-                    painter: ReceiptEvidencePainter(
-                      widget.image!,
-                      widget.finding.words,
-                    ),
-                  ),
+                ReceiptEvidenceCrop(
+                  image: widget.image!,
+                  words: widget.finding.words,
                 ),
               SelectableText(widget.finding.words.map((w) => w.text).join(' ')),
               if (widget.rowSummary != null) widget.rowSummary!,
