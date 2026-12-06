@@ -78,8 +78,9 @@ text still needs an explicit disposition.
 - **Hyväksy nykyiset tiedot** confirms a valid field or image-backed geometry
   warning. Boundary warnings become acceptable after every cut word has been
   explicitly accounted for. Missing/invalid financial data remains blocked.
-- **Lisää, liitä riviin tai korjaa…** opens the relevant row/relationship editor,
-  fields or layout review when information needs correction.
+- **Muokkaa rivin tietoja**, **Tarkista rivien kohdistus** and **Tarkista kuitin
+  asettelu** open the relevant editor. Unclassified content offers **Lisää, liitä
+  riviin tai korjaa…** to create, attach or classify its source.
 
 Accepting/classifying advances to the next unfinished problem. **Seuraava** alone
 does not resolve anything. Previous/next navigation also lets you inspect completed
@@ -94,16 +95,36 @@ replaced automatically. The same summary updates while editing quantity/rate
 fields or attaching a quantity continuation. Decimal keyboards support editing
 these values on phones, and labels/long names wrap at enlarged text sizes.
 
+Tap a displayed name, quantity, unit price or row total to open its focused editor.
+Edits remain temporary until **Ota muutokset käyttöön**; cancellation preserves
+the previous values and approvals. The editor shows the live calculation and
+difference without changing the independently entered row total. Applying a change
+reopens affected approvals, while unrelated decisions remain completed. An unchanged
+apply leaves approvals intact. Editing never confirms a problem or saves a receipt.
+
+Short source crops fit their content within a bounded viewport and retain zoom.
+Where a row is known, the crop includes its product/continuation context. Duplicate
+raw text is available under **Alkuperäinen OCR-teksti**, and comments remain optional.
+
 Deposit confirmations name the currently linked product, or explicitly show a
 standalone deposit or missing choice. Changing that relationship or the linked
 product's name reopens the affected approval; unrelated edits preserve it. This
 context adds no new confirmation step. The original source text and receipt crop
 remain available for comparison with the current editable values.
 
-Verified December 4, 2026: 341 app tests and clean analysis, including exact
-quantity calculations, refunds, precision and enlarged phone text. Six native
-Windows deposit review/save/reopen checks pass. No Android emulator was connected
-for this revision; physical-phone acceptance of the updated layout remains open.
+The December 6 streamlining changes have dedicated regression tests for exact
+calculations, refunds, cancellation, focused editing, approval invalidation and
+enlarged phone text. The native entry point is
+[`review_streamlining_test.dart`](../integration_test/review_streamlining_test.dart),
+including SQL save/reopen and backup recovery. Physical-phone acceptance remains
+separate from automated checks.
+
+Verified December 6: 349 app tests and all shared-package checks pass. Seven
+review/edit/promotion/persistence checks and three synthetic native OCR cases pass
+on both platforms. Fresh Android photo queues require 1 / 1 / 0 actions; optimized
+recognition preserves the independently checked financial fields. Windows
+original-photo recognition still has layout/digit failures. See the
+[implementation results](plan.md#implementation-results-december-6) for the scope.
 
 Comments are optional for every finding, relationship, row-evidence, geometry and
 page review. The quick flow uses the explicit action as confirmation, without a
@@ -137,6 +158,14 @@ branch. The final save action approves the current branch along with the receipt
 
 ## Product-name and catalog suggestions
 
+Receipt item names are trimmed, whitespace-normalized and uppercased when prepared
+or applied, without rewriting the field while typing. Older names display in
+uppercase without rewriting historical events or curated catalog identities.
+Known complete Finnish words and receipt labels receive bounded diacritic repair;
+foreign/unknown accents, financial digits and package sizes are preserved. Original
+OCR words remain available. Uncertain catalog-backed corrections are suggestions,
+and never select or merge a product automatically.
+
 For a product row, **Ehdota nimeä tai tuotetta** looks in the selected existing
 branch's catalog. It offers exact active receipt-name aliases, exact canonical
 names and conservative close spellings. Compare the proposal to the product and
@@ -166,6 +195,21 @@ from spelling comparison. These limits keep local work bounded; they do not impl
 a confidence score, package equivalence or general spelling correction. Without
 an appropriate catalog entry, correct the name manually. No image processing,
 OCR engine, schema, saved payload or backup format changed.
+
+## Informational cleanup and promotion explanations
+
+Supported decimal-whitespace joining, recognized complete total-label variants
+and successful slope correction appear as information without individual approval.
+Missing digits, distant fragments, competing totals, quantity mismatches and actual
+geometry uncertainty remain blocking. A complete supported leading loyalty notice
+is header information and cannot also become a product-name continuation.
+
+An adjacent normal-price/campaign pair can share one product-specific check when
+its geometry and exact arithmetic uniquely support that association. It shows the
+normal price minus reduction and the product's posted net charge. Confirmation
+records both original explanation decisions; the reduction is never deducted
+again. Contradictory arithmetic, intervening unknown content and competing targets
+remain separate review work. Price/association edits reopen the affected approval.
 
 ## Deposit recommendations
 

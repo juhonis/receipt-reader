@@ -1,5 +1,13 @@
 # Finnish OCR regression corpus
 
+December 6 policy update: bounded decimal-whitespace recovery, recognized complete
+total-label variants and successful slope correction are informational. Actual
+geometry uncertainty, inferred dash signs, missing digits, conflicting totals and
+quantity mismatches still require review. Receipt-name uppercase/bounded Finnish
+glyph repair preserves original OCR words; catalog identities and package digits
+are unchanged. The original November milestone and engine captures below describe
+the policy at that time; current assertions live in the parser/app suites.
+
 ## Scope and provenance
 
 The November 22, 2026 milestone adds 23 invented Finnish receipt cases in

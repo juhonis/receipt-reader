@@ -42,6 +42,14 @@ build over the phone's real dataset. Use the emulator for automated native tests
 - [ ] Verify branch, date, product rows, quantities, discounts, deposits/returns and
   printed total; correct problems, approve, save and reopen. Totals alone do not
   prove recognition accuracy. Try a realistic long/crumpled or poorly lit receipt.
+- [ ] For alpha.13, check uppercase/Finnish name cleanup against original OCR,
+  including foreign accents and package sizes. Verify informational cleanup needs
+  no extra approval, and that actual quantity/layout problems remain blocking.
+- [ ] Check the product-specific normal-price/campaign pair: confirm once, save
+  and reopen, and verify that the reduction was not subtracted a second time.
+- [ ] Tap quantity, unit price and row total to edit. Compare the live calculation,
+  cancel once, apply a correction, and confirm the affected check reopens. Applying
+  edits must leave the receipt unsaved until final approval.
 - [ ] Use the keyboard, scrolling, zoom and review controls on the physical screen.
   Check text scaling and dense dashboard layouts, including week/month/year/custom
   periods, branch filters, spending comparisons, category shares and product history.

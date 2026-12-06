@@ -348,12 +348,12 @@ recognition pass. No speculative model replacement is part of the first slices.
 evidenced deposit-parent selection. Remaining genuine uncertainties are clearly
 targeted, and the final receipt approval remains explicit.
 
-## Next implementation: name cleanup and fewer irrelevant review checks
+## Receipt review streamlining: name cleanup and fewer irrelevant checks
 
-Planned December 6, 2026 after alpha.12 phone feedback and a fresh three-photo
-Android audit. No behavior changes in this planning update. Use a new
-`improve/review-streamlining` branch and keep the following commits focused, with
-relevant synthetic regression tests included in each behavior change.
+Implemented on `improve/review-streamlining` after alpha.12 phone feedback and
+the December 6 three-photo Android audit. The first seven commits below are
+complete, including synthetic regression tests. Verification and alpha.13
+preparation are recorded with the final implementation results below.
 
 ### Evidence and acceptance baseline
 
@@ -528,6 +528,41 @@ refund signs, cancellation, stale completions and approval invalidation.
 source evidence; formatting-only recovery needs no extra approval; promotion and
 deposit checks carry product context; actual uncertainty stays targeted and
 editable; final **Hyväksy ja tallenna** approval remains explicit.
+
+### Implementation results, December 6
+
+- Clean app/package analysis, 349 app tests, 139 domain tests, 189 parser tests
+  and 285 storage tests pass. Release/license/CI tooling checks, version/history
+  validation, workflow lint and the reachable-history credential scan also pass.
+- The fresh Android UI audit requires **1 / 1 / 0** decisions for the three
+  receipts, against **10 / 9 / 4** previously. The remaining actions are the
+  genuine overlapping-word warning and one contextual promotion confirmation.
+  Every receipt reaches Save with no financial edits; none was saved in the audit.
+- Fresh Android Debug and optimized Release recognition match all 39 financial
+  rows, 13 quantity/rate continuations, dates, totals and three deposit parents
+  against independent visual references. Product-name/package OCR differences
+  remain visible; no package digits were inferred.
+- Seven synthetic review/edit/promotion/SQL/backup checks and three native OCR
+  corpus cases pass on each platform. SQL reopen and backup recovery preserve the
+  posted promotion charge and both original explanation decisions. Widget tests
+  cover the 320 × 960 enlarged-text layout; native tests preserve the emulator's
+  pixel height when narrowing the viewport so its real IME insets remain valid.
+- Fresh Windows recognition still abstains on two original photos. On the third,
+  the printed total is found but rows/date do not pass the independent reference.
+  The available earlier first/third raw captures match exactly. These engine
+  limitations remain outside this review-streamlining change.
+- Normal entry points and airplane mode were restored. Android/Windows retained
+  database hashes, original images and reference files are unchanged; private
+  staging was removed. Captures/reports stay ignored under `localreceipts/`.
+- Alpha.13 is prepared as `0.2.0-alpha.13+14`, with focused phone acceptance in
+  the release notes/checklist. No persistence or sync-format migration is needed;
+  saved older review records remain readable. The notice-inventory update only
+  reflects the pubspec version change; dependency pins and notice text are unchanged.
+
+GitHub PR/upload preparation remains blocked in this session: T3 has no GitHub
+credential and the checkout's SSH connection fails host-key verification. Keep the
+tested candidate local until access is configured. Phone/second-PC acceptance and
+public publication remain separate release steps.
 
 ## Next milestone: repeatable phone testing and releases
 
