@@ -75,17 +75,28 @@ LayoutProposal proposeLayout(OcrPage page) {
   if (dates.length != 1) return fail(LayoutIssue.missingHeaderDate);
   final date = dates.single.first;
   final tolerance = totalAmount.box.height;
-  final amounts = headerLines.expand(amountCandidates).toList();
-  final candidates =
-      amounts
-          .where(
-            (w) =>
-                page.baselineY(w) > page.baselineY(date) &&
-                page.baselineY(w) < page.baselineY(label) &&
-                (w.box.right - totalAmount.box.right).abs() <= tolerance,
-          )
-          .toList()
-        ..sort((a, b) => page.baselineY(a).compareTo(page.baselineY(b)));
+  final lineAmounts = headerLines.map(amountCandidates).toList();
+  final amounts = lineAmounts.expand((line) => line).toList();
+  final candidates = <OcrWord>[];
+  var rightAnchor = totalAmount;
+  // Follow the price column upwards from the total. Gentle perspective/curvature
+  // can shift its edge by more than one word height across a long receipt, while
+  // adjacent posted prices remain aligned. Do not select by amounts or sums.
+  for (final line in lineAmounts.reversed) {
+    final aligned = line.where((word) {
+      final edgeTolerance = word.box.height < rightAnchor.box.height
+          ? word.box.height
+          : rightAnchor.box.height;
+      return page.baselineY(word) > page.baselineY(date) &&
+          page.baselineY(word) < page.baselineY(label) &&
+          (word.box.right - rightAnchor.box.right).abs() <= edgeTolerance;
+    }).toList();
+    if (aligned.length > 1) return fail(LayoutIssue.ambiguousColumn);
+    if (aligned.isEmpty) continue;
+    candidates.add(aligned.single);
+    rightAnchor = aligned.single;
+  }
+  candidates.sort((a, b) => page.baselineY(a).compareTo(page.baselineY(b)));
   if (candidates.length < 2) return fail(LayoutIssue.insufficientRows);
   for (var i = 1; i < candidates.length; i++) {
     if (sameLine(candidates[i - 1], candidates[i]))

@@ -110,6 +110,77 @@ void main() {
     expect(draft.rows[1].name, 'PANTTI O,2O EUR TÕLKKI');
     expect(draft.rows[1].rateMicros, BigInt.from(200000));
   });
+  test('explicit multipack count survives a missing volume unit without name or financial repair', () {
+    for (final name in [
+      'TEST COLA 4X0,25. TLK',
+      'TEST COLA CAFF. 4X0, 25. TLK',
+      'TEST COLA 4X0, 25 TLK',
+      'TEST COLA 4 X 250 TLK',
+    ]) {
+      final draft = depositDraft(
+        depositReceipt(product: name, productQuantity: ''),
+      );
+      expect(
+        proposeDepositParents(draft)
+            .map((p) => (p.depositIndex, p.productIndex)),
+        [(1, 0), (3, 2)],
+      );
+      expect(draft.rows.first.name, name);
+      expect(draft.rows.first.cents, BigInt.from(160));
+      expect(draft.rows.first.quantity, isNull);
+      expect(draft.rows.first.rateMicros, isNull);
+      expect(draft.rows[1].quantity!.value, BigInt.from(4000000));
+      expect(draft.rows[1].cents, BigInt.from(80));
+      expect(draft.findings, isEmpty);
+    }
+  });
+  test('a missing volume unit still requires matching purchased pack and deposit counts', () {
+    final draft = depositDraft(
+      depositReceipt(
+        product: 'TEST COLA 2X0,25. TLK',
+        productQuantity: '2 KPL 0,80 EUR/KPL',
+      ),
+    );
+    expect(
+      proposeDepositParents(draft).map((p) => p.depositIndex),
+      contains(1),
+    );
+    expect(draft.rows.first.quantity!.value, BigInt.from(2000000));
+    expect(draft.rows[1].quantity!.value, BigInt.from(4000000));
+  });
+  test('incomplete or conflicting multipacks cannot use a partial or default count', () {
+    for (final name in [
+      'TEST COLA 4X0,25. OTHER TLK',
+      'TEST COLA 4X0,O5. TLK',
+      'TEST COLA 4X0,25G TLK',
+      'TEST COLA 4X TLK',
+      'TEST COLA OX0,25. TLK',
+      'TEST COLA 1OX0,25. TLK',
+      'TEST COLA 1,4X0,25. TLK',
+      'TEST COLA 1, 4X0,25. TLK',
+      'TEST COLA 1 . 4X0,25. TLK',
+      'TEST COLA .4X0,25. TLK',
+      'TEST COLA 2X0,25L 4X0,25. TLK',
+      'TEST COLA 4X0,25L OX0,50. TLK',
+      'TEST COLA 4X0,25. TLK PULLO',
+    ]) {
+      for (final (quantity, amount) in [('4', '0,80'), ('1', '0,20')]) {
+        final draft = depositDraft(
+          depositReceipt(
+            product: name,
+            productQuantity: '',
+            depositQuantity: '$quantity KPL 0,20 EUR/KPL',
+            depositAmount: amount,
+          ),
+        );
+        expect(
+          proposeDepositParents(draft).map((p) => p.depositIndex),
+          isNot(contains(1)),
+          reason: name,
+        );
+      }
+    }
+  });
   test(
     'unsupported or contradictory pairs remain manual, not proximity matches',
     () {

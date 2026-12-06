@@ -1,6 +1,8 @@
 import 'package:receipt_parser/receipt_parser.dart';
 import 'package:test/test.dart';
 
+import 'fixtures/drifting_prices.dart';
+
 OcrPage page({
   bool date = true,
   bool total = true,
@@ -106,6 +108,81 @@ ReceiptDraft proposedDraft(OcrPage input) {
 }
 
 void main() {
+  test('a gradually drifting price column retains the earlier full amounts and quantities', () {
+    final input = driftingPriceReceipt();
+    final layout = proposeLayout(input);
+    expect(layout.available, isTrue);
+    expect(layout.priceColumnLeft, lessThan(420));
+    final draft = proposedDraft(input);
+    expect(draft.rows.map((r) => r.cents.toInt()), [
+      240,
+      80,
+      120,
+      200,
+      100,
+      160,
+      100,
+    ]);
+    expect(draft.totals.state, TotalState.matched);
+    expect(draft.rows[1].quantity!.value, BigInt.from(4000000));
+    expect(draft.rows[2].quantity!.value, BigInt.from(2000000));
+    expect(draft.findings, isEmpty);
+    expect(draft.evidenceCoverage!.complete, isTrue);
+    expect(
+      proposeDepositParents(draft).map((p) => (p.depositIndex, p.productIndex)),
+      [(1, 0)],
+    );
+  });
+  test('drift tracking never uses reconciliation or hides a competing decimal column', () {
+    final original = proposeLayout(driftingPriceReceipt());
+    final wrong = proposeLayout(driftingPriceReceipt(wrongTotal: true));
+    expect(
+      (wrong.itemTop, wrong.priceColumnLeft),
+      (original.itemTop, original.priceColumnLeft),
+    );
+    expect(
+      proposedDraft(driftingPriceReceipt(wrongTotal: true)).totals.state,
+      TotalState.mismatched,
+    );
+    expect(
+      proposeLayout(driftingPriceReceipt(extraPrice: true)).issues,
+      contains(LayoutIssue.ambiguousColumn),
+    );
+  });
+  test(
+    'a price column drifting in the opposite direction keeps the same amounts',
+    () {
+      final source = driftingPriceReceipt();
+      final input = OcrPage(source.width, source.height, [
+        for (final word in source.words)
+          if (RegExp(r'^[0-9]+,[0-9]{2}$').hasMatch(word.text))
+            OcrWord(
+              word.text,
+              PixelBox(
+                972 - word.box.right - (word.box.right - word.box.left),
+                word.box.top,
+                972 - word.box.right,
+                word.box.bottom,
+              ),
+            )
+          else
+            word,
+      ]);
+      final draft = proposedDraft(input);
+      expect(draft.rows.map((r) => r.cents.toInt()), [
+        240,
+        80,
+        120,
+        200,
+        100,
+        160,
+        100,
+      ]);
+      expect(draft.findings, isEmpty);
+      expect(draft.totals.state, TotalState.matched);
+      expect(proposeDepositParents(draft).single.productIndex, 0);
+    },
+  );
   for (final style in [0, 1, 2]) {
     test(
       'split item and total decimals propose and parse consistently: $style',
