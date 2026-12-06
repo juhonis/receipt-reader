@@ -38,6 +38,12 @@ It contains no local usernames, cache paths, receipt images or application data.
 [third_party/NOTICES.txt](../third_party/NOTICES.txt) is generated from those public
 dependency files and included through Flutter's additional-license mechanism.
 
+Repository build-input fingerprints normalize CRLF to LF to match Git's
+`.gitattributes` policy, so a Windows editor cannot make the generated inventory
+differ from a fresh CI checkout. Dependency archives, license files and shipped
+binaries retain exact byte checksums; actual source-content changes still
+invalidate the inventory.
+
 This is deliberately a conservative inventory. Alternative-platform packages,
 build hooks and publishers' broader aggregate notices can appear even when their
 code is not included in a particular executable. The aggregate notices include

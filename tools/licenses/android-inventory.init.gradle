@@ -34,8 +34,11 @@ gradle.projectsEvaluated {
              'android/settings.gradle.kts', 'android/build.gradle.kts',
              'android/gradle.properties', 'tools/licenses/android-inventory.init.gradle'].each { name ->
                 def source = new File(gradle.rootProject.projectDir, '../' + name)
+                // Match Git's LF source text even if a Windows editor wrote CRLF.
+                // This policy is only for repository inputs, never binary artifacts.
+                def bytes = source.getText('UTF-8').replace('\r\n', '\n').getBytes('UTF-8')
                 inputs[name] = java.security.MessageDigest.getInstance('SHA-256')
-                    .digest(source.bytes).encodeHex().toString()
+                    .digest(bytes).encodeHex().toString()
             }
             target.text = JsonOutput.prettyPrint(JsonOutput.toJson(
                 [schemaVersion: 1, configuration: 'releaseRuntimeClasspath',

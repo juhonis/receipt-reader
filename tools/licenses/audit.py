@@ -31,6 +31,15 @@ def file_digest(path):
     return digest(Path(path).read_bytes())
 
 
+def source_file_digest(path):
+    """Hash repository text inputs with Git's LF endings, including on Windows.
+
+    Dependency archives, notices and shipped binaries still use file_digest and
+    retain exact byte verification.
+    """
+    return digest(Path(path).read_bytes().replace(b'\r\n', b'\n'))
+
+
 def canonical(value):
     return json.dumps(value, ensure_ascii=False, indent=2) + '\n'
 
@@ -178,7 +187,7 @@ def collect():
     if inventory['schemaVersion'] != 1 or inventory['configuration'] != 'releaseRuntimeClasspath':
         raise ValueError('Unexpected Android inventory')
     for name, expected in inventory['inputs'].items():
-        if file_digest(ROOT / name) != expected:
+        if source_file_digest(ROOT / name) != expected:
             raise ValueError('Stale Android inventory; rerun Gradle inventory: ' + name)
     blocks, evidence = {}, []
 
@@ -301,7 +310,7 @@ def collect():
 def load_review():
     result = json.loads((THIRD / 'dependencies.json').read_text(encoding='utf-8'))
     for name, expected in result['inputs'].items():
-        if file_digest(ROOT / name) != expected:
+        if source_file_digest(ROOT / name) != expected:
             raise ValueError('Review inventory is stale: ' + name)
     if file_digest(THIRD / 'NOTICES.txt') != result['noticeSha256']:
         raise ValueError('Changed or missing native notices')
