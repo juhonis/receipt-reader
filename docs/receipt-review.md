@@ -34,6 +34,13 @@ After draft preparation, **Tarkista kuitin asettelu** keeps layout inspection
 and adjustment available. Original OCR words and image evidence remain accessible.
 Recognition failure offers retry or manual entry; it never saves automatically.
 
+Automatic price-column detection follows locally aligned amount edges upwards
+from the printed total, allowing gentle perspective/curvature drift across a long
+receipt. The boundary stays left of complete amounts in the connected column.
+Local alignment remains bounded by word height; competing columns and unresolved source
+geometry still require review. Financial sums never choose the column or supply
+missing digits.
+
 ## Possible duplicate receipts
 
 New OCR and manually entered receipts are checked against live saved receipts
