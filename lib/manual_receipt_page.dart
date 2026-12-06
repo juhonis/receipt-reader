@@ -152,7 +152,8 @@ class _ManualReceiptPageState extends State<ManualReceiptPage> {
     for (final row in _rows) {
       row.reviewed = false;
       if (row.kind != LineKind.product ||
-          row.name.text.trim() != row.productName ||
+          receiptItemName(row.name.text) !=
+              receiptItemName(row.productName ?? '') ||
           row.product?.storeId.value != _branchChoice) {
         row.product = null;
       }
@@ -201,7 +202,7 @@ class _ManualReceiptPageState extends State<ManualReceiptPage> {
       id: row.id,
       rawName: row.rawName,
       product: row.product,
-      name: row.name.text.trim(),
+      name: receiptItemName(row.name.text),
       kind: row.kind,
       cents: amount(row.amount.text, 'row.cents', 2),
       quantityValue: quantityAbsent
@@ -662,7 +663,7 @@ class _ManualReceiptPageState extends State<ManualReceiptPage> {
                 enabled: !locked,
                 onChanged: (link) {
                   row.product = link;
-                  row.productName = row.name.text.trim();
+                  row.productName = receiptItemName(row.name.text);
                   _edit();
                 },
               ),

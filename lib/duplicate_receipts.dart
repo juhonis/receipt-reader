@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:receipt_domain/receipt_domain.dart';
-import 'package:receipt_parser/receipt_parser.dart' show formatCents;
+import 'package:receipt_parser/receipt_parser.dart'
+    show formatCents, receiptItemName;
 import 'package:receipt_storage/receipt_storage.dart';
 
 import 'app_version.dart';
@@ -138,7 +139,9 @@ class _DuplicateDialogState extends State<_DuplicateDialog> {
           title: Text(s.duplicateItems(r.items.length)),
           children: [
             for (final item in r.items)
-              Text('${item.name} · ${formatCents(item.cents)} €'),
+              Text(
+                '${receiptItemName(item.name)} · ${formatCents(item.cents)} €',
+              ),
           ],
         ),
       ],

@@ -65,7 +65,14 @@ void main() {
       expect(saveEnabled(tester), isFalse);
       await review(tester);
       expect(saveEnabled(tester), isTrue);
-      await enter(tester, 'manual-row-name-0', 'SYNTHETIC MILK 1 L');
+      await enter(tester, 'manual-row-name-0', 'Synthetic milk 1 L');
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('manual-row-name-0')))
+            .controller!
+            .text,
+        'Synthetic milk 1 L',
+      );
       expect(saveEnabled(tester), isFalse);
       for (final key in [
         'manual-branch-reviewed',

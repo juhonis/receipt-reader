@@ -87,7 +87,7 @@ class _RowFields {
   String? savedRowChoice;
   List<OcrWord> evidence = const [];
   ReviewRowInput get input => ReviewRowInput(
-    name.text,
+    receiptItemName(name.text),
     amount.text,
     kind,
     quantity: quantity.text,
@@ -954,7 +954,7 @@ class _ReviewPageState extends State<ReviewPage> {
     final created = decision.newRow;
     if (created != null) {
       target = _RowFields()
-        ..name.text = created.name
+        ..name.text = receiptItemName(created.name)
         ..amount.text = created.amount
         ..kind = created.kind;
     }
@@ -1267,7 +1267,7 @@ class _ReviewPageState extends State<ReviewPage> {
     for (final row in draft.rows) {
       _rows.add(
         _RowFields()
-          ..name.text = row.name
+          ..name.text = receiptItemName(row.name)
           ..amount.text = formatCents(row.cents)
           ..kind = row.kind
           ..quantity.text = row.quantity == null
@@ -1351,7 +1351,7 @@ class _ReviewPageState extends State<ReviewPage> {
         row.automaticDepositBasis = null;
       }
       if (row.kind != LineKind.product ||
-          row.name.text.trim() != row.productName ||
+          receiptItemName(row.name.text) != row.productName ||
           row.product?.storeId.value != _branchChoice) {
         row.product = null;
       }
@@ -1389,13 +1389,13 @@ class _ReviewPageState extends State<ReviewPage> {
       return;
     }
     if (choice.name case final corrected?) {
-      row.name.text = corrected;
+      row.name.text = receiptItemName(corrected);
       row.product = null;
       row.productName = null;
     }
     if (choice.link case final link?) {
       row.product = link;
-      row.productName = row.name.text.trim();
+      row.productName = receiptItemName(row.name.text);
     }
     _edit();
   }
@@ -2101,8 +2101,9 @@ class _ReviewPageState extends State<ReviewPage> {
                                     enabled: !_recognizing,
                                     onChanged: (link) {
                                       _rows[i].product = link;
-                                      _rows[i].productName = _rows[i].name.text
-                                          .trim();
+                                      _rows[i].productName = receiptItemName(
+                                        _rows[i].name.text,
+                                      );
                                       _edit();
                                     },
                                   ),
