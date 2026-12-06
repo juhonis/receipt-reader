@@ -16,6 +16,7 @@ Future<FakeStore> _open(
   WidgetTester tester, {
   bool compact = false,
   bool normalizedDeposit = false,
+  bool missingPackUnit = false,
 }) async {
   tester.view.physicalSize = compact
       ? const Size(360, 960)
@@ -43,7 +44,14 @@ Future<FakeStore> _open(
       builder: (_) => ReviewPage(
         draft: legacyReviewDraft(
           depositDraft(
-            normalizedDeposit ? depositReceipt(depositAmount: '0, 80') : null,
+            missingPackUnit
+                ? depositReceipt(
+                    product: 'TEST COLA 4X0,25. TLK',
+                    productQuantity: '',
+                  )
+                : normalizedDeposit
+                ? depositReceipt(depositAmount: '0, 80')
+                : null,
           ),
         ),
         evidence: evidence,
@@ -75,6 +83,57 @@ void main() => runDepositReviewChecks();
 
 /// Also exercised on native Windows/Android, entirely with fake storage.
 void runDepositReviewChecks() {
+  testWidgets(
+    'a readable multipack count links its deposit without repairing the missing volume unit',
+    (tester) async {
+      final store = await _open(tester, compact: true, missingPackUnit: true);
+      expect(await _parent(tester, 1), isNotNull);
+      expect(await _parent(tester, 3), isNotNull);
+      expect(find.byKey(const Key('problem-progress')), findsNothing);
+      await reveal(tester, 'ocr-save');
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('ocr-save')))
+            .onPressed,
+        isNotNull,
+      );
+      await tester.tap(find.byKey(const Key('ocr-save')));
+      await tester.pumpAndSettle();
+      final document = ReceiptDocumentCodec.decode(
+        ReceiptDocumentCodec.encode(store.saved.single.document),
+      );
+      final rows = document.snapshot.items;
+      expect(rows[0].name, 'TEST COLA 4X0,25. TLK');
+      expect(rows[0].quantityValue, isNull);
+      expect(rows[0].cents, BigInt.from(160));
+      expect(rows[1].parentItemId, rows[0].id);
+      expect(rows[1].quantityValue, BigInt.from(4000000));
+      expect(rows[1].cents, BigInt.from(80));
+      expect(document.snapshot.totalCents, BigInt.from(650));
+    },
+  );
+  testWidgets(
+    'changing the explicit pack count clears the automatic deposit parent',
+    (tester) async {
+      final store = await _open(tester, missingPackUnit: true);
+      expect(await _parent(tester, 1), isNotNull);
+      await reveal(tester, 'row-name-0');
+      await tester.enterText(
+        find.byKey(const Key('row-name-0')),
+        'TEST COLA 5X0,25. TLK',
+      );
+      await tester.pumpAndSettle();
+      expect(await _parent(tester, 1), isNull);
+      await reveal(tester, 'ocr-save');
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('ocr-save')))
+            .onPressed,
+        isNull,
+      );
+      expect(store.saved, isEmpty);
+    },
+  );
   testWidgets(
     'deposit confirmation shows live product context and reopens after reassignment',
     (tester) async {

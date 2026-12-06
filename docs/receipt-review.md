@@ -221,7 +221,13 @@ and unit rate; it never replaces the drink's price or quantity.
 Prefilling requires geometric adjacency without an intervening unknown row,
 recognized beverage/container evidence and consistent counts/rates. An explicit
 multipack can support the container count without assigning a missing purchased
-pack quantity. A readable conflicting denomination/container, quantity mismatch,
+pack quantity. An intact count such as `4X` still supports a pack when OCR drops
+the volume unit, provided the numeric size is immediately followed by a recognized
+can/bottle label. Abbreviation boundaries remain intact. The original size/name
+is preserved; no volume unit or missing digit is supplied. Damaged, fractional,
+multiple or mismatching pack counts remain manual.
+
+A readable conflicting denomination/container, quantity mismatch,
 uncertain row geometry, unsupported beverage wording, refund or standalone label
 leaves the relationship for review. Intact continuation evidence may supply a rate
 when duplicated label text is damaged; raw text and financial digits are not

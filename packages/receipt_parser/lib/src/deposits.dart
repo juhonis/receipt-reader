@@ -89,6 +89,28 @@ Set<String> _containers(String name) {
   return matches;
 }
 
+/// Container count is independent of the volume unit. An intact multiplier can
+/// still describe a pack when OCR drops that unit ("4X0,25. TLK"). Require the
+/// container immediately after the size in that case; never repair the name,
+/// invent a volume unit or take a count from the deposit/receipt total.
+BigInt? _containersPerUnit(String name) {
+  final prefixes = RegExp(
+    r'(?<![A-Z0-9.,])([0-9]+(?:\s*[,.]\s*[0-9]+)?)\s*[X×]',
+  ).allMatches(name).toList();
+  // A damaged/extra count must not quietly become a single-container purchase
+  // or disappear beside another intact multipack.
+  final markers = RegExp(r'[X×](?=\s*[0-9])').allMatches(name).length;
+  if (markers != prefixes.length) return null;
+  if (prefixes.isEmpty) return BigInt.one;
+  if (prefixes.length != 1) return null;
+  final prefix = prefixes.single;
+  if (!RegExp(r'^[1-9][0-9]*$').hasMatch(prefix[1]!)) return null;
+  final size = RegExp(
+    r'^\s*[0-9]+(?:[,.][0-9]+)?(?:\s*(?:ML|CL|L)(?![A-Z])|\.?\s+(?=(?:TLK|TÖLKKI|TOLKKI|PULLO)(?:\s|$)))',
+  ).firstMatch(normalizedOcrAmountLiteral(name.substring(prefix.end)));
+  return size == null ? null : BigInt.parse(prefix[1]!);
+}
+
 /// Field prerequisites for retaining an existing source-backed proposal after
 /// editing. Callers must also retain its original adjacency/source evidence;
 /// this check alone cannot establish a relationship.
@@ -129,7 +151,9 @@ bool _supportedPair(FinancialRow product, FinancialRow deposit) {
   }
   final depositCount = _pieces(deposit.quantity);
   if (depositCount == null) return false;
-  final productName = normalizedOcrAmountLiteral(product.name.toUpperCase());
+  // Keep the boundary after abbreviations ("CAFF. 4X..."). Applying monetary
+  // whitespace cleanup to the full name would incorrectly join it to the count.
+  final productName = product.name.toUpperCase();
   final depositName = normalizedOcrAmountLiteral(deposit.name.toUpperCase());
   if (!RegExp(r'^PANTTI(?:\s|$)').hasMatch(depositName) ||
       RegExp(r'PALAUTUS|ERILLINEN').hasMatch(depositName) ||
@@ -152,13 +176,8 @@ bool _supportedPair(FinancialRow product, FinancialRow deposit) {
       parseFixed(denomination, 6) != deposit.rateMicros) {
     return false;
   }
-  final packs = RegExp(
-    r'(?<![A-Z0-9])([1-9][0-9]*)\s*[X×]\s*[0-9]+(?:[,.][0-9]+)?\s*(?:ML|CL|L)(?![A-Z])',
-  ).allMatches(productName).toList();
-  if (packs.length > 1) return false;
-  final containersPerUnit = packs.isEmpty
-      ? BigInt.one
-      : BigInt.parse(packs.single[1]!);
+  final containersPerUnit = _containersPerUnit(productName);
+  if (containersPerUnit == null) return false;
   BigInt purchasedUnits = BigInt.one;
   if (product.quantity != null) {
     final count = _pieces(product.quantity);
