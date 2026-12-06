@@ -26,10 +26,20 @@ class ProductSuggestions {
 Future<ProductSuggestions> loadProductSuggestions(
   CatalogService service,
   DurableId branchId,
-  String receiptName,
-) async {
+  String receiptName, {
+  String? originalReceiptName,
+}) async {
   if (receiptName.trim().isEmpty) return ProductSuggestions(const []);
   final alias = await service.matchAlias(branchId, receiptName);
+  final original =
+      originalReceiptName != null &&
+          normalizeReceiptNameV1(originalReceiptName) !=
+              normalizeReceiptNameV1(receiptName)
+      ? originalReceiptName
+      : null;
+  final originalAlias = original == null
+      ? null
+      : await service.matchAlias(branchId, original);
   final products = <StoredProduct>[];
   var limited = false;
   for (var offset = 0; offset < 2000; offset += 200) {
@@ -38,10 +48,26 @@ Future<ProductSuggestions> loadProductSuggestions(
     if (page.length < 200) break;
     limited = offset == 1800;
   }
-  return ProductSuggestions(
-    rankProductSuggestions(branchId, receiptName, products, alias: alias),
-    limited: limited,
+  final ranked = rankProductSuggestions(
+    branchId,
+    receiptName,
+    products,
+    alias: alias,
   );
+  final candidates = <DurableId, ProductNameSuggestion>{
+    for (final item in ranked) item.product.link.id: item,
+  };
+  if (original != null) {
+    for (final item in rankProductSuggestions(
+      branchId,
+      original,
+      products,
+      alias: originalAlias,
+    )) {
+      candidates.putIfAbsent(item.product.link.id, () => item);
+    }
+  }
+  return ProductSuggestions(candidates.values.take(5), limited: limited);
 }
 
 /// Suggestions never establish product identity. Equal-name identities remain

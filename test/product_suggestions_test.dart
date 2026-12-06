@@ -21,6 +21,27 @@ class _PagedCatalog extends FakeCatalogStore {
 
 void main() {
   test(
+    'corrected and original spelling keep conflicting catalog choices separate',
+    () async {
+      final store = FakeCatalogStore();
+      final original = store.seedProduct(name: 'SYNTHETIC MILK');
+      store.seedAlias(original);
+      final corrected = store.seedProduct(name: 'SYNTHETIC NENÄLIINA');
+      final result = await loadProductSuggestions(
+        store,
+        store.branch.id,
+        'SYNTHETIC NENÄLIINA',
+        originalReceiptName: 'SYNTHETIC MILK',
+      );
+      expect(result.items.map((s) => s.product.link.id).toSet(), {
+        original.link.id,
+        corrected.link.id,
+      });
+      expect(store.aliasWrites, isEmpty);
+      expect(store.productWrites, isEmpty);
+    },
+  );
+  test(
     'exact active alias leads, without collapsing equal-name identities',
     () async {
       final store = FakeCatalogStore();

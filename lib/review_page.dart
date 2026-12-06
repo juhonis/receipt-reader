@@ -1267,7 +1267,7 @@ class _ReviewPageState extends State<ReviewPage> {
     for (final row in draft.rows) {
       _rows.add(
         _RowFields()
-          ..name.text = receiptItemName(row.name)
+          ..name.text = cleanOcrReceiptName(row.name)
           ..amount.text = formatCents(row.cents)
           ..kind = row.kind
           ..quantity.text = row.quantity == null
@@ -1364,6 +1364,8 @@ class _ReviewPageState extends State<ReviewPage> {
   Future<void> _suggestProduct(_RowFields row) async {
     final service = widget.store, branchId = _selectedBranch?.id;
     final name = row.name.text;
+    final sourceIndex = _sourceRows.indexOf(row);
+    final original = sourceIndex < 0 ? null : _draft?.rows[sourceIndex].name;
     if (service is! CatalogService ||
         branchId == null ||
         _branchChoice == 'new' ||
@@ -1376,6 +1378,10 @@ class _ReviewPageState extends State<ReviewPage> {
         service: service as CatalogService,
         branchId: branchId,
         receiptName: name,
+        originalReceiptName:
+            original != null && name == cleanOcrReceiptName(original)
+            ? original
+            : null,
       ),
     );
     if (!mounted ||

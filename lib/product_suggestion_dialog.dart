@@ -20,10 +20,12 @@ class ProductSuggestionDialog extends StatefulWidget {
     required this.service,
     required this.branchId,
     required this.receiptName,
+    this.originalReceiptName,
   });
   final CatalogService service;
   final DurableId branchId;
   final String receiptName;
+  final String? originalReceiptName;
   @override
   State<ProductSuggestionDialog> createState() =>
       _ProductSuggestionDialogState();
@@ -36,6 +38,7 @@ class _ProductSuggestionDialogState extends State<ProductSuggestionDialog> {
     widget.service,
     widget.branchId,
     widget.receiptName,
+    originalReceiptName: widget.originalReceiptName,
   )..ignore();
 
   Future<void> _choose(
