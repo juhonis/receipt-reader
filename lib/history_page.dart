@@ -202,7 +202,7 @@ class _HistoryPageState extends State<HistoryPage> {
                         if ((_selection?.filter.query.trim() ?? '').isNotEmpty)
                           Text(
                             receipt.document.snapshot.items
-                                .map((item) => item.name)
+                                .map((item) => receiptItemName(item.name))
                                 .take(3)
                                 .join(' · '),
                             maxLines: 2,
@@ -377,7 +377,7 @@ class ReceiptDetailPage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(s.manualRowNumber(i + 1)),
-                          Text(snapshot.items[i].name),
+                          Text(receiptItemName(snapshot.items[i].name)),
                           if (snapshot.items[i].kind == LineKind.product &&
                               store is CatalogService)
                             if (snapshot.items[i].product == null)

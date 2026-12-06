@@ -12,7 +12,8 @@ bool euroCurrencyMarker(String text) =>
     RegExp(r'^(?:€|EUR)$', caseSensitive: false).hasMatch(text.trim());
 
 /// Recovery is confined to a monetary field and must be surfaced as a finding
-/// by its caller. It never changes product names or strict manual parsing.
+/// or successful-cleanup diagnostic by its caller. It never changes product names
+/// or strict manual parsing.
 String normalizedOcrAmountLiteral(String text) =>
     amountWithoutCurrency(text)
         .replaceFirst(RegExp(r'^[\u2013\u2014](?=[0-9])'), '-')
@@ -33,7 +34,7 @@ bool receiptFooterLabel(String text) => RegExp(
 /// A complete printed boilerplate notice, not a fuzzy product-name classifier.
 /// The parser additionally requires a leading position after a printed date.
 bool receiptHeaderNotice(String text) =>
-    RegExp(r'^ASIAKASOMISTAJAN EDUT ON HUOMIOITU\.?$')
+    RegExp(r'^ASIAKASOMISTAJAN EDUT ON HUOMIO[I1L]TU\.?$')
         .hasMatch(text.trim().toUpperCase().replaceAll(RegExp(r'\s+'), ' '));
 
 /// A denomination in a complete deposit label, never a second posted charge.

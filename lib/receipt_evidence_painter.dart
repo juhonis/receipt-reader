@@ -3,26 +3,68 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:receipt_parser/receipt_parser.dart';
 
+Rect receiptEvidenceBounds(ui.Image image, List<OcrWord> words) {
+  if (words.isEmpty) return Rect.zero;
+  var bounds = Rect.fromLTRB(
+    words.first.box.left,
+    words.first.box.top,
+    words.first.box.right,
+    words.first.box.bottom,
+  );
+  for (final word in words.skip(1)) {
+    bounds = bounds.expandToInclude(
+      Rect.fromLTRB(
+        word.box.left,
+        word.box.top,
+        word.box.right,
+        word.box.bottom,
+      ),
+    );
+  }
+  return bounds
+      .inflate(12)
+      .intersect(
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      );
+}
+
+/// Fits short source lines without reserving the height of a full receipt.
+/// Zoom/pan still exposes the original pixels inside the bounded viewport.
+class ReceiptEvidenceCrop extends StatelessWidget {
+  const ReceiptEvidenceCrop({
+    super.key,
+    required this.image,
+    required this.words,
+  });
+  final ui.Image image;
+  final List<OcrWord> words;
+
+  @override
+  Widget build(BuildContext context) {
+    final bounds = receiptEvidenceBounds(image, words);
+    if (bounds.isEmpty) return const SizedBox.shrink();
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48, maxHeight: 180),
+      child: AspectRatio(
+        aspectRatio: bounds.width / bounds.height,
+        child: InteractiveViewer(
+          maxScale: 8,
+          child: SizedBox.expand(
+            child: CustomPaint(painter: ReceiptEvidencePainter(image, words)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class ReceiptEvidencePainter extends CustomPainter {
   ReceiptEvidencePainter(this.image, this.words);
   final ui.Image image;
   final List<OcrWord> words;
   @override
   void paint(Canvas canvas, Size size) {
-    var left = words.first.box.left, top = words.first.box.top;
-    var right = words.first.box.right, bottom = words.first.box.bottom;
-    for (final word in words.skip(1)) {
-      if (word.box.left < left) left = word.box.left;
-      if (word.box.top < top) top = word.box.top;
-      if (word.box.right > right) right = word.box.right;
-      if (word.box.bottom > bottom) bottom = word.box.bottom;
-    }
-    final source = Rect.fromLTRB(
-      (left - 12).clamp(0, image.width).toDouble(),
-      (top - 12).clamp(0, image.height).toDouble(),
-      (right + 12).clamp(0, image.width).toDouble(),
-      (bottom + 12).clamp(0, image.height).toDouble(),
-    );
+    final source = receiptEvidenceBounds(image, words);
     if (source.isEmpty) return;
     final fitted = applyBoxFit(BoxFit.contain, source.size, size);
     final destination = Alignment.center.inscribe(

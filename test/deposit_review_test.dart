@@ -9,6 +9,7 @@ import 'package:receipt_reader/review_page.dart';
 
 import '../packages/receipt_parser/test/fixtures/deposit_receipt.dart';
 import 'support/fake_store.dart';
+import 'support/legacy_review_draft.dart';
 import 'ocr_review_guidance_test.dart' show reveal;
 
 Future<FakeStore> _open(
@@ -40,8 +41,10 @@ Future<FakeStore> _open(
   Navigator.of(tester.element(find.byKey(const Key('open-history')))).push(
     MaterialPageRoute<void>(
       builder: (_) => ReviewPage(
-        draft: depositDraft(
-          normalizedDeposit ? depositReceipt(depositAmount: '0, 80') : null,
+        draft: legacyReviewDraft(
+          depositDraft(
+            normalizedDeposit ? depositReceipt(depositAmount: '0, 80') : null,
+          ),
         ),
         evidence: evidence,
         store: store,

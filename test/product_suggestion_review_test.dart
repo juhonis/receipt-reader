@@ -38,7 +38,11 @@ class _ObservedCatalog extends FakeCatalogStore {
   }
 }
 
-Future<ReceiptDraft> _open(WidgetTester tester, FakeCatalogStore store) async {
+Future<ReceiptDraft> _open(
+  WidgetTester tester,
+  FakeCatalogStore store, {
+  String rawName = _rawName,
+}) async {
   tester.view.physicalSize = const Size(1400, 2400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -58,7 +62,7 @@ Future<ReceiptDraft> _open(WidgetTester tester, FakeCatalogStore store) async {
     OcrPage(800, 600, [
       OcrWord(store.branch.name, PixelBox(20, 20, 400, 36)),
       OcrWord('19.11.2026', PixelBox(20, 70, 200, 86)),
-      OcrWord(_rawName, PixelBox(20, 150, 400, 166)),
+      OcrWord(rawName, PixelBox(20, 150, 400, 166)),
       OcrWord('3,00', PixelBox(650, 150, 720, 166)),
       OcrWord('2 kpl 1,50 €/kpl', PixelBox(20, 180, 400, 196)),
       OcrWord('TEST BREAD', PixelBox(20, 220, 200, 236)),
@@ -108,6 +112,22 @@ void main() => runProductSuggestionReviewTests();
 
 /// Portable synthetic pixels and fake storage; no normal app database is opened.
 void runProductSuggestionReviewTests() {
+  testWidgets(
+    'Finnish cleanup survives saving while original OCR spelling stays intact',
+    (tester) async {
+      final store = FakeCatalogStore();
+      final draft = await _open(tester, store, rawName: 'test nenăliina');
+      expect(_name(tester), 'TEST NENÄLIINA');
+      expect(draft.rows.first.name, 'test nenăliina');
+      expect(draft.rowEvidence.first.first.text, 'test nenăliina');
+      await _save(tester);
+      final document = ReceiptDocumentCodec.decode(
+        ReceiptDocumentCodec.encode(store.saved.single.document),
+      );
+      expect(document.snapshot.items.first.name, 'TEST NENÄLIINA');
+      expect(document.snapshot.items.first.rawName, 'test nenăliina');
+    },
+  );
   testWidgets(
     'name-only correction preserves OCR source, finances and final approval',
     (tester) async {

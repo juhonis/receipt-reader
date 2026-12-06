@@ -156,42 +156,29 @@ void main() {
   );
 
   testWidgets(
-    'skew requires page approval and explicit geometry decision; unchecking row reopens it',
+    'successful skew is informational while row/page/final approvals remain explicit',
     (tester) async {
-      await open(tester, draft(slope: .01));
-      await geometry(tester, 0);
+      final value = draft(slope: .01);
       expect(
-        tester
-            .widget<FilledButton>(
-              find.byKey(const Key('confirm-geometry-evidence')),
-            )
-            .onPressed,
-        isNull,
+        value.diagnostics.any((f) => f.issue == ParseIssue.skewAdjusted),
+        isTrue,
       );
-      await tester.tap(find.text('Sulje'));
-      await tester.pumpAndSettle();
+      expect(
+        value.findings.any((f) => f.issue == ParseIssue.skewAdjusted),
+        isFalse,
+      );
+      await open(tester, value);
+      expect(find.byKey(const Key('geometry-review-0')), findsNothing);
       await compareRow(tester);
       await approvePage(tester);
-      expect(find.byKey(const Key('evidence-audit-ready')), findsNothing);
-      await geometry(tester, 0);
-      expect(
-        tester
-            .widget<FilledButton>(
-              find.byKey(const Key('confirm-geometry-evidence')),
-            )
-            .onPressed,
-        isNotNull,
-      );
-      await tester.tap(find.byKey(const Key('confirm-geometry-evidence')));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('evidence-audit-ready')), findsOneWidget);
       await visible(tester, find.byKey(const Key('review-confirmation')));
       await tester.tap(find.byKey(const Key('review-confirmation')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('review-complete')), findsOneWidget);
       await compareRow(tester);
-      await visible(tester, find.byKey(const Key('geometry-review-0')));
-      expect(find.text('Käsitelty tässä tarkistuksessa'), findsNothing);
       expect(find.byKey(const Key('review-complete')), findsNothing);
+      expect(find.byKey(const Key('evidence-audit-ready')), findsNothing);
     },
   );
 

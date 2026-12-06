@@ -9,19 +9,35 @@ import 'receipt_evidence_painter.dart';
 /// Presentation groups only. Original findings and source identities still go
 /// through the live audit individually; no parser warning is silently discarded.
 class FindingReviewGroup {
-  FindingReviewGroup(Iterable<int> indices, this.finding)
+  FindingReviewGroup(Iterable<int> indices, this.finding, {this.promotion})
     : indices = List.unmodifiable(indices);
   final List<int> indices;
   final ParseFinding finding;
+  final PromotionProposal? promotion;
 }
 
 List<FindingReviewGroup> groupReviewFindings(
   List<ParseFinding> findings,
-  OcrPage? page,
-) {
+  OcrPage? page, {
+  ReceiptDraft? draft,
+}) {
   final groups = <List<int>>[];
+  final pairs = <int, (int, PromotionProposal)>{};
+  if (draft != null) {
+    for (final proposal in proposePromotions(draft)) {
+      final first = findings.indexOf(proposal.normal),
+          second = findings.indexOf(proposal.reduction);
+      if (first >= 0 && second >= 0) pairs[first] = (second, proposal);
+    }
+  }
+  final pairedSeconds = pairs.values.map((p) => p.$1).toSet();
   double baseline(OcrWord w) => page?.baselineY(w) ?? w.box.centerY;
   for (var i = 0; i < findings.length; i++) {
+    if (pairedSeconds.contains(i)) continue;
+    if (pairs[i] case final pair?) {
+      groups.add([i, pair.$1]);
+      continue;
+    }
     final finding = findings[i];
     List<int>? group;
     if (isUnparsedItemFinding(finding) && finding.words.isNotEmpty) {
@@ -55,11 +71,17 @@ List<FindingReviewGroup> groupReviewFindings(
         group.length == 1
             ? findings[group.first]
             : ParseFinding(
-                ParseIssue.unclassifiedRow,
+                pairs[group.first] == null
+                    ? ParseIssue.unclassifiedRow
+                    : ParseIssue.discountNeedsReview,
                 scope: FindingScope.item,
+                discountKind: pairs[group.first] == null
+                    ? null
+                    : DiscountFindingKind.explanatoryPrice,
                 words: ({for (final i in group) ...findings[i].words}.toList()
                   ..sort((a, b) => a.box.left.compareTo(b.box.left))),
               ),
+        promotion: pairs[group.first]?.$2,
       ),
   ];
   // Geometry can be accepted after source/financial problems are resolved.
@@ -86,9 +108,12 @@ class FindingReviewPanel extends StatelessWidget {
     required this.onFinish,
     this.image,
     this.rowSummary,
+    this.promotionSummary,
     this.onAccept,
     this.onDismiss,
     this.onClassify,
+    this.evidenceWords,
+    this.reviewLabel,
   });
   final FindingReviewGroup group;
   final int position, total, completed;
@@ -96,13 +121,17 @@ class FindingReviewPanel extends StatelessWidget {
   final String message, note;
   final ui.Image? image;
   final Widget? rowSummary;
+  final Widget? promotionSummary;
   final ValueChanged<String> onNoteChanged;
   final VoidCallback onReview, onPrevious, onNext, onFinish;
   final VoidCallback? onAccept, onDismiss;
   final ValueChanged<RowEvidenceKind>? onClassify;
+  final List<OcrWord>? evidenceWords;
+  final String? reviewLabel;
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
+    final words = evidenceWords ?? group.finding.words;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -123,6 +152,7 @@ class FindingReviewPanel extends StatelessWidget {
               ],
             ),
             Text(message),
+            ?promotionSummary,
             if (rowSummary != null) ...[
               const SizedBox(height: 12),
               Text(s.reviewCurrentValues),
@@ -130,25 +160,20 @@ class FindingReviewPanel extends StatelessWidget {
               rowSummary!,
               const SizedBox(height: 12),
             ],
-            if (image != null && group.finding.words.isNotEmpty)
-              SizedBox(
-                height: 180,
-                child: InteractiveViewer(
-                  maxScale: 8,
-                  child: SizedBox.expand(
-                    child: CustomPaint(
-                      painter: ReceiptEvidencePainter(
-                        image!,
-                        group.finding.words,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+            if (image != null && words.isNotEmpty)
+              ReceiptEvidenceCrop(image: image!, words: words),
             if (isGeometryFinding(group.finding)) Text(s.problemGeometryHint),
             if (!isGeometryFinding(group.finding) &&
                 group.finding.words.isNotEmpty)
-              SelectableText(group.finding.words.map((w) => w.text).join(' ')),
+              ExpansionTile(
+                key: const Key('problem-source-text'),
+                title: Text(s.reviewSourceText),
+                children: [
+                  SelectableText(
+                    group.finding.words.map((w) => w.text).join(' '),
+                  ),
+                ],
+              ),
             if (completed == total)
               TextButton(
                 key: const Key('problem-finish'),
@@ -193,7 +218,9 @@ class FindingReviewPanel extends StatelessWidget {
             TextButton(
               key: ValueKey('finding-${group.indices.first}'),
               onPressed: onReview,
-              child: Text(done ? s.problemReopen : s.problemDetails),
+              child: Text(
+                reviewLabel ?? (done ? s.problemReopen : s.problemDetails),
+              ),
             ),
             ExpansionTile(
               title: Text(s.problemOptionalComment),

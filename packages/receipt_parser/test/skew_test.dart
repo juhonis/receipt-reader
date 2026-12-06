@@ -77,7 +77,10 @@ void main() {
       expect(draft.rows.every((r) => r.name == 'TEST PRODUCT'), isTrue);
       expect(draft.rows.map((r) => r.cents), everyElement(BigInt.from(100)));
       expect(draft.totals.state, TotalState.matched);
-      expect(draft.issues, contains(ParseIssue.skewAdjusted));
+      expect(
+        draft.diagnostics.map((f) => f.issue),
+        contains(ParseIssue.skewAdjusted),
+      );
       expect(page.words.first.box.top, topBefore);
     }
   });
@@ -121,7 +124,14 @@ void main() {
         );
         expect(result.rows.single.name, 'YHTEENSA PRODUCT');
         expect(result.printedTotal, BigInt.from(100));
-        expect(result.issues, contains(ParseIssue.totalLabelNeedsReview));
+        expect(
+          result.diagnostics.map((f) => f.issue),
+          contains(ParseIssue.totalLabelNeedsReview),
+        );
+        expect(
+          result.issues,
+          isNot(contains(ParseIssue.totalLabelNeedsReview)),
+        );
       }
       final ambiguous = parseReceipt(
         fixture([('TEST', '1,00'), ('YHTEENSA', '1,00'), ('YHTEENSÄ', '2,00')]),
@@ -140,7 +150,11 @@ void main() {
       priceColumnLeft: 300,
     );
     expect(result.totals.state, TotalState.matched);
-    expect(result.issues, contains(ParseIssue.normalizedOcrAmount));
+    expect(
+      result.diagnostics.map((f) => f.issue),
+      contains(ParseIssue.normalizedOcrAmount),
+    );
+    expect(result.issues, isNot(contains(ParseIssue.normalizedOcrAmount)));
     for (final invalid in ['1 2,34', 'I,00', '1,0O']) {
       final bad = parseReceipt(
         fixture([('TEST', invalid), ('YHTEENSÄ', '1,00')]),

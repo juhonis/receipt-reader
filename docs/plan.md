@@ -1,6 +1,6 @@
 # Project plan
 
-Updated December 3, 2026. The immediate goal is a dependable personal-use alpha
+Updated December 6, 2026. The immediate goal is a dependable personal-use alpha
 on a real Android phone and Windows, distributed through versioned GitHub Releases.
 [Documentation index](README.md) · [Architecture](architecture.md) · [Release plan](releases.md)
 
@@ -347,6 +347,222 @@ recognition pass. No speculative model replacement is part of the first slices.
 **Done:** supported receipts need no manual layout, financial re-entry or
 evidenced deposit-parent selection. Remaining genuine uncertainties are clearly
 targeted, and the final receipt approval remains explicit.
+
+## Receipt review streamlining: name cleanup and fewer irrelevant checks
+
+Implemented on `improve/review-streamlining` after alpha.12 phone feedback and
+the December 6 three-photo Android audit. The first seven commits below are
+complete, including synthetic regression tests. Verification and alpha.13
+preparation are recorded with the final implementation results below.
+
+### Evidence and acceptance baseline
+
+The current app produced automatic drafts for all three private photos. All 39
+financial row amounts, 13 quantity/rate continuations, dates, totals and three
+deposit parents matched independent visual readings. The middle photo's new
+transcription is an independent development reference, not yet user-confirmed.
+Required review queues contained 10, 9 and 4 decisions, excluding navigation and
+final save. Walking those queues reached an enabled Save button without financial
+edits; no receipt was saved. Product-name and package-text mistakes remained.
+
+Across those queues, 12 decisions concern decimal whitespace, three concern
+diacritic variants of the total label, three concern successful skew adjustment,
+two come from one garbled loyalty header/name-continuation proposal, two concern
+one normal/campaign price explanation, and one concerns overlapping OCR boxes.
+The initial geometry actions only become available after prerequisite checks.
+Actual screenshots also show excess space around short source crops and repeated
+raw text. Private captures, screenshots, action logs and the original references
+remain under ignored `localreceipts/`; do not commit them as fixtures.
+
+The goal is to remove formatting-only work and show genuine uncertainty with
+its product context. This is not permission to infer missing financial digits,
+change package sizes, choose products from matching totals, or remove final save
+approval. Keep a distinction between an OCR diagnostic and a pending user decision.
+
+### Commit 1: Consistent uppercase receipt item names
+
+- Add one shared, deterministic policy for proposed/editable receipt item names:
+  trim, collapse whitespace and uppercase. Apply it when preparing OCR rows,
+  accepting name suggestions and committing newly entered receipt names. Avoid
+  rewriting the controller on every keystroke or moving the caret while editing.
+- Standardize receipt-name presentation, including older mixed-case receipt names,
+  without rewriting historical receipt events or changing saved catalog identities.
+  Treat catalog canonical spelling as separately curated data; do not bulk-edit it.
+- Preserve original OCR words/geometry and the original name during review.
+  Formatting must not alter numbers, punctuation, package quantities or units, and
+  must not add another confirmation. Original evidence remains accessible through
+  the existing source controls and retention policy.
+- Existing `normalizeReceiptNameV1` already ignores case for matching. Preserve
+  that versioned contract and existing alias keys; do not migrate them just to
+  display uppercase names. Verify suggestions and explicit links still work.
+
+**Checks:** mixed-case names, Finnish letters, punctuation and package strings;
+manual/OCR/name-suggestion paths; editing/caret behavior; unchanged historical
+documents, alias matching and saved product identity.
+
+### Commit 2: Controlled Finnish character correction
+
+- Check raw native OCR, rendered text and saved/reopened names to distinguish
+  recognized glyph errors from actual encoding corruption. The audit already
+  contains OCR diacritic variants; uppercase alone does not repair them. Fix any
+  proven decoding defect at its source instead of globally reinterpreting strings.
+- Automatically repair diacritic-only confusions in explicitly recognized Finnish
+  receipt labels and a small reviewed set of complete Finnish words. Examples
+  include `YHTEENSÃ` to `YHTEENSÄ` and `TÕLKKI` to `TÖLKKI` in a complete deposit
+  label. Bound variants to observed confusions and exact contextual matches.
+- For other product names, use a unique suitable branch-catalog spelling as a
+  suggestion when context is uncertain. Do not select a product, create an alias
+  or merge identities automatically. Retain the source and corrected form in the
+  temporary review state so the user can inspect or override the change.
+- Do not replace every accented A/O globally, convert plain A/O to Ä/Ö generally,
+  or alter legitimate foreign names such as `SÃO`, `AÇAÍ` or `CRÈME`. Unknown names
+  and competing corrections remain editable. Never use letter repair to invent a
+  digit in an amount, rate, count or package size.
+- Apply confident cosmetic cleanup without a new mandatory name confirmation.
+  Assess raw-name aliases and corrected-name suggestions separately; conflicting
+  product matches must remain explicit choices. Preserve existing persistence,
+  backup, sync and raw-evidence retention contracts.
+
+**Checks:** upper/lowercase and observed diacritic variants, foreign brands,
+ambiguous catalog matches, unchanged numeric/unit tokens, original evidence,
+user overrides and save/reopen/backup string round trips.
+
+### Commit 3: Make safe number/label cleanup informational
+
+- Stop creating pending decisions solely for bounded joining of decimal whitespace
+  that the current numeric grammar and geometry already support. Keep the
+  normalization trace available as a diagnostic alongside original evidence.
+- Accept the existing explicit variants of a complete total label when there is
+  one geometrically supported receipt-total candidate. Diacritic-only spelling
+  differences must not trigger an additional approval. A reconciled sum alone
+  cannot choose between totals or supply missing content.
+- Keep missing/invalid digits, distant fragments, incompatible units, quantity
+  mismatches and competing totals blocked. Update parser/review-audit behavior
+  together so a hidden warning cannot remain an invisible saving blocker.
+- Check whether persisted review semantics need a policy version change; do not
+  assume a schema migration is necessary. Preserve previous saved review records.
+
+**Checks:** close versus distant decimal fragments, signed amounts, invalid OCR
+letters, duplicate/competing totals, multiple tax/payment totals, actual Save
+readiness, unchanged amounts and original evidence.
+
+### Commit 4: Remove duplicate loyalty-header/name checks
+
+- Recognize the complete leading loyalty notice with bounded, observed text-only
+  OCR confusions when the receipt header/date and first-item position support it.
+  Keep unknown text, money-bearing lines and possible unpriced items reviewable.
+- Once classified as header information, the line cannot also become a wrapped
+  product-name candidate. Related pending state should update consistently;
+  dismissing one source must not leave a redundant name approval behind.
+
+**Checks:** leading garbled boilerplate, genuine multiline products, interrupted
+header prefixes, missing-price products and a financial row near the header.
+
+### Commit 5: Show successful skew correction as information
+
+- Remove the blanket mandatory approval for a successfully supported slope
+  correction. Retain the correction diagnostic and source/layout inspection.
+- Keep specific unresolved overlap, competing-band, section/price-boundary,
+  missing-source and row-association problems actionable. A generic skew notice
+  must not duplicate a specific geometry problem about the same evidence.
+- Verify parser findings, evidence coverage, audit prerequisites and Save gating
+  remain consistent. This change must not turn a failed layout into a success.
+
+**Checks:** clean sloping receipts, changing local slopes, overlapping words,
+conflicting associations, section cuts and source omissions. Recheck the existing
+ambiguous candy-row case independently of its matching total.
+
+### Commit 6: One product-specific promotion explanation
+
+- Group a supported adjacent normal-price/campaign pair into one review item and
+  prefill its unique product association. Show product name, normal amount,
+  reduction and posted net row amount together, using exact arithmetic.
+- Start with one contextual confirmation for the pair. Do not silently subtract
+  the reduction again, add a second money row or change the posted product total.
+  Preserve the identities and decisions for both original source lines.
+- Keep standalone posted discounts, refunds, contradictory arithmetic, intervening
+  unknown rows and competing product targets explicit. Relevant edits invalidate
+  the affected group; unrelated completed work survives.
+
+**Checks:** invented normal/campaign pairs, already-net prices, true separate
+discount rows, ambiguity and edits; both original findings accounted for exactly
+once; unchanged spending and product-price calculations after save/reopen.
+
+### Commit 7: Compact review cards and direct editing
+
+- Size short receipt crops to their useful content with bounded height. Keep zoom
+  available and include the relevant product/continuation context where supported.
+- Put duplicate raw OCR text, technical diagnostics and optional comments behind
+  secondary controls. Keep the current values, source comparison and primary
+  action readily visible on a phone.
+- Let a displayed quantity, unit price or row total open its focused editor.
+  Use specific actions for row edits, promotion links and layout problems instead
+  of one generic add/link/correct label. Show the live calculated amount and
+  difference; changing quantity/rate does not overwrite the posted row total.
+- Keep edits and cancellation safe, reopen affected approvals, and preserve
+  unrelated decisions. Add no new row checkboxes, mandatory notes or duplicate
+  save confirmations. Keep package-size/name uncertainty distinguishable from
+  price arithmetic; this milestone does not guess corrupted package digits.
+
+**Checks:** compact/wide and enlarged-text layouts, long names, keyboard focus,
+refund signs, cancellation, stale completions and approval invalidation.
+
+### Commit 8: Verify the complete streamlined workflow
+
+- Replay the preserved three-photo captures after each relevant slice, comparing
+  every financial field, source assignment, name correction and deposit link
+  independently. Keep the original annotations immutable; expected values never
+  guide parsing, normalization, layout or product selection.
+- Record required decisions against the 10/9/4 baseline, plus corrections,
+  relationship/layout selections and avoidable navigation separately. Success
+  means removing irrelevant work, not reaching an arbitrary zero-warning count.
+- Run appropriate package/app checks and native Android/Windows workflows using
+  isolated storage. Repeat fresh recognition and verify optimized Android mode;
+  engine differences and existing Windows digit failures remain visible. Restore
+  normal entry points and verify retained databases/originals are unchanged.
+- Verify save/reopen and relevant backup/sync compatibility, then prepare a PR
+  and the next alpha for fresh OnePlus testing through the established release
+  process. Physical-phone acceptance remains a separate observed result.
+
+**Exit:** uppercase receipt names and supported Finnish character repairs retain
+source evidence; formatting-only recovery needs no extra approval; promotion and
+deposit checks carry product context; actual uncertainty stays targeted and
+editable; final **Hyväksy ja tallenna** approval remains explicit.
+
+### Implementation results, December 6
+
+- Clean app/package analysis, 349 app tests, 139 domain tests, 189 parser tests
+  and 285 storage tests pass. Release/license/CI tooling checks, version/history
+  validation, workflow lint and the reachable-history credential scan also pass.
+- The fresh Android UI audit requires **1 / 1 / 0** decisions for the three
+  receipts, against **10 / 9 / 4** previously. The remaining actions are the
+  genuine overlapping-word warning and one contextual promotion confirmation.
+  Every receipt reaches Save with no financial edits; none was saved in the audit.
+- Fresh Android Debug and optimized Release recognition match all 39 financial
+  rows, 13 quantity/rate continuations, dates, totals and three deposit parents
+  against independent visual references. Product-name/package OCR differences
+  remain visible; no package digits were inferred.
+- Seven synthetic review/edit/promotion/SQL/backup checks and three native OCR
+  corpus cases pass on each platform. SQL reopen and backup recovery preserve the
+  posted promotion charge and both original explanation decisions. Widget tests
+  cover the 320 × 960 enlarged-text layout; native tests preserve the emulator's
+  pixel height when narrowing the viewport so its real IME insets remain valid.
+- Fresh Windows recognition still abstains on two original photos. On the third,
+  the printed total is found but rows/date do not pass the independent reference.
+  The available earlier first/third raw captures match exactly. These engine
+  limitations remain outside this review-streamlining change.
+- Normal entry points and airplane mode were restored. Android/Windows retained
+  database hashes, original images and reference files are unchanged; private
+  staging was removed. Captures/reports stay ignored under `localreceipts/`.
+- Alpha.13 is prepared as `0.2.0-alpha.13+14`, with focused phone acceptance in
+  the release notes/checklist. No persistence or sync-format migration is needed;
+  saved older review records remain readable. The notice-inventory update only
+  reflects the pubspec version change; dependency pins and notice text are unchanged.
+
+GitHub PR/upload preparation remains blocked in this session: T3 has no GitHub
+credential and the checkout's SSH connection fails host-key verification. Keep the
+tested candidate local until access is configured. Phone/second-PC acceptance and
+public publication remain separate release steps.
 
 ## Next milestone: repeatable phone testing and releases
 

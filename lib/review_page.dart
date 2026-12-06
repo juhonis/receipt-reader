@@ -24,6 +24,7 @@ import 'product_suggestion_dialog.dart';
 import 'finding_review.dart';
 import 'duplicate_receipts.dart';
 import 'review_row_summary.dart';
+import 'review_value_editor.dart';
 
 class ReviewPage extends StatefulWidget {
   const ReviewPage({
@@ -87,7 +88,7 @@ class _RowFields {
   String? savedRowChoice;
   List<OcrWord> evidence = const [];
   ReviewRowInput get input => ReviewRowInput(
-    name.text,
+    receiptItemName(name.text),
     amount.text,
     kind,
     quantity: quantity.text,
@@ -498,7 +499,110 @@ class _ReviewPageState extends State<ReviewPage> {
   int _activeProblem = 0;
 
   List<FindingReviewGroup> get _problemGroups =>
-      groupReviewFindings(_findings, _draft?.parseContext?.page);
+      groupReviewFindings(_findings, _draft?.parseContext?.page, draft: _draft);
+
+  _RowFields? _promotionRow(FindingReviewGroup group) {
+    final index = group.promotion?.productIndex;
+    if (index == null || index >= _sourceRows.length) return null;
+    final row = _sourceRows[index];
+    return _rows.contains(row) ? row : null;
+  }
+
+  bool _promotionValid(FindingReviewGroup group) {
+    final row = _promotionRow(group), promotion = group.promotion;
+    return row != null &&
+        promotion != null &&
+        row.kind == LineKind.product &&
+        row.name.text.trim().isNotEmpty &&
+        parseCents(row.amount.text) == promotion.netCents &&
+        (row.input.quantityState == QuantityReviewState.absent ||
+            row.input.quantityState == QuantityReviewState.matched) &&
+        group.indices.every(
+          (i) =>
+              _relationships[i] == null ||
+              identical(_relationships[i]!.target, row),
+        );
+  }
+
+  void _recordPromotion(
+    FindingReviewGroup group,
+    _RowFields target,
+    String note,
+  ) {
+    _invalidatePageEvidence();
+    for (final i in group.indices) {
+      _rowDecisions.remove(i);
+      _relationships[i] = RelationshipDecision(
+        ReviewRelationshipKind.explanatoryPrice,
+        target,
+        note,
+      );
+      _findingNotes[i] = note;
+      _rememberFinding(i);
+    }
+    _reviewed = false;
+  }
+
+  Widget _promotionSummary(FindingReviewGroup group) {
+    final p = group.promotion!;
+    final s = AppLocalizations.of(context)!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(s.reviewPromotion),
+        Text(
+          '${formatCents(p.normalCents)} € − ${formatCents(p.reductionCents.abs())} € = ${formatCents(p.netCents)} €',
+        ),
+        Text(
+          _promotionValid(group)
+              ? s.reviewPromotionHint
+              : s.reviewPromotionMismatch,
+        ),
+      ],
+    );
+  }
+
+  Future<void> _reviewPromotion(FindingReviewGroup group) async {
+    final target = _promotionRow(group);
+    final decision = await showDialog<RelationshipDecision>(
+      context: context,
+      builder: (_) => RelationshipDialog(
+        finding: group.finding,
+        image: widget.evidence?.image,
+        source: null,
+        targets: [
+          for (var i = 0; i < _rows.length; i++)
+            if (_rows[i].kind == LineKind.product)
+              RelationshipTarget(_rows[i], _rows[i].input, i + 1),
+        ],
+        occupiedQuantityTargets: const {},
+        quick: _streamlined,
+        initial:
+            _relationships[group.indices.first] ??
+            RelationshipDecision(
+              ReviewRelationshipKind.explanatoryPrice,
+              target,
+              '',
+            ),
+        explanationSummary: _promotionSummary(group),
+        targetValidator: (input) =>
+            parseCents(input.amount) == group.promotion!.netCents,
+      ),
+    );
+    if (!mounted || decision == null) return;
+    final chosen = _relationshipTarget(decision);
+    if (chosen == null ||
+        !group.indices.every(
+          (i) => canResolveRelationship(
+            _findings[i],
+            decision.kind,
+            target: chosen.input,
+          ),
+        )) {
+      return;
+    }
+    setState(() => _recordPromotion(group, chosen, decision.note));
+  }
 
   Object? _findingSignature(int index) {
     final finding = _findings[index];
@@ -635,6 +739,14 @@ class _ReviewPageState extends State<ReviewPage> {
 
   void _acceptProblem(FindingReviewGroup group) {
     if (!_hasLayoutContext) return;
+    if (group.promotion != null) {
+      if (!_promotionValid(group)) return;
+      setState(() {
+        _recordPromotion(group, _promotionRow(group)!, '');
+        _advanceProblem();
+      });
+      return;
+    }
     final finding = group.finding;
     if (isGeometryFinding(finding)) {
       if (!group.indices.every(
@@ -669,6 +781,7 @@ class _ReviewPageState extends State<ReviewPage> {
     final position = _activeProblem.clamp(0, groups.length - 1);
     final group = groups[position], finding = group.finding;
     final row =
+        _promotionRow(group) ??
         _findingRow(finding) ??
         (_relationships[group.indices.first] == null
             ? null
@@ -676,7 +789,9 @@ class _ReviewPageState extends State<ReviewPage> {
     final audit = _evidenceAudit;
     final unresolved = audit?.unresolved ?? const <int>{};
     final completed = groups.where((g) => _problemDone(g, unresolved)).length;
-    final canAccept = isGeometryFinding(finding)
+    final canAccept = group.promotion != null
+        ? _promotionValid(group)
+        : isGeometryFinding(finding)
         ? group.indices.every(
             (i) => audit?.resolvableGeometry.contains(i) ?? false,
           )
@@ -695,6 +810,22 @@ class _ReviewPageState extends State<ReviewPage> {
         message:
             '${label(finding)}${_rowDecisions[group.indices.first] == null ? '' : '\n${rowEvidenceKindLabel(AppLocalizations.of(context)!, _rowDecisions[group.indices.first]!.kind)}'}',
         image: widget.evidence?.image,
+        evidenceWords: {
+          ...finding.words,
+          if (row != null) ..._rowEvidence(row),
+        }.toList(),
+        reviewLabel: group.promotion != null || _isRelationship(finding)
+            ? AppLocalizations.of(context)!.reviewEditRelationship
+            : isGeometryFinding(finding)
+            ? AppLocalizations.of(context)!.reviewInspectLayout
+            : isUnparsedItemFinding(finding)
+            ? AppLocalizations.of(context)!.problemDetails
+            : row != null
+            ? AppLocalizations.of(context)!.reviewEditRow
+            : AppLocalizations.of(context)!.ocrCheckTotal,
+        promotionSummary: group.promotion == null
+            ? null
+            : _promotionSummary(group),
         rowSummary: row == null
             ? null
             : _rowSummary(row, key: const Key('problem-row-summary')),
@@ -711,10 +842,17 @@ class _ReviewPageState extends State<ReviewPage> {
         onNext: () => _selectProblem((position + 1) % groups.length),
         onFinish: () => _showField(_saveAnchor),
         onReview: () async {
-          if (isUnparsedItemFinding(finding)) {
+          if (group.promotion != null) {
+            await _reviewPromotion(group);
+          } else if (isUnparsedItemFinding(finding)) {
             await _reviewUnparsedRow(group.indices.first, group: group);
           } else if (!isGeometryFinding(finding) && !_isRelationship(finding)) {
-            await _showField(_findingRow(finding)?.anchor ?? _totalAnchor);
+            final row = _findingRow(finding);
+            if (row != null) {
+              await _editRowValues(row, ReviewValueField.name);
+            } else {
+              await _showField(_totalAnchor);
+            }
           } else {
             await _reviewFinding(group.indices.first, label(finding));
           }
@@ -954,7 +1092,7 @@ class _ReviewPageState extends State<ReviewPage> {
     final created = decision.newRow;
     if (created != null) {
       target = _RowFields()
-        ..name.text = created.name
+        ..name.text = receiptItemName(created.name)
         ..amount.text = created.amount
         ..kind = created.kind;
     }
@@ -1063,6 +1201,7 @@ class _ReviewPageState extends State<ReviewPage> {
     _RowFields row, {
     Key? key,
     bool showName = true,
+    bool editable = true,
   }) {
     final parent = row.depositParent as _RowFields?;
     return ReviewRowSummary(
@@ -1076,7 +1215,47 @@ class _ReviewPageState extends State<ReviewPage> {
           ? parent.name.text
           : null,
       standaloneDeposit: row.standaloneDeposit,
+      onEdit: editable ? (field) => _editRowValues(row, field) : null,
     );
+  }
+
+  Future<void> _editRowValues(_RowFields row, ReviewValueField focus) async {
+    final before = row.input;
+    final generation = _financialEdits;
+    final edited = await showDialog<ReviewRowInput>(
+      context: context,
+      builder: (_) => ReviewValueEditor(initial: before, focus: focus),
+    );
+    if (!mounted ||
+        edited == null ||
+        !_rows.contains(row) ||
+        _saving ||
+        generation != _financialEdits) {
+      return;
+    }
+    if ((
+          before.name,
+          before.amount,
+          before.quantity,
+          before.rate,
+          before.unit,
+        ) ==
+        (
+          edited.name,
+          edited.amount,
+          edited.quantity,
+          edited.rate,
+          edited.unit,
+        )) {
+      return;
+    }
+    row.name.text = edited.name;
+    row.amount.text = edited.amount;
+    row.quantity.text = edited.quantity;
+    row.rate.text = edited.rate;
+    row.unit = edited.unit;
+    _edit();
+    _revealProblem();
   }
 
   bool _canResolve(ParseFinding finding) => canResolveFinding(
@@ -1115,7 +1294,7 @@ class _ReviewPageState extends State<ReviewPage> {
         message: message,
         initialNote: _findingNotes[index] ?? '',
         allowed: _canResolve(finding),
-        rowSummary: row == null ? null : _rowSummary(row),
+        rowSummary: row == null ? null : _rowSummary(row, editable: false),
       ),
     );
     if (mounted && note != null) {
@@ -1267,7 +1446,7 @@ class _ReviewPageState extends State<ReviewPage> {
     for (final row in draft.rows) {
       _rows.add(
         _RowFields()
-          ..name.text = row.name
+          ..name.text = cleanOcrReceiptName(row.name)
           ..amount.text = formatCents(row.cents)
           ..kind = row.kind
           ..quantity.text = row.quantity == null
@@ -1351,7 +1530,7 @@ class _ReviewPageState extends State<ReviewPage> {
         row.automaticDepositBasis = null;
       }
       if (row.kind != LineKind.product ||
-          row.name.text.trim() != row.productName ||
+          receiptItemName(row.name.text) != row.productName ||
           row.product?.storeId.value != _branchChoice) {
         row.product = null;
       }
@@ -1364,6 +1543,8 @@ class _ReviewPageState extends State<ReviewPage> {
   Future<void> _suggestProduct(_RowFields row) async {
     final service = widget.store, branchId = _selectedBranch?.id;
     final name = row.name.text;
+    final sourceIndex = _sourceRows.indexOf(row);
+    final original = sourceIndex < 0 ? null : _draft?.rows[sourceIndex].name;
     if (service is! CatalogService ||
         branchId == null ||
         _branchChoice == 'new' ||
@@ -1376,6 +1557,10 @@ class _ReviewPageState extends State<ReviewPage> {
         service: service as CatalogService,
         branchId: branchId,
         receiptName: name,
+        originalReceiptName:
+            original != null && name == cleanOcrReceiptName(original)
+            ? original
+            : null,
       ),
     );
     if (!mounted ||
@@ -1389,13 +1574,13 @@ class _ReviewPageState extends State<ReviewPage> {
       return;
     }
     if (choice.name case final corrected?) {
-      row.name.text = corrected;
+      row.name.text = receiptItemName(corrected);
       row.product = null;
       row.productName = null;
     }
     if (choice.link case final link?) {
       row.product = link;
-      row.productName = row.name.text.trim();
+      row.productName = receiptItemName(row.name.text);
     }
     _edit();
   }
@@ -1667,6 +1852,18 @@ class _ReviewPageState extends State<ReviewPage> {
                             child: Text(s.layoutReviewTitle),
                           ),
                         if (_streamlined) _problemQueue(findingText),
+                        if (draft.diagnostics.isNotEmpty)
+                          ExpansionTile(
+                            key: const Key('ocr-cleanup-information'),
+                            title: Text(s.ocrCleanupInformation),
+                            children: [
+                              Text(s.ocrCleanupHint),
+                              for (final diagnostic in draft.diagnostics)
+                                SelectableText(
+                                  diagnostic.words.map((w) => w.text).join(' '),
+                                ),
+                            ],
+                          ),
                         if (!_streamlined)
                           for (var f = 0; f < _findings.length; f++)
                             Card(
@@ -2101,8 +2298,9 @@ class _ReviewPageState extends State<ReviewPage> {
                                     enabled: !_recognizing,
                                     onChanged: (link) {
                                       _rows[i].product = link;
-                                      _rows[i].productName = _rows[i].name.text
-                                          .trim();
+                                      _rows[i].productName = receiptItemName(
+                                        _rows[i].name.text,
+                                      );
                                       _edit();
                                     },
                                   ),
@@ -2208,7 +2406,11 @@ class _ReviewPageState extends State<ReviewPage> {
                                         QuantityReviewState.absent)
                                       Text(s.quantityAbsent)
                                     else
-                                      _rowSummary(_rows[i], showName: false),
+                                      _rowSummary(
+                                        _rows[i],
+                                        showName: false,
+                                        editable: false,
+                                      ),
                                   ],
                                 ),
                                 if (_rowEvidence(_rows[i]).isNotEmpty)
@@ -2632,15 +2834,9 @@ class _FindingDialogState extends State<_FindingDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.image != null && widget.finding.words.isNotEmpty)
-                SizedBox(
-                  height: 220,
-                  width: 600,
-                  child: CustomPaint(
-                    painter: ReceiptEvidencePainter(
-                      widget.image!,
-                      widget.finding.words,
-                    ),
-                  ),
+                ReceiptEvidenceCrop(
+                  image: widget.image!,
+                  words: widget.finding.words,
                 ),
               SelectableText(widget.finding.words.map((w) => w.text).join(' ')),
               if (widget.rowSummary != null) widget.rowSummary!,

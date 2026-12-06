@@ -11,6 +11,46 @@ import audit
 
 
 class NoticeTests(unittest.TestCase):
+    def test_source_hashes_match_lf_and_crlf_but_detect_content_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'pubspec.yaml'
+            lf = b'name: synthetic\nversion: 0.2.0+14\n'
+            source.write_bytes(lf)
+            expected = audit.source_file_digest(source)
+            self.assertEqual(expected, audit.digest(lf))
+            source.write_bytes(lf.replace(b'\n', b'\r\n'))
+            self.assertEqual(audit.source_file_digest(source), expected)
+            self.assertNotEqual(audit.file_digest(source), expected)
+            source.write_bytes(lf.replace(b'+14', b'+15'))
+            self.assertNotEqual(audit.source_file_digest(source), expected)
+
+    def test_review_validation_uses_canonical_source_hashes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'pubspec.yaml'
+            lf = b'name: synthetic\nversion: 0.2.0+14\n'
+            source.write_bytes(lf.replace(b'\n', b'\r\n'))
+            sdk = root / 'sdk'
+            version = sdk / 'bin/cache/flutter.version.json'
+            version.parent.mkdir(parents=True)
+            version.write_text('{"frameworkVersion":"test"}')
+            third = root / 'third_party'
+            third.mkdir()
+            notices = b'Exact notice bytes\r\n'
+            third.joinpath('NOTICES.txt').write_bytes(notices)
+            manifest = {'inputs': {'pubspec.yaml': audit.digest(lf)},
+                        'flutter': {'frameworkVersion': 'test'},
+                        'noticeSha256': audit.digest(notices), 'dartRuntimePackages': []}
+            third.joinpath('dependencies.json').write_text(json.dumps(manifest))
+            with patch.object(audit, 'ROOT', root), patch.object(audit, 'THIRD', third), \
+                    patch.object(audit, 'config_packages', return_value={'flutter': sdk / 'packages/flutter'}):
+                self.assertEqual(audit.load_review(), manifest)
+                source.write_bytes(lf)
+                self.assertEqual(audit.load_review(), manifest)
+                source.write_bytes(lf.replace(b'+14', b'+15'))
+                with self.assertRaisesRegex(ValueError, 'pubspec.yaml'):
+                    audit.load_review()
+
     def test_analyzer_selection_requires_exact_revision_and_complete_tools(self):
         with tempfile.TemporaryDirectory() as directory:
             sdk = Path(directory)

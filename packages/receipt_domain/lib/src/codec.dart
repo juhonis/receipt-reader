@@ -37,6 +37,7 @@ final class ReceiptDocumentCodec {
                 ocr.decisions,
                 ocr.originalFindingCount,
                 receiptReviewMethod: ocr.receiptReviewMethod,
+                parserVersion: ocr.parserVersion,
               ),
           },
   });
@@ -493,7 +494,10 @@ OcrReviewRecord _readOcrReview(
     'decisions',
   ]);
   _require(
-    evidence['parser_version'] == receiptOcrParserVersion,
+    {
+      receiptOcrParserVersion,
+      'receipt_parser/0.1.0',
+    }.contains(evidence['parser_version']),
     'review.parserVersion',
     'unsupported',
   );
@@ -580,6 +584,7 @@ OcrReviewRecord _readOcrReview(
     originals,
     decisions,
     originalCount,
+    parserVersion: evidence['parser_version'] as String,
     receiptReviewMethod: receiptPolicy
         ? _ocrEnum(evidence['review_method'], ReceiptReviewMethod.values)
         : null,

@@ -5,6 +5,8 @@ export 'src/geometry.dart';
 export 'src/parser.dart';
 export 'src/receipt_date.dart';
 export 'src/receipt_branch.dart' show ReceiptBranchCandidate;
+export 'src/receipt_name.dart';
+export 'src/promotions.dart';
 export 'src/review.dart';
 export 'src/layout_detection.dart';
 export 'src/relationships.dart';

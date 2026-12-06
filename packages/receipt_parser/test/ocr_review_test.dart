@@ -7,8 +7,9 @@ class Fixture {
     bool overlap = false,
     bool quantity = false,
     bool second = false,
+    bool legacySkew = false,
   }) {
-    draft = parseReceipt(
+    final parsed = parseReceipt(
       OcrPage(500, 500, [
         OcrWord('16.11.2026', PixelBox(10, 10, 150, 26)),
         OcrWord('MILK', PixelBox(10, 70, 150, 86)),
@@ -27,6 +28,20 @@ class Fixture {
       itemTop: 40,
       priceColumnLeft: 350,
     );
+    draft = legacySkew
+        ? ReceiptDraft(
+            parsed.rows,
+            parsed.printedTotal,
+            {...parsed.issues, ...parsed.diagnostics.map((f) => f.issue)},
+            parsed.notes,
+            parsed.date,
+            parsed.wrappedNames,
+            findings: [...parsed.findings, ...parsed.diagnostics],
+            rowEvidence: parsed.rowEvidence,
+            evidenceCoverage: parsed.evidenceCoverage,
+            parseContext: parsed.parseContext,
+          )
+        : parsed;
     ids = [for (final _ in draft.rows) Object()];
     snapshot = OcrReviewSnapshot(
       draft,
@@ -106,7 +121,7 @@ OcrEvidenceAudit audit(
 
 void main() {
   test('source/finding context cannot be dropped and approval outputs are immutable', () {
-    final f = Fixture(slope: .01);
+    final f = Fixture(overlap: true);
     expect(
       audit(f, findings: []).blockers,
       contains(OcrEvidenceBlocker.sourceContext),
@@ -337,7 +352,7 @@ void main() {
   });
 
   test('skew confirmation requires page/row review and a current geometry snapshot', () {
-    final f = Fixture(slope: .01);
+    final f = Fixture(slope: .01, legacySkew: true);
     final findings = reviewFindingsForDraft(f.draft);
     final index = findings.indexWhere(
       (finding) => finding.geometryKind == GeometryFindingKind.skew,

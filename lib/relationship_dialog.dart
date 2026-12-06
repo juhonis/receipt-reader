@@ -41,6 +41,8 @@ class RelationshipDialog extends StatefulWidget {
     this.previousTargetInput,
     this.initial,
     this.quick = false,
+    this.explanationSummary,
+    this.targetValidator,
   });
   final ParseFinding finding;
   final ui.Image? image;
@@ -50,6 +52,8 @@ class RelationshipDialog extends StatefulWidget {
   final ReviewRowInput? previousTargetInput;
   final RelationshipDecision? initial;
   final bool quick;
+  final Widget? explanationSummary;
+  final bool Function(ReviewRowInput)? targetValidator;
   @override
   State<RelationshipDialog> createState() => _RelationshipDialogState();
 }
@@ -142,6 +146,8 @@ class _RelationshipDialogState extends State<RelationshipDialog> {
         !occupied &&
         !movingWithValues &&
         (!needsTarget || _target != null) &&
+        (selectedInput == null ||
+            (widget.targetValidator?.call(selectedInput) ?? true)) &&
         canResolveRelationship(
           widget.finding,
           _kind!,
@@ -164,16 +170,14 @@ class _RelationshipDialogState extends State<RelationshipDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (widget.image != null && widget.finding.words.isNotEmpty)
-                SizedBox(
-                  height: 220,
-                  child: CustomPaint(
-                    painter: ReceiptEvidencePainter(
-                      widget.image!,
-                      widget.finding.words,
-                    ),
-                  ),
+                ReceiptEvidenceCrop(
+                  image: widget.image!,
+                  words: widget.finding.words,
                 ),
               SelectableText(widget.finding.words.map((w) => w.text).join(' ')),
+              if (widget.explanationSummary != null) widget.explanationSummary!,
+              if (!_isQuantity && selectedInput != null)
+                ReviewRowSummary(row: selectedInput),
               if (widget.source case final source?)
                 Text('${source.name}: ${source.amount}'),
               Text(

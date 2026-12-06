@@ -200,7 +200,7 @@ void main() {
       expect(saveEnabled(t), isTrue);
       await tap(t, 'ocr-save');
       final document = store.saved.single.document;
-      expect(document.snapshot.items.first.name, 'Corrected milk');
+      expect(document.snapshot.items.first.name, 'CORRECTED MILK');
       expect(document.snapshot.date.day, 19);
       expect(
         (document.review as OcrReviewRecord).receiptReviewMethod,
