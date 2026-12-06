@@ -498,7 +498,110 @@ class _ReviewPageState extends State<ReviewPage> {
   int _activeProblem = 0;
 
   List<FindingReviewGroup> get _problemGroups =>
-      groupReviewFindings(_findings, _draft?.parseContext?.page);
+      groupReviewFindings(_findings, _draft?.parseContext?.page, draft: _draft);
+
+  _RowFields? _promotionRow(FindingReviewGroup group) {
+    final index = group.promotion?.productIndex;
+    if (index == null || index >= _sourceRows.length) return null;
+    final row = _sourceRows[index];
+    return _rows.contains(row) ? row : null;
+  }
+
+  bool _promotionValid(FindingReviewGroup group) {
+    final row = _promotionRow(group), promotion = group.promotion;
+    return row != null &&
+        promotion != null &&
+        row.kind == LineKind.product &&
+        row.name.text.trim().isNotEmpty &&
+        parseCents(row.amount.text) == promotion.netCents &&
+        (row.input.quantityState == QuantityReviewState.absent ||
+            row.input.quantityState == QuantityReviewState.matched) &&
+        group.indices.every(
+          (i) =>
+              _relationships[i] == null ||
+              identical(_relationships[i]!.target, row),
+        );
+  }
+
+  void _recordPromotion(
+    FindingReviewGroup group,
+    _RowFields target,
+    String note,
+  ) {
+    _invalidatePageEvidence();
+    for (final i in group.indices) {
+      _rowDecisions.remove(i);
+      _relationships[i] = RelationshipDecision(
+        ReviewRelationshipKind.explanatoryPrice,
+        target,
+        note,
+      );
+      _findingNotes[i] = note;
+      _rememberFinding(i);
+    }
+    _reviewed = false;
+  }
+
+  Widget _promotionSummary(FindingReviewGroup group) {
+    final p = group.promotion!;
+    final s = AppLocalizations.of(context)!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(s.reviewPromotion),
+        Text(
+          '${formatCents(p.normalCents)} € − ${formatCents(p.reductionCents.abs())} € = ${formatCents(p.netCents)} €',
+        ),
+        Text(
+          _promotionValid(group)
+              ? s.reviewPromotionHint
+              : s.reviewPromotionMismatch,
+        ),
+      ],
+    );
+  }
+
+  Future<void> _reviewPromotion(FindingReviewGroup group) async {
+    final target = _promotionRow(group);
+    final decision = await showDialog<RelationshipDecision>(
+      context: context,
+      builder: (_) => RelationshipDialog(
+        finding: group.finding,
+        image: widget.evidence?.image,
+        source: null,
+        targets: [
+          for (var i = 0; i < _rows.length; i++)
+            if (_rows[i].kind == LineKind.product)
+              RelationshipTarget(_rows[i], _rows[i].input, i + 1),
+        ],
+        occupiedQuantityTargets: const {},
+        quick: _streamlined,
+        initial:
+            _relationships[group.indices.first] ??
+            RelationshipDecision(
+              ReviewRelationshipKind.explanatoryPrice,
+              target,
+              '',
+            ),
+        explanationSummary: _promotionSummary(group),
+        targetValidator: (input) =>
+            parseCents(input.amount) == group.promotion!.netCents,
+      ),
+    );
+    if (!mounted || decision == null) return;
+    final chosen = _relationshipTarget(decision);
+    if (chosen == null ||
+        !group.indices.every(
+          (i) => canResolveRelationship(
+            _findings[i],
+            decision.kind,
+            target: chosen.input,
+          ),
+        )) {
+      return;
+    }
+    setState(() => _recordPromotion(group, chosen, decision.note));
+  }
 
   Object? _findingSignature(int index) {
     final finding = _findings[index];
@@ -635,6 +738,14 @@ class _ReviewPageState extends State<ReviewPage> {
 
   void _acceptProblem(FindingReviewGroup group) {
     if (!_hasLayoutContext) return;
+    if (group.promotion != null) {
+      if (!_promotionValid(group)) return;
+      setState(() {
+        _recordPromotion(group, _promotionRow(group)!, '');
+        _advanceProblem();
+      });
+      return;
+    }
     final finding = group.finding;
     if (isGeometryFinding(finding)) {
       if (!group.indices.every(
@@ -669,6 +780,7 @@ class _ReviewPageState extends State<ReviewPage> {
     final position = _activeProblem.clamp(0, groups.length - 1);
     final group = groups[position], finding = group.finding;
     final row =
+        _promotionRow(group) ??
         _findingRow(finding) ??
         (_relationships[group.indices.first] == null
             ? null
@@ -676,7 +788,9 @@ class _ReviewPageState extends State<ReviewPage> {
     final audit = _evidenceAudit;
     final unresolved = audit?.unresolved ?? const <int>{};
     final completed = groups.where((g) => _problemDone(g, unresolved)).length;
-    final canAccept = isGeometryFinding(finding)
+    final canAccept = group.promotion != null
+        ? _promotionValid(group)
+        : isGeometryFinding(finding)
         ? group.indices.every(
             (i) => audit?.resolvableGeometry.contains(i) ?? false,
           )
@@ -695,6 +809,9 @@ class _ReviewPageState extends State<ReviewPage> {
         message:
             '${label(finding)}${_rowDecisions[group.indices.first] == null ? '' : '\n${rowEvidenceKindLabel(AppLocalizations.of(context)!, _rowDecisions[group.indices.first]!.kind)}'}',
         image: widget.evidence?.image,
+        promotionSummary: group.promotion == null
+            ? null
+            : _promotionSummary(group),
         rowSummary: row == null
             ? null
             : _rowSummary(row, key: const Key('problem-row-summary')),
@@ -711,7 +828,9 @@ class _ReviewPageState extends State<ReviewPage> {
         onNext: () => _selectProblem((position + 1) % groups.length),
         onFinish: () => _showField(_saveAnchor),
         onReview: () async {
-          if (isUnparsedItemFinding(finding)) {
+          if (group.promotion != null) {
+            await _reviewPromotion(group);
+          } else if (isUnparsedItemFinding(finding)) {
             await _reviewUnparsedRow(group.indices.first, group: group);
           } else if (!isGeometryFinding(finding) && !_isRelationship(finding)) {
             await _showField(_findingRow(finding)?.anchor ?? _totalAnchor);
