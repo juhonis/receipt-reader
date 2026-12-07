@@ -7,11 +7,14 @@ import 'package:receipt_domain/receipt_domain.dart';
 import 'package:receipt_storage/receipt_storage.dart';
 
 import '../test/deposit_review_test.dart' show runDepositReviewChecks;
+import '../test/oscillating_layout_review_test.dart'
+    show runOscillatingLayoutChecks;
 import '../packages/receipt_domain/test/fixtures/deposit_ocr.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   runDepositReviewChecks();
+  runOscillatingLayoutChecks();
   testWidgets(
     'native SQL preserves approved deposit links and product charges after reopen',
     (tester) async {

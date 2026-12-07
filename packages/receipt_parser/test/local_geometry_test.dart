@@ -2,6 +2,7 @@ import 'package:receipt_parser/receipt_parser.dart';
 import 'package:test/test.dart';
 
 import '../bin/src/capture_comparison.dart';
+import 'fixtures/oscillating_slopes.dart';
 
 // Invented engine geometry. Label slopes change gradually around a fold;
 // the price column arrives separately, in deliberately reversed engine order.
@@ -68,6 +69,72 @@ Map<String, dynamic> foldedCapture({int? missingPrice, bool reverse = false}) {
 }
 
 void main() {
+  for (final reverse in [false, true]) {
+    test('bounded slope oscillation preserves unambiguous rows: $reverse', () {
+      final page = oscillatingSlopeReceipt(reverse: reverse);
+      final second = page.words.singleWhere((w) => w.text == 'TEST SECOND');
+      expect(page.slopeAt(second), closeTo(.005, 1e-10));
+      expect(ReceiptBands(page).ambiguous, isEmpty);
+      final layout = proposeLayout(page);
+      expect(layout.available, isTrue);
+      final draft = parseReceipt(
+        page,
+        itemTop: layout.itemTop!,
+        priceColumnLeft: layout.priceColumnLeft!,
+      );
+      expect(draft.rows.map((r) => (r.name, r.cents.toInt())), [
+        ('TEST FIRST', 120),
+        ('TEST SECOND', 240),
+      ]);
+      expect(draft.findings, isEmpty);
+      expect(draft.totals.state, TotalState.matched);
+      expect(draft.evidenceCoverage!.complete, isTrue);
+      expect(
+        draft.rowEvidence.expand((row) => row).every(page.words.contains),
+        isTrue,
+      );
+    });
+    test(
+      'wide oscillation and unstable row membership still abstain: $reverse',
+      () {
+        for (final page in [
+          oscillatingSlopeReceipt(wide: true, reverse: reverse),
+          oscillatingSlopeReceipt(competingRow: true, reverse: reverse),
+          oscillatingSlopeReceipt(
+            competingRow: true,
+            competingY: 260,
+            reverse: reverse,
+          ),
+        ]) {
+          expect(ReceiptBands(page).ambiguous, isNotEmpty);
+          expect(
+            proposeLayout(page).issues,
+            contains(LayoutIssue.ambiguousColumn),
+          );
+          final draft = parseReceipt(page, itemTop: 60, priceColumnLeft: 630);
+          expect(draft.issues, contains(ParseIssue.ambiguousGeometry));
+        }
+      },
+    );
+  }
+  test('bounded slope recovery does not use a matching sum', () {
+    final page = oscillatingSlopeReceipt(wrongTotal: true);
+    final layout = proposeLayout(page);
+    final original = proposeLayout(oscillatingSlopeReceipt());
+    expect(layout.available, isTrue);
+    expect(
+      (layout.itemTop, layout.priceColumnLeft),
+      (original.itemTop, original.priceColumnLeft),
+    );
+    final draft = parseReceipt(
+      page,
+      itemTop: layout.itemTop!,
+      priceColumnLeft: layout.priceColumnLeft!,
+    );
+    expect(draft.totals.state, TotalState.mismatched);
+    expect(draft.printedTotal, BigInt.from(999));
+    expect(draft.rows.map((r) => r.cents.toInt()), [120, 240]);
+  });
   for (final reverse in [false, true]) {
     test(
       'local slopes align folded rows independent of native order: $reverse',
