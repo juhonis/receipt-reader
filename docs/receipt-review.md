@@ -41,6 +41,13 @@ Local alignment remains bounded by word height; competing columns and unresolved
 geometry still require review. Financial sums never choose the column or supply
 missing digits.
 
+When a local slope estimate alternates between two neighbouring text profiles,
+automatic layout can retain a small projection interval (at most one fifth of
+the word height). Every possible position must agree on row membership. Larger
+oscillations, contradictory slope observations and intervals that could change
+row assignments still require geometry review. Original words and boxes remain
+unchanged; totals do not guide this correction.
+
 ## Possible duplicate receipts
 
 New OCR and manually entered receipts are checked against live saved receipts

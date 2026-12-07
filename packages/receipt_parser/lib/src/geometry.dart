@@ -57,6 +57,7 @@ class OcrPage {
   final double baselineSlope;
   final _slopeCache = <OcrWord, double>{};
   final _uncertainSlopes = <OcrWord>{};
+  final _baselineRanges = <OcrWord, (double, double)>{};
   double slopeAt(OcrWord word) =>
       _slopeCache.putIfAbsent(word, () => _localSlope(word));
 
@@ -65,6 +66,8 @@ class OcrPage {
     var y =
         word.box.centerY -
         baselineSlope * ((word.box.left + word.box.right) / 2 - width / 2);
+    final projections = <double>[];
+    final estimates = <double>[];
     for (var iteration = 0; iteration < 5; iteration++) {
       final nearby =
           lineSlopes
@@ -103,8 +106,22 @@ class OcrPage {
       final projected =
           word.box.centerY -
           center * ((word.box.left + word.box.right) / 2 - width / 2);
+      projections.add(projected);
+      estimates.add(center);
       if ((projected - y).abs() < .1) return center;
       y = projected;
+    }
+    // At a neighbourhood boundary, the fifth nearest observation can alternate
+    // between two otherwise agreeing profiles. Retain the whole projection
+    // interval instead of treating a small bounded oscillation as a failed fit.
+    // sameLine still rejects certainty if that interval changes row membership.
+    final low = projections.reduce((a, b) => a < b ? a : b);
+    final high = projections.reduce((a, b) => a > b ? a : b);
+    if (high - low <= word.box.height * .2 &&
+        estimates[1] == estimates[3] &&
+        estimates[2] == estimates[4]) {
+      _baselineRanges[word] = (low, high);
+      return (estimates[3] + estimates[4]) / 2;
     }
     _uncertainSlopes.add(word);
     return baselineSlope;
@@ -244,6 +261,13 @@ class ReceiptBands {
     for (final band in bands) {
       band.sort((a, b) => a.box.left.compareTo(b.box.left));
     }
+    // A band representative might be an amount rather than the oscillating
+    // word. Check its interval against every word, including other band members.
+    for (final word in page._baselineRanges.keys.toList()) {
+      for (final other in page.words) {
+        sameLine(page, word, other);
+      }
+    }
     ambiguous.addAll(
       page.words.where(page._uncertainSlopes.contains).map((word) => [word]),
     );
@@ -251,7 +275,29 @@ class ReceiptBands {
   final bands = <List<OcrWord>>[];
   final ambiguous = <List<OcrWord>>[];
 
-  static bool sameLine(OcrPage page, OcrWord a, OcrWord b) =>
-      (page.baselineY(a) - page.baselineY(b)).abs() <=
-      (a.box.height < b.box.height ? a.box.height : b.box.height) * .45;
+  static bool sameLine(OcrPage page, OcrWord a, OcrWord b) {
+    if (identical(a, b)) return true;
+    final ay = page.baselineY(a), by = page.baselineY(b);
+    final tolerance =
+        (a.box.height < b.box.height ? a.box.height : b.box.height) * .45;
+    final matched = (ay - by).abs() <= tolerance;
+    if (!page._baselineRanges.containsKey(a) &&
+        !page._baselineRanges.containsKey(b))
+      return matched;
+    final ar = page._baselineRanges[a] ?? (ay, ay);
+    final br = page._baselineRanges[b] ?? (by, by);
+    final nearest = ar.$2 < br.$1
+        ? br.$1 - ar.$2
+        : br.$2 < ar.$1
+        ? ar.$1 - br.$2
+        : 0.0;
+    final farthest = (ar.$1 - br.$2).abs() > (ar.$2 - br.$1).abs()
+        ? (ar.$1 - br.$2).abs()
+        : (ar.$2 - br.$1).abs();
+    if (nearest <= tolerance && farthest > tolerance) {
+      if (page._baselineRanges.containsKey(a)) page._uncertainSlopes.add(a);
+      if (page._baselineRanges.containsKey(b)) page._uncertainSlopes.add(b);
+    }
+    return matched;
+  }
 }
