@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  checks:
+  tests:
     runs-on: windows-2022
     timeout-minutes: 45
     defaults:
@@ -45,10 +45,6 @@ jobs:
           flutter analyze
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           flutter test --reporter expanded
-      - name: Compile Android without release credentials
-        run: flutter build apk --debug --android-project-arg=kotlin.incremental=false
-      - name: Verify optimized Android OCR without release credentials
-        run: python tools/ci/android_release_smoke.py
       - name: Analyze and test shared packages
         run: |
           foreach ($package in @('receipt_domain', 'receipt_parser', 'receipt_storage')) {
@@ -62,3 +58,38 @@ jobs:
           }
       - name: Reject generated source drift
         run: git diff --exit-code
+
+  android:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+      - name: Compile Android without release credentials
+        run: flutter build apk --debug --android-project-arg=kotlin.incremental=false
+      - name: Verify optimized Android OCR without release credentials
+        run: python tools/ci/android_release_smoke.py
+      - name: Reject generated source drift
+        run: git diff --exit-code
+
+  # Preserve the existing required-check name for branch protection and releases.
+  checks:
+    needs: [tests, android]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require tests and Android verification
+        shell: bash
+        env:
+          TESTS_RESULT: ${{ needs.tests.result }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+        run: |
+          test "$TESTS_RESULT" = success
+          test "$ANDROID_RESULT" = success

@@ -30,6 +30,29 @@ Keep a regression at the lowest layer that can exercise the behavior:
 New tests should cover a distinct failure, boundary or interaction rather than
 repeat a feature's existing happy path at every layer.
 
+## CI jobs and dependency caches
+
+Windows test/analysis checks and Android debug/optimized verification run in
+parallel jobs. The final `checks` job keeps the existing required-check name and
+requires both jobs to succeed, including when a dependency fails or is skipped.
+Both jobs reject generated source drift. This reduces elapsed time while using
+more runner minutes on cold runs because both jobs prepare their own toolchains.
+
+The shared preparation action caches the pinned Flutter checkout/engine files,
+public Dart and Gradle dependencies, and Windows OCR build intermediates. OCR
+intermediates require an exact source-input and hosted-image match, so compiler
+image updates start a fresh native build. Flutter's commit, tracked SDK sources
+(except its regenerated bootstrap lockfile), and machine-reported SDK/engine
+versions are checked after restore. App/package lockfile and
+license verification, CMake configure/build, tests and both Android APK checks
+still run on cache hits.
+
+Only public dependency inputs/intermediates are cached. Gradle's cache is limited
+to downloaded modules and wrapper distributions; application build outputs,
+signing files and Gradle init scripts are excluded. The first run populates the
+caches and can take as long as a cold run. Compare later Actions timings to judge
+the gain; no runner timing threshold is enforced locally.
+
 ## Shared checks
 
 ```powershell
