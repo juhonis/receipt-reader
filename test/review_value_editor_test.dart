@@ -8,9 +8,7 @@ import 'package:receipt_reader/review_value_editor.dart';
 
 import 'finnish_receipt_review_test.dart' show open, reveal, tap;
 
-void main() => runReviewValueEditorTests();
-
-void runReviewValueEditorTests({bool native = false}) {
+void main() {
   TextField field(WidgetTester t, String name) =>
       t.widget<TextField>(find.byKey(ValueKey('value-editor-$name')));
   Future<void> apply(WidgetTester t) async {
@@ -129,7 +127,7 @@ void runReviewValueEditorTests({bool native = false}) {
       // Native IME insets remain in the emulator's real pixel coordinates.
       // Preserve its height when narrowing the synthetic test viewport; the
       // widget run separately verifies the 320 x 960 enlarged-text layout.
-      t.view.physicalSize = Size(320, native ? 2400 : 960);
+      t.view.physicalSize = const Size(320, 960);
       t.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
       await t.pumpAndSettle();

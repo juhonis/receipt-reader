@@ -71,32 +71,14 @@ exit, route disposal and late picker completion after navigation away. Imported
 original files remain untouched. See [OCR saving](ocr-saving.md) for the full
 policy and retention limits.
 
-## Verification and current limits
+## Verification
 
-Widget tests cover fresh review gates, explicit retained/new/reordered/removed
-row choices, duplicate prevention, final removal confirmation and cancellation,
-layout re-review, stale receipt/branch failures, identical-command uncertain
-retries, source guards, picker errors/cancellation/late disposal, history refresh
-and 320-pixel confirmation at 2× text. The app suite contains 87 tests; storage
-has 50 tests including correction history, retained/new rows, retired-ID rejection,
-stale heads, reopening and historical-command replay.
+Run the focused widget checks from the repository root:
 
 ```powershell
-flutter test integration_test/ocr_correction_test.dart -d emulator-5554 --no-uninstall
-flutter test integration_test/ocr_correction_test.dart -d windows
+flutter test test/ocr_correction_test.dart test/ocr_save_test.dart
 ```
 
-The synthetic native smoke corrects through the UI, checks receipt/row IDs,
-raw/corrected names and causal revision, reopens SQLite and verifies integrity.
-It also commits a competing reviewed command while final confirmation is open
-and checks that the stale write cannot replace it. It uses generated synthetic
-pixels/seeded OCR geometry and an isolated temporary database, never private
-receipts or the normal application-support database. Android is tested in
-airplane mode. Restore normal app builds and the prior airplane setting afterwards.
-
-Android and Windows now have their respective [bundled OCR adapters](windows-ocr.md).
-The correction smoke above uses seeded geometry; separate real-engine recognition,
-review/save/reopen checks cover both adapters. Neither establishes broad receipt
-recognition accuracy or clean-machine Windows readiness. [Reviewed deletion/tombstones](receipt-deletion.md)
-are available separately. Structured backup/restore and synchronization remain
-separate milestones.
+Run the corresponding domain/parser/storage package suites for financial rules,
+persistence and recovery. The [shared checks and test ownership](testing.md)
+describe the current suite boundaries and remaining native acceptance workflows.

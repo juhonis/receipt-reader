@@ -92,10 +92,7 @@ Future<Object?> _parent(WidgetTester tester, int index) async {
   return tester.state<FormFieldState<Object>>(_deposit(index)).value;
 }
 
-void main() => runDepositReviewChecks();
-
-/// Also exercised on native Windows/Android, entirely with fake storage.
-void runDepositReviewChecks() {
+void main() {
   testWidgets(
     'a drifting price column retains the first rows and deposit without manual edits',
     (tester) async {

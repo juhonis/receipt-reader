@@ -79,28 +79,12 @@ read; refreshing after encrypted recovery uses the restored current dataset.
 
 ## Verification
 
-Verified November 24: clean Flutter analysis; **113 domain, 222 storage and 201 app
-tests** pass. Domain cases cover quantity weights/scales, day ties and input order,
-zero baselines, exact percentages before display rounding, signed exclusions,
-unit/revision separation, empty/zero periods, calendar partitions and large sums.
-Storage tests cover 67 rows across scan batches/pages, unchanged exported bytes,
-unlink/deletion, reopen and encrypted recovery. Widget tests cover formatting,
-interval drill-down/reset, pagination, free-day notices and 320px enlarged text.
-
-Native Windows and Android airplane-mode checks pass using only guarded
-`product-trends-smoke-*` directories with invented data. They exercise both charts,
-exact signed spending, interval drill-down, read-only receipt/backup preservation,
-refresh after unlinking, protected recovery while the page is open and reopen.
-Windows screenshots were visually checked. Notice auditing and its four Python
-tests pass. Private receipt images and normal user datasets are not test inputs.
+Run the focused widget checks from the repository root:
 
 ```powershell
-flutter analyze
-flutter test
-flutter test integration_test/product_trends_test.dart -d windows
-flutter test integration_test/product_trends_test.dart -d emulator-5554 --no-uninstall
+flutter test test/product_trends_test.dart
 ```
 
-Run Android native tests offline and restore its prior airplane setting. Rebuild
-normal Windows Debug/Release and Android Debug entry points afterward. Install
-Android updates with `adb install -r`; never uninstall or clear normal app data.
+Run the corresponding domain/parser/storage package suites for financial rules,
+persistence and recovery. The [shared checks and test ownership](testing.md)
+describe the current suite boundaries and remaining native acceptance workflows.

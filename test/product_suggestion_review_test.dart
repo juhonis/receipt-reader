@@ -108,10 +108,7 @@ Future<void> _save(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-void main() => runProductSuggestionReviewTests();
-
-/// Portable synthetic pixels and fake storage; no normal app database is opened.
-void runProductSuggestionReviewTests() {
+void main() {
   testWidgets(
     'Finnish cleanup survives saving while original OCR spelling stays intact',
     (tester) async {

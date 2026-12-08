@@ -55,31 +55,12 @@ schema 8 and inner backup 5. No toolchain or dependencies were upgraded.
 
 ## Verification
 
-Verified on November 23, 2026: all 185 app tests pass, including seven new inline
-workflow tests, with clean analysis. Native Windows and Android airplane-mode
-workflows pass, and the Windows picker/detail screenshots were visually checked.
-The dependency notice audit and its four Python tests pass.
-
-Widget checks cover inline creation with prefilled names, explicit selection,
-cancellation with a retained catalog save, editing and selecting the new revision,
-uncertain retries, load failure/retry, saved-receipt byte preservation and category
-history refresh, plus a 320px picker/editor with doubled text. The complete app
-suite also exercises existing manual/OCR review, catalog and correction behavior.
-
-The native smoke creates only a guarded `inline-catalog-smoke-*` dataset. It
-creates a categorized product through the picker, explicitly links and saves a
-receipt, edits the category from saved receipt details, checks exact dashboard
-regrouping and unchanged receipt bytes, then restores an encrypted backup and
-reopens it. Windows screenshots use invented data only. Normal app data and private
-receipt images are not read, cleared or modified by this test.
+Run the focused widget checks from the repository root:
 
 ```powershell
-flutter analyze
-flutter test
-flutter test integration_test/inline_catalog_test.dart -d windows
-flutter test integration_test/inline_catalog_test.dart -d emulator-5554 --no-uninstall
+flutter test test/inline_catalog_test.dart
 ```
 
-Run Android native tests offline, restore its prior network setting and rebuild
-normal application entry points afterward. Upgrade-install with `adb install -r`;
-do not uninstall or clear the normal app's data.
+Run the corresponding domain/parser/storage package suites for financial rules,
+persistence and recovery. The [shared checks and test ownership](testing.md)
+describe the current suite boundaries and remaining native acceptance workflows.

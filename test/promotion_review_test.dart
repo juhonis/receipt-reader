@@ -6,9 +6,7 @@ import 'package:receipt_reader/finding_review.dart';
 
 import 'finnish_receipt_review_test.dart' show open, reveal, tap;
 
-void main() => runPromotionReviewTests();
-
-void runPromotionReviewTests() {
+void main() {
   testWidgets(
     'one product-specific action accounts for both explanation lines without a second discount',
     (t) async {

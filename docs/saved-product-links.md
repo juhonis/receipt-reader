@@ -69,28 +69,12 @@ password-protected envelope stays **v1**, and app backup files remain encrypted.
 
 ## Verification
 
-The complete suites pass: **102 domain, 220 storage and 194 app tests**, with clean
-Flutter analysis. The dependency notice audit and its four Python tests pass.
-Focused cases cover link/replacement/removal, explicit selection,
-no-op/cancellation, retained catalog saves, stale/deleted/cross-branch rejection,
-identical uncertain retries, historical catalog revisions, checksummed forged
-backups, encrypted recovery and unclassified-history refresh. The editor and
-picker also work at 320px with doubled text.
-
-Native Windows and Android airplane-mode tests migrate a real schema-7 dataset,
-link saved OCR and manual purchases, verify signed category totals/item discounts,
-unlink a row, restore an encrypted backup and reopen. Windows screenshots use
-synthetic data and have been visually checked. Historical migration/rollback and
-recovery rehearsals now include schemas 1–7. Normal user data and private receipt
-images are not read or cleared by these tests.
+Run the focused widget checks from the repository root:
 
 ```powershell
-flutter analyze
-flutter test
-flutter test integration_test/receipt_product_links_test.dart -d windows
-flutter test integration_test/receipt_product_links_test.dart -d emulator-5554 --no-uninstall
+flutter test test/receipt_product_links_test.dart
 ```
 
-Run Android native tests offline and restore its prior airplane setting. Rebuild
-normal Windows Debug/Release and Android Debug entry points after native tests;
-upgrade-install Android with `adb install -r` and launch the normal app.
+Run the corresponding domain/parser/storage package suites for financial rules,
+persistence and recovery. The [shared checks and test ownership](testing.md)
+describe the current suite boundaries and remaining native acceptance workflows.

@@ -170,84 +170,17 @@ groups, and the comparison retains their complete union (at most 128). A fold
 limit rejects the dashboard with a range/filter prompt rather than showing partial
 groups. There are no database, receipt or backup format changes.
 
-## Category comparison verification
+## Verification
 
-Verified on November 24, 2026: all 226 app, 130 domain and 233 storage tests
-passed. After the final shared-scale/layout refinement, all 19 focused dashboard
-widget tests passed, including six new category tests. Flutter analysis and the
-dependency notice audit (with four tooling tests) passed. Native Windows and
-offline Android rehearsals cover category shares, matched comparison bars/help,
-and unchanged backup bytes in guarded temporary workspaces. Screenshots were
-checked on both platforms. Normal apps are restored using an Android upgrade
-install, preserving the existing synthetic sample dataset. Windows and Android
-debug/release builds passed, along with release artifact notice/provenance audits
-and Android offline-permission checks.
-
-Coverage includes short-month truncation, exact large amounts, signed special
-groups, empty versus zero baselines, branch scope, 128-group union, category edits
-across reopen, scoped history, grouped Muut identity, equal bar scale despite
-label widths, and 320px layouts with doubled text.
+Run the focused widget and adapter checks from the repository root:
 
 ```powershell
-flutter test test/category_comparison_test.dart test/compact_dashboard_test.dart test/spending_dashboard_test.dart
-# From packages/receipt_domain:
-dart test test/category_comparison_test.dart test/spending_dashboard_test.dart
-# From packages/receipt_storage:
-dart test test/category_test.dart test/spending_dashboard_test.dart
+flutter test test/category_comparison_test.dart test/compact_dashboard_test.dart test/spending_dashboard_test.dart test/store_spending_test.dart test/product_rankings_test.dart test/workspace_store_test.dart
 ```
 
-## Compact layout verification
-
-The November 24, 2026 layout adds no persistence or financial calculation changes.
-Focused widget checks cover primary chart order, product/store switching across
-period changes, exact positive-only shares, grouped-product choices, ring taps,
-scoped navigation, comparison help links and 320px layouts with doubled text.
-The native compact-dashboard rehearsal loads invented receipts in a temporary
-workspace and verifies unchanged export bytes after chart navigation.
-Validation passed: all 221 app tests, clean Flutter analysis, compact-dashboard
-rehearsals on Windows and offline Android, and Windows product-ranking and
-dashboard/recovery regressions. Dependency notices and their four tooling tests
-also passed. Normal apps are restored with upgrade installs to retain sample data.
-
-```powershell
-flutter test test/compact_dashboard_test.dart test/spending_dashboard_test.dart test/store_spending_test.dart test/product_rankings_test.dart
-flutter test integration_test/compact_dashboard_test.dart -d windows
-flutter test integration_test/compact_dashboard_test.dart -d emulator-5554 --no-uninstall
-```
-
-## Earlier verification
-
-Verified on November 22, 2026: all 123 parser, 82 domain, 199 storage and 167 app
-tests passed, with clean analysis. Native Windows and offline Android rehearsals
-passed, including year/custom ranges and tab switching. Checks include yearly
-aggregation, leap-year comparisons, bounded full-span custom charts, strict range
-validation and tab preservation/refresh. The dependency-notice audit and its four
-Python tests also passed.
-
-From Windows PowerShell:
-
-```powershell
-flutter analyze
-flutter test
-# Run dart analyze and dart test in each packages/receipt_* package as well.
-flutter test integration_test/spending_dashboard_test.dart -d windows
-flutter test integration_test/spending_dashboard_test.dart -d emulator-5554 --no-uninstall
-```
-
-The focused tests cover calendar/year/DST/leap boundaries, clipped 1970 dates,
-partial and short-month comparisons, exact amounts beyond double precision,
-negative/zero/missing periods, same-name branch separation, pagination-independent
-totals, read-only export bytes, corrections/deletion/reopen and corruption refusal.
-Widget checks cover chart and history navigation, branch selection, stale-request
-rejection, failure/retry, Helsinki rollover and a 320px screen at doubled text size.
-
-The native rehearsal creates only a guarded `dashboard-smoke-*` support directory
-with invented receipts. It exercises actual home navigation, both period modes,
-branch selection, year/custom ranges, chart-to-history pagination, corrections, encrypted recovery
-with a queued read, deletion, reopen and retained previous-dataset recovery.
-Windows screenshots use only those synthetic values. Normal build entry points
-and the prior Android airplane setting are restored after native verification;
-the normal app is never uninstalled or cleared.
+Run the corresponding domain and storage package suites for calendar boundaries,
+exact sums, scoped queries and persistence. The [shared checks and test ownership](testing.md)
+describe the remaining native acceptance workflows.
 
 [Product categories](product-categories.md), [product trends](product-trends.md)
 and [product spending rankings](product-rankings.md) are now available. Rankings

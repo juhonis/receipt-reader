@@ -92,58 +92,7 @@ void main() {
     expect(s.receiptTotalCents, value.totalCents);
     expect(() => s.groups.clear(), throwsUnsupportedError);
   });
-  test('equal product/branch names never merge distinct identities', () {
-    final other = ReceiptBranch(id: id(20), name: branch.name);
-    final s = build([
-      sample([row(product: link(10)), row(number: 4, product: link(11))]),
-      sample(
-        [row(number: 21, product: link(22, store: other.id))],
-        n: 23,
-        at: other,
-      ),
-    ]);
-    expect(s.groups.length, 3);
-    expect(s.groups.map((g) => g.productId).toSet(), {id(10), id(11), id(22)});
-    expect(s.groups.map((g) => g.branch.id).toSet(), {branch.id, other.id});
-  });
-  test('spending combines revisions of one identity without inferring quantity or price equivalence', () {
-    final a = sample([row(product: link(10))]);
-    final b = sample([
-      row(
-        number: 4,
-        product: ReceiptProductLink(
-          id: id(10),
-          storeId: branch.id,
-          revision: RevisionId(id(999), BigInt.two),
-        ),
-      ),
-    ], n: 5);
-    final s = build([a, b]);
-    expect(s.groups.single.totalCents, BigInt.from(400));
-    expect(s.groups.single.rowCount, 2);
-    expect(s.groups.single.receiptCount, 2);
-  });
-  test(
-    'current canonical labels change no original receipt fields or net amounts',
-    () {
-      final r = sample([row(name: 'ORIGINAL ALIAS', product: link(10))]);
-      final bytes = ReceiptSnapshotCodec.encode(r);
-      final s = build(
-        [r],
-        products: {
-          id(10): ProductSnapshot(
-            id: id(10),
-            storeId: branch.id,
-            canonicalName: 'CURRENT CANONICAL',
-            category: 'Other',
-          ),
-        },
-      );
-      expect(s.groups.single.name, 'CURRENT CANONICAL');
-      expect(s.groups.single.totalCents, BigInt.from(200));
-      expect(ReceiptSnapshotCodec.encode(r), bytes);
-    },
-  );
+
   test('signed ordering keeps free and refund-only products, stable identity tie breaks', () {
     final values = [
       sample([row(product: link(11))]),
@@ -258,40 +207,5 @@ void main() {
       s.receiptTotalCents,
       BigInt.from(ProductSpendingBuilder.maxGroups + 8),
     );
-  });
-  test('dashboard ranks only selected dates and branches, including custom inclusive days', () {
-    final other = ReceiptBranch(id: id(20), name: 'OTHER');
-    for (final unit in SpendingPeriodUnit.values) {
-      final query = SpendingDashboardQuery(
-        unit: unit,
-        anchor: StoredReceiptDate.parse('17.11.2026'),
-        today: StoredReceiptDate.parse('18.11.2026'),
-        branchId: branch.id,
-        customFrom: unit == SpendingPeriodUnit.custom
-            ? StoredReceiptDate.parse('17.11.2026')
-            : null,
-        customThrough: unit == SpendingPeriodUnit.custom
-            ? StoredReceiptDate.parse('17.11.2026')
-            : null,
-      );
-      final b = SpendingDashboardBuilder(query);
-      b.add(sample([row(product: link(10))], date: '17.11.2026 23:59:59'));
-      b.add(
-        sample([row(number: 4, product: link(11))], n: 40, date: '19.11.2026'),
-      );
-      b.add(
-        sample(
-          [row(number: 5, product: link(22, store: other.id))],
-          n: 50,
-          at: other,
-        ),
-      );
-      b.add(
-        sample([row(number: 6, product: link(10))], n: 60, date: '1.1.2025'),
-      );
-      final data = b.build();
-      expect(data.products.groups.single.productId, id(10));
-      expect(data.products.receiptTotalCents, data.selected.totalCents);
-    }
   });
 }

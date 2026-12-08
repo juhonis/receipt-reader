@@ -154,38 +154,15 @@ All existing encrypted backup limits and private-storage requirements apply.
 
 ## Verification
 
-From the repository root, run the app checks and native synthetic smoke:
+Run the focused widget checks from the repository root:
 
 ```powershell
-flutter analyze
-flutter test
-flutter test integration_test/catalog_review_test.dart -d windows
-flutter test integration_test/product_catalog_test.dart -d windows
-flutter test integration_test/catalog_review_test.dart -d emulator-5554 --no-uninstall
-flutter test integration_test/product_catalog_test.dart -d emulator-5554 --no-uninstall
+flutter test test/catalog_page_test.dart
 ```
 
-Run `dart test` and `dart analyze` in both `packages/receipt_domain` and
-`packages/receipt_storage`. The catalog tests cover canonical values, branch
-isolation, package rules, exact suggestions, separate equal-name identities,
-stale edits, deactivation/reactivation/remapping, collisions, global mutation IDs,
-write rollback, corrupt projections, modified backup histories, repeated encrypted
-restore/write cycles and a catalog write invalidating a prepared replacement.
-Migration tests include populated released schemas 1/2/3/4 and failed-upgrade retry.
-Current verification includes the existing suites plus explicit product selection,
-catalog create/edit/deactivate/remap, frozen retries, stale writes, pagination,
-large-text layouts, OCR confirmation binding and linked-history recovery tests.
-Verified on 2026-11-17: 124 app tests, 46 domain tests and 175 storage tests pass,
-with clean analysis. Both native catalog workflows pass on Windows and Android
-in airplane mode. Normal Windows release/Android debug builds and the prior
-emulator network setting are restored after verification.
-
-The native test uses a guarded `catalog-storage-smoke-*` app-support directory.
-It exercises package metadata, encrypted file I/O, workspace activation, historical
-retries, fresh-origin alias writes, reopen, stale edits and returning to the prior
-dataset. It never opens or clears the normal app database. Run Android offline,
-restore the prior airplane setting, and rebuild/reinstall normal app entry points
-afterwards as described in [Windows development](windows-development.md).
+Run the corresponding domain/parser/storage package suites for financial rules,
+persistence and recovery. The [shared checks and test ownership](testing.md)
+describe the current suite boundaries and remaining native acceptance workflows.
 
 ## Using the catalog and linking receipts
 

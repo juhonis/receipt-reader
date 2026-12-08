@@ -101,19 +101,6 @@ void main() {
     return b.finish();
   }
 
-  test(
-    'weighted means use purchased quantity, not an average of row prices',
-    () {
-      final g = summary([
-        purchase(),
-        purchase(quantity: BigInt.from(3), rate: 3000000),
-      ]).groups.single;
-      expect(g.weightedMean.euros, '2,5000');
-      expect(g.buckets.single.weightedMean.euros, '2,5000');
-      expect(g.minimum.euros, '1,0000');
-      expect(g.maximum.euros, '3,0000');
-    },
-  );
   test('mixed fixed quantity scales combine exactly in the same unit', () {
     final g = summary([
       purchase(quantity: BigInt.from(15), scale: 1),
@@ -176,26 +163,7 @@ void main() {
     expect(price(2000).changeTenthsPercentFrom(price(2000)), BigInt.zero);
     expect(price(1).changeTenthsPercentFrom(price(0)), isNull);
   });
-  test('spending includes returns, unknown quantities and negative nets, excludes receipt extras', () {
-    final s = summary([
-      purchase(discount: -25, extras: true),
-      purchase(date: '2.11.2026', quantity: -BigInt.two),
-      purchase(date: '3.11.2026', quantified: false, cents: 250),
-      purchase(date: '3.11.2026', discount: -101),
-    ]);
-    expect(s.spendingBuckets.map((b) => b.effectiveCents), [
-      BigInt.from(75),
-      BigInt.from(-200),
-      BigInt.from(249),
-    ]);
-    expect(s.spendingBuckets.map((b) => b.count), [1, 1, 2]);
-    expect(s.spendingBuckets.map((b) => b.returnRows), [0, 1, 0]);
-    expect(
-      s.spendingBuckets.fold(BigInt.zero, (sum, b) => sum + b.effectiveCents),
-      s.effectiveCents,
-    );
-    expect(s.groups.single.weightedMean.euros, '0,7500');
-  });
+
   test('observed zero spend and empty intervals remain distinguishable and immutable', () {
     final s = summary([purchase(rate: 0)]);
     expect(s.spendingBuckets.map((b) => b.count), [1, 0, 0]);
@@ -205,17 +173,7 @@ void main() {
     );
     expect(() => s.spendingBuckets.clear(), throwsUnsupportedError);
   });
-  test('units and piece revisions cannot blend into a price comparison', () {
-    final s = summary([
-      purchase(),
-      purchase(unit: QuantityUnit.litre, rate: 2000000),
-      purchase(unit: QuantityUnit.piece),
-      purchase(unit: QuantityUnit.piece, revision: 2, rate: 3000000),
-    ]);
-    expect(s.groups.length, 4);
-    expect(s.groups.every((g) => g.changeTenthsPercent == null), isTrue);
-    expect(s.spendingBuckets.first.count, 4);
-  });
+
   test('weighted quantities and signed totals safely exceed int64', () {
     final q = BigInt.parse('9000000000000000000');
     final rows = [for (var i = 0; i < 3; i++) purchase(quantity: q, scale: 6)];

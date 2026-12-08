@@ -82,34 +82,12 @@ release check; an amount-only query has no dedicated amount index today.
 
 ## Verification
 
-- `flutter test`: 73 app unit/widget tests passed after adding manual corrections.
-- `dart test` in `packages/receipt_storage`: 49 storage tests passed.
-- App and storage analyzers are clean.
-- New repository tests cover individual/combined bounds, identical branch names
-  with distinct IDs, exact signed limits, calendar boundaries, daylight-saving
-  transition days, filtering before pagination, read-only identity/event
-  preservation and canonical/projection checks.
-- Widget tests cover apply/reset/cancel/refresh, validation and branch-read
-  failures, initial/page-read retries, empty matches, in-flight controls and a
-  320-pixel screen with 2× text and full-range amounts.
-- The synthetic native smoke passes on Windows and Android in airplane mode. It
-  seeds 34 invented receipts in an isolated temporary app-support directory,
-  reopens SQLite, combines filters through the UI, loads 30 + 1 matching receipts,
-  opens details, refreshes/resets and checks unchanged content/identity/sequence.
-  It removes only its own temporary directory. No private receipt/image or the
-  normal app database is used.
-- Normal Android and Windows debug builds pass after native integration; the
-  normal APK and prior emulator airplane setting are restored.
-
-Run the native checks with:
+Run the focused widget checks from the repository root:
 
 ```powershell
-flutter test integration_test/history_filter_test.dart -d emulator-5554 --no-uninstall
-flutter test integration_test/history_filter_test.dart -d windows
+flutter test test/history_page_test.dart
 ```
 
-Native checks install a test entry point. Rebuild the normal Android/Windows app
-when done and reinstall the normal debug APK on the emulator. See
-[Windows environment setup](windows-development.md) for the SDK and emulator
-commands. Deletion, structured backup/restore, products/aliases, sync and
-Windows OCR packaging remain open.
+Run the corresponding domain/parser/storage package suites for financial rules,
+persistence and recovery. The [shared checks and test ownership](testing.md)
+describe the current suite boundaries and remaining native acceptance workflows.

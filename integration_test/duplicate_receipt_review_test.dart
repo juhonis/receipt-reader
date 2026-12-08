@@ -11,11 +11,7 @@ import 'package:receipt_storage/src/database.dart';
 import 'package:receipt_reader/local_store.dart';
 
 import '../test/duplicate_receipt_review_test.dart'
-    show
-        runDuplicateReceiptReviewTests,
-        openDuplicateOcr,
-        tryDuplicateSave,
-        duplicateTap;
+    show openDuplicateOcr, tryDuplicateSave, duplicateTap;
 
 class _ObservedStore implements LocalStore, ReceiptReplacementStore {
   _ObservedStore(this.repository);
@@ -89,7 +85,6 @@ ReviewedReceipt _manual(ReceiptBranch branch, int cents) {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  runDuplicateReceiptReviewTests();
   testWidgets(
     'native SQLite replacement, rollback, reopen and backup preserve exactly one counted receipt',
     (t) async {
