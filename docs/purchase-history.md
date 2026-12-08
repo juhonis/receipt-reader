@@ -112,47 +112,15 @@ integer/rational arithmetic.
 
 ## Verification
 
-Run from Windows PowerShell with the configured Flutter/Dart SDK:
+Run the focused widget checks from the repository root:
 
 ```powershell
-flutter analyze
-flutter test
-Push-Location packages/receipt_domain
-dart analyze
-dart test
-Pop-Location
-Push-Location packages/receipt_storage
-dart analyze
-dart test
-Pop-Location
-flutter test integration_test/purchase_history_test.dart -d windows
-flutter test integration_test/purchase_history_test.dart -d emulator-5554 --no-uninstall
+flutter test test/purchase_history_test.dart
 ```
 
-If another Windows Debug build is running, use a temporary Flutter build directory
-for the native test, then restore the previous configuration. Do not stop an existing
-user session to unlock its executable. Android smoke testing can run in airplane
-mode; restore the previous airplane setting and upgrade-install a normal debug APK
-afterward. A normal Windows release build avoids locking an open Debug session.
-
-Verified on November 17, 2026: clean app/domain/storage analysis; 132 app tests,
-57 domain tests and 181 storage tests passed. The native workflow passed on
-Windows and on the Android emulator in airplane mode, including date selection,
-correction, encrypted restore, deletion and previous-dataset recovery.
-
-The native test creates only a guarded `purchase-history-smoke-*` directory under
-app support. It seeds synthetic linked purchases, checks the Finnish chart, inclusive date selection, complete summary and
-read-only backup bytes, corrects a receipt, restores encrypted history while the
-page is open, deletes an observation, reopens storage and recovers the previous
-dataset. It never opens, clears or replaces the normal application dataset.
-Domain tests cover discount/deposit separation, returns, missing quantity, unit and
-revision groups, fractional-cent rates and values beyond double precision. Storage
-tests cover filtering before pagination, duplicate rows, date precision, exact
-financial rows, catalog edits, correction/unlink/deletion and reopen. Widget tests
-cover navigation, charts, retry/loading, date validation/cancel/reset, full-range
-pagination, exclusions, bucket text and narrow enlarged-text layout. Additional
-summary tests cover 67 receipts across scan batches/pages, the 64-group guard,
-calendar/leap/DST boundaries and aggregate cents beyond SQLite int64.
+Run the corresponding domain/parser/storage package suites for financial rules,
+persistence and recovery. The [shared checks and test ownership](testing.md)
+describe the current suite boundaries and remaining native acceptance workflows.
 
 ## Remaining work
 

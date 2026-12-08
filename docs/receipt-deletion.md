@@ -80,41 +80,15 @@ future schema versions fail without resetting data.
 
 ## Verification
 
-As of 2026-11-16, 98 app tests, 30 domain tests and 66 storage tests pass; app,
-domain and storage analysis is clean. The existing parser suite has 68 tests.
-Nine deletion widget tests cover both sources, filtered-history refresh,
-cancellation, stale screens, uncertain failures before/after commit, explicit
-uncertain exit, duplicate/back prevention during a pending write, and a
-320-pixel screen with 2× text. Correction tests also treat a deleted receipt as
-a stale save target.
-
-Storage tests cover canonical tombstone bytes, reopen/retry, immutable prior
-events, reserved row ownership, rejection of resurrection and mutation-ID reuse,
-filtered pagination, invalid deleted projections, and rollback at eight deletion
-write boundaries. Migration tests exercise populated released schemas 1 and 2,
-compare existing persisted values/event bytes, inject DDL failure, and retry
-migration and committed commands after reopening.
-
-Run the native synthetic smoke with:
+Run the focused widget checks from the repository root:
 
 ```powershell
-flutter test integration_test/receipt_deletion_test.dart -d emulator-5554 --no-uninstall
-flutter test integration_test/receipt_deletion_test.dart -d windows
+flutter test test/receipt_deletion_test.dart
 ```
 
-It passes on Windows and Android in airplane mode. It cancels and confirms a
-manual deletion through the UI, reopens SQLite, verifies integrity and retries,
-then commits an OCR correction while deletion confirmation is open. The stale
-deletion is rejected; a fresh confirmation deletes the corrected receipt.
-Reopening preserves both tombstones, and old save retries cannot restore them.
-The smoke uses synthetic data in a guarded temporary application-support
-subdirectory and removes only that directory. It never opens the normal app
-database or private receipt files. This tests shared OCR receipt storage, not
-production Windows recognition.
-
-After native tests, restore the prior emulator airplane setting, rebuild the
-normal Windows/Android entry points, reinstall the normal APK without clearing
-app data, and launch the normal app. See [Windows setup](windows-development.md).
+Run the corresponding domain/parser/storage package suites for financial rules,
+persistence and recovery. The [shared checks and test ownership](testing.md)
+describe the current suite boundaries and remaining native acceptance workflows.
 
 ## Next milestone
 

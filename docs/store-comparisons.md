@@ -62,29 +62,12 @@ remain in the signed-bar/statistics list and Muut keeps its exact membership.
 
 ## Verification
 
-Verified on November 23, 2026: 123 parser, 86 domain, 200 storage and 174 app
-tests passed, with clean analysis. Native Windows and offline Android dashboard
-rehearsals passed; Windows store charts were visually checked using synthetic
-data. The dependency-notice audit and its four Python tests also passed.
-
-Run the normal app/package suites and analysis, then:
+Run the focused widget checks from the repository root:
 
 ```powershell
 flutter test test/store_spending_test.dart
-flutter test integration_test/spending_dashboard_test.dart -d windows
-flutter test integration_test/spending_dashboard_test.dart -d emulator-5554 --no-uninstall
 ```
 
-Synthetic domain/storage tests cover selected-range reconciliation, netting,
-same-name identities, deterministic label ties, immutable results, values beyond
-double precision, all batches, corrections/deletion/reopen, corrupt projections
-and branch-limit refusal/filter recovery. Widget tests exercise signed and zero
-nets, slice taps, grouped-store choice (including a single grouped store), empty
-selections, failed-load recovery and 320px layouts at doubled text size.
-
-The native rehearsal uses only its guarded `dashboard-smoke-*` dataset. It checks
-multiple positive/negative store nets, a share-to-receipt link and the exact store
-aggregates after protected restore with a queued read, deletion, reopen and
-previous-dataset recovery. Windows chart screenshots use invented receipts only.
-Native tests preserve normal user data; normal build entry points and the prior
-Android airplane setting are restored afterward.
+Run the corresponding domain/parser/storage package suites for financial rules,
+persistence and recovery. The [shared checks and test ownership](testing.md)
+describe the current suite boundaries and remaining native acceptance workflows.

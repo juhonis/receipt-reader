@@ -3,16 +3,17 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
-from subprocess import CompletedProcess
+from subprocess import CalledProcessError, CompletedProcess
 from unittest.mock import Mock, patch
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-from prepare import install_kotlin_guard, prepare_android_tools
+from prepare import install_kotlin_guard, prepare_android_tools, prepare_flutter_sdk
 from android_release_smoke import check_release
 sys.path.insert(0, str(ROOT / 'tools/releases'))
 from ci_signing import signed_build, verify_keystore
@@ -163,6 +164,56 @@ class SigningTests(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, 'Cannot read the CI signing certificate') as failure:
             verify_keystore(Path('fixture.p12'), {'RECEIPT_READER_KEY_ALIAS': 'fixture'}, 'a' * 64)
         self.assertNotIn('synthetic private diagnostic', str(failure.exception))
+
+
+class FlutterCacheTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.sdk = Path(self.temporary.name) / 'flutter'
+        self.pin = {'frameworkVersion': '3.50.0', 'frameworkRevision': 'a' * 40}
+
+    def test_cold_cache_clones_and_checks_the_reviewed_sdk(self):
+        with patch('prepare.run') as run, patch('prepare.subprocess.check_output',
+                return_value=self.pin['frameworkRevision'] + '\n'):
+            prepare_flutter_sdk(self.sdk, self.pin, {})
+        self.assertIn('clone', run.call_args_list[0].args[0])
+        self.assertIn(self.pin['frameworkVersion'], run.call_args_list[0].args[0])
+        self.assertIn('--exit-code', run.call_args_list[1].args[0])
+
+    def test_warm_cache_is_verified_without_cloning(self):
+        self.sdk.mkdir()
+        with patch('prepare.run') as run, patch('prepare.subprocess.check_output',
+                return_value=self.pin['frameworkRevision'] + '\n'):
+            prepare_flutter_sdk(self.sdk, self.pin, {})
+        self.assertEqual(run.call_count, 1)
+        self.assertIn('--exit-code', run.call_args.args[0])
+
+    def test_wrong_cached_revision_is_rejected(self):
+        self.sdk.mkdir()
+        with patch('prepare.run') as run, patch('prepare.subprocess.check_output',
+                return_value='b' * 40), self.assertRaisesRegex(ValueError, 'reviewed commit'):
+            prepare_flutter_sdk(self.sdk, self.pin, {})
+        run.assert_not_called()
+
+    def test_bootstrap_lockfile_can_change_but_sdk_sources_cannot(self):
+        self.sdk.mkdir()
+        source, lock = self.sdk / 'framework.dart', self.sdk / 'pubspec.lock'
+        source.write_text('reviewed source')
+        lock.write_text('reviewed bootstrap dependencies')
+        def git(*args):
+            return subprocess.check_output(['git', '-C', str(self.sdk), *args], text=True)
+        git('init', '--quiet')
+        git('add', '.')
+        git('-c', 'user.name=CI test', '-c', 'user.email=ci@example.invalid',
+            '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=unused-hooks',
+            'commit', '--quiet', '-m', 'Synthetic SDK')
+        self.pin['frameworkRevision'] = git('rev-parse', 'HEAD').strip()
+        lock.write_text('regenerated bootstrap dependencies')
+        prepare_flutter_sdk(self.sdk, self.pin, dict(os.environ))
+        source.write_text('unexpected source edit')
+        with self.assertRaises(CalledProcessError):
+            prepare_flutter_sdk(self.sdk, self.pin, dict(os.environ))
 
 
 class GradleGuardTests(unittest.TestCase):

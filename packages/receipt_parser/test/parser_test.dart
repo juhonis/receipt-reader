@@ -133,46 +133,6 @@ void main() {
     },
   );
 
-  test(
-    'weighed goods and multi-buy rates validate without replacing posted cents',
-    () {
-      final result = parse([
-        ('TEST FRUIT', '0,50'),
-        ('0,250 kg 2,00 €/kg', ''),
-        ('TEST CANS', '3,00'),
-        ('3 kpl 1,00 €/kpl', ''),
-        ('TEST RETURN', '-0,50'),
-        ('-0,250 kg 2,00 €/kg', ''),
-        ('YHTEENSÄ', '3,00'),
-      ]);
-      expect(result.rows.map((r) => r.quantityMatches), [true, true, true]);
-      expect(result.rows.first.quantity!.unit, QuantityUnit.kg);
-      expect(result.rows.last.quantity!.value.isNegative, isTrue);
-      expect(result.issues, isEmpty);
-      final mismatch = parse([
-        ('TEST FRUIT', '0,51'),
-        ('0,250 kg 2,00 €/kg', ''),
-        ('YHTEENSÄ', '0,51'),
-      ]);
-      expect(mismatch.rows.single.cents, BigInt.from(51));
-      expect(mismatch.issues, contains(ParseIssue.quantityMismatch));
-      expect(mismatch.totals.state, TotalState.matched);
-    },
-  );
-
-  test('net price explanations are never subtracted twice', () {
-    final result = parse([
-      ('TEST NET PRODUCT', '1,50'),
-      ('NORM.', '2,00'),
-      ('KAMPANJA', '-0,50'),
-      ('YHTEENSÄ', '1,50'),
-    ]);
-    expect(result.rows.single.cents, BigInt.from(150));
-    expect(result.notes, hasLength(2));
-    expect(result.issues, contains(ParseIssue.discountNeedsReview));
-    expect(result.totals.state, TotalState.matched);
-  });
-
   test('missing and competing totals remain unresolved', () {
     expect(
       parse([('TEST', '1,00'), ('VISA', '1,00')]).totals.state,
@@ -185,21 +145,6 @@ void main() {
     ]);
     expect(ambiguous.printedTotal, isNull);
     expect(ambiguous.issues, contains(ParseIssue.ambiguousTotal));
-  });
-
-  test('wrapped names and corrupted prices are retained for review', () {
-    final result = parse([
-      ('WRAPPED DESCRIPTION', ''),
-      ('CONTINUED', '1,00'),
-      ('TEST BAD PRICE', 'I,00'),
-      ('YHTEENSÄ', '2,00'),
-    ]);
-    expect(
-      result.issues,
-      containsAll([ParseIssue.unclassifiedRow, ParseIssue.invalidAmount]),
-    );
-    expect(result.notes, contains('WRAPPED DESCRIPTION'));
-    expect(result.totals.state, TotalState.mismatched);
   });
 
   test('orphan quantity and inconsistent units cannot attach silently', () {

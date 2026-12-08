@@ -74,31 +74,12 @@ network request, stored aggregate or financial-data rewrite is introduced.
 
 ## Verification
 
-Run from the repository root, using the Windows Flutter toolchain:
+Run the focused widget checks from the repository root:
 
-    flutter analyze
-    flutter test
-    flutter test integration_test/spending_test.dart -d windows
-    flutter test integration_test/spending_test.dart -d emulator-5554 --no-uninstall
+```powershell
+flutter test test/spending_test.dart
+```
 
-Run dart test and dart analyze separately in packages/receipt_domain and
-packages/receipt_storage. When normal Windows Debug apps are already running,
-use a temporary Flutter build-dir for the native test and restore its prior
-configuration afterward; see [Windows development](windows-development.md).
-
-The native test uses only a guarded spending-smoke-* application-support directory
-and synthetic receipts. It checks more than one history page, complete mixed-row
-amounts, branch/inclusive-day filtering, read-only export bytes, correction,
-encrypted activation with a queued read while the page remains open, deletion,
-reopen and previous-dataset recovery. It never opens or clears the normal dataset.
-Android verification runs in airplane mode and restores the previous setting.
-
-Domain/storage/widget coverage includes leap-day month boundaries, empty and
-immutable output, signed zero/negative receipts, equal-name branch separation,
-sums beyond int64, mixed deposits/discounts/returns/adjustments, corrections and
-tombstones after reopen, corruption rejection, the branch group guard, stale-total
-clearing, retry, invalid date ranges and a 320px layout at doubled text size.
-
-Verified on November 17, 2026: 136 app tests, 59 domain tests and 186 storage tests,
-with clean analysis in all three packages. The synthetic native spending workflow
-passed on Windows and on the Android emulator in airplane mode.
+Run the corresponding domain/parser/storage package suites for financial rules,
+persistence and recovery. The [shared checks and test ownership](testing.md)
+describe the current suite boundaries and remaining native acceptance workflows.

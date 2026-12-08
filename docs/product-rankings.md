@@ -76,31 +76,12 @@ and the password-protected envelope are unchanged. No dependencies or SDKs chang
 
 ## Verification
 
-Verified November 24: **125 domain, 228 storage and 216 app tests** pass with clean
-Flutter analysis. Notice auditing and its four Python tests pass. Domain checks cover
-all row kinds, reconciliation, identities, revision grouping, ties, returns/zero nets,
-large sums, 2048-group overflow and every dashboard date mode. Storage checks cover
-67 receipts across scan batches, branch isolation, metadata cache eviction, current
-catalog names, read-only export bytes, unlink/deletion, reopen and encrypted restore.
-
-Widget tests cover all four date modes and exact product navigation, top ten/remainder,
-full-list paging, equal names at different branches, metadata failure/mismatch, delayed
-obsolete navigation, refresh/retry, limit handling and 320px enlarged text.
-
-Native Windows and Android airplane-mode tests use only a guarded
-`product-rankings-smoke-*` dataset with invented receipts. They check 33 ranked products,
-full-list paging, inherited dates and price summaries, duplicate rows/returns, branch
-selection, a refund-only custom day, unlink/refresh, protected recovery while the
-screen is open, unchanged receipt/backup bytes and reopen. Windows screenshots were
-visually checked. Normal user data and private receipt images are not test inputs.
+Run the focused widget checks from the repository root:
 
 ```powershell
-flutter analyze
-flutter test
-flutter test integration_test/product_rankings_test.dart -d windows
-flutter test integration_test/product_rankings_test.dart -d emulator-5554 --no-uninstall
+flutter test test/product_rankings_test.dart
 ```
 
-Run Android native checks offline and restore its prior airplane setting. Rebuild
-normal Windows Debug/Release and Android Debug afterward, then upgrade-install with
-`adb install -r` and launch the normal Android app. Never uninstall or clear user data.
+Run the corresponding domain/parser/storage package suites for financial rules,
+persistence and recovery. The [shared checks and test ownership](testing.md)
+describe the current suite boundaries and remaining native acceptance workflows.

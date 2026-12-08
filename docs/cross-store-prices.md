@@ -83,31 +83,12 @@ comparisons. No new packages, network permissions or SDK upgrades are required.
 
 ## Verification
 
-Full regressions passed: 232 app, 136 domain and 238 storage tests. Final focused
-checks also cover the added bounds tests and interval controls: seven domain,
-three storage and five widget cases. Flutter analysis is clean. Checks include
-exact package conversions, historical package edits, discounts/returns/missing
-quantities, free prices, shared buckets with gaps, full scans across batches,
-read-only exports, group edit/clear, backup round trips, range-scoped history,
-retry, and 320px layouts with doubled text.
-
-Native Windows and offline Android rehearsals passed, and their screenshots
-were visually checked. The native rehearsal uses only a guarded `product-comparison-smoke-*` temporary
-workspace. It exercises actual home/catalog/history navigation, price bars/trends,
-date filtering, source history, encrypted backup activation while the page is
-open, unchanged recovered export bytes, and reopen. The existing user dataset and
-private receipt images are never test inputs.
+Run the focused widget checks from the repository root:
 
 ```powershell
-flutter analyze
-flutter test
-flutter test integration_test/product_comparison_test.dart -d windows
-# Run Android offline and restore its previous airplane setting afterward:
-flutter test integration_test/product_comparison_test.dart -d emulator-5554 --no-uninstall
+flutter test test/product_comparison_test.dart
 ```
 
-After native tests rebuild the normal Windows Debug/Release and Android Debug
-entry points. Android upgrades use `adb install -r`, never uninstall or data clear.
-Both normal apps were rebuilt and reopened with existing sample data retained.
-Windows and Android debug/release builds passed, as did release notice/provenance
-audits, Android offline-permission checks and the four notice-tooling tests.
+Run the corresponding domain/parser/storage package suites for financial rules,
+persistence and recovery. The [shared checks and test ownership](testing.md)
+describe the current suite boundaries and remaining native acceptance workflows.

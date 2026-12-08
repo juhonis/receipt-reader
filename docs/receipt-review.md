@@ -128,10 +128,11 @@ remain available for comparison with the current editable values.
 
 The December 6 streamlining changes have dedicated regression tests for exact
 calculations, refunds, cancellation, focused editing, approval invalidation and
-enlarged phone text. The native entry point is
-[`review_streamlining_test.dart`](../integration_test/review_streamlining_test.dart),
-including SQL save/reopen and backup recovery. Physical-phone acceptance remains
-separate from automated checks.
+enlarged phone text. Run the widget checks in
+[`review_value_editor_test.dart`](../test/review_value_editor_test.dart) and
+[`promotion_review_test.dart`](../test/promotion_review_test.dart). SQL reopen and
+backup recovery belong to the `receipt_storage` package suite. Physical-phone
+acceptance remains separate from automated checks.
 
 Verified December 6: 349 app tests and all shared-package checks pass. Seven
 review/edit/promotion/persistence checks and three synthetic native OCR cases pass

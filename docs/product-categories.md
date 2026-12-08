@@ -82,32 +82,14 @@ selected category groups, including special groups, are retained. Exceeding the
 limit fails the whole dashboard with a request to narrow its range or branch;
 no partial monetary result is shown.
 
-## Verification (November 23, 2026)
+## Verification
 
-All 178 app, 92 domain, 206 storage and 123 parser tests pass (599 total), with
-clean analysis. The dependency notice audit and its four Python tests pass.
-
-The category domain tests cover v1 compatibility, strict v2 decoding, label rules,
-exact mixed signed rows, immutable results, historical regrouping, special-name
-collisions, large integers and the group limit. Storage tests cover current-label
-history, filtering before pagination over multiple batches and date precisions,
-unchanged receipt bytes, retries, reopen, v4 recovery and downgrade refusal.
-
-Widget tests exercise reviewed editing, frozen retries, historical regrouping,
-receipt links, unclassified/special groups and a 320px editor at doubled text size.
-Native Windows and Android airplane-mode tests migrate a real generated schema-6
-fixture, edit a category through the UI, open older linked receipts, regroup
-again, activate an encrypted backup with a queued dashboard read, reopen, and
-return to the previous dataset. Windows editor/dashboard screenshots were
-visually checked. Only guarded synthetic datasets are used; normal receipt data
-and private receipt images are untouched.
+Run the focused widget checks from the repository root:
 
 ```powershell
-flutter test test/category_workflow_test.dart
-flutter test integration_test/category_workflow_test.dart -d windows
-flutter test integration_test/category_workflow_test.dart -d emulator-5554 --no-uninstall
+flutter test test/category_workflow_test.dart test/category_comparison_test.dart
 ```
 
-Restore the prior emulator network setting and normal application build entry
-points after native integration tests. Also run the app and package suites,
-analysis and dependency notice audit before packaging.
+Run the corresponding domain/parser/storage package suites for financial rules,
+persistence and recovery. The [shared checks and test ownership](testing.md)
+describe the current suite boundaries and remaining native acceptance workflows.

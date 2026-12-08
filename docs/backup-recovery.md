@@ -127,32 +127,15 @@ retain all historical streams and reset only the active installation identity.
 
 ## Verification
 
-The storage suite has 98 passing tests, including 32 new recovery tests. Coverage
-includes an independently generated empty golden fixture; exact historical bytes,
-metadata and row ownership; OCR provenance; retries and deletion retention;
-three restore cycles with intervening writes; signed 64-bit extremes and printed
-timestamps; concurrent snapshot export; malformed/future/oversized packages;
-forged resurrection; and cleanup after late manifest/history failures. Existing
-migration, disk-full, concurrency and write-rollback suites still pass. App tests
-remain at 98; app and storage analysis are clean.
+Run the focused widget checks from the repository root:
 
 ```powershell
-cd packages/receipt_storage
-dart analyze
-dart test
-cd ../..
-flutter test integration_test/backup_restore_test.dart -d windows
-flutter test integration_test/backup_restore_test.dart -d emulator-5554 --no-uninstall
+flutter test test/backup_page_test.dart test/workspace_store_test.dart
 ```
 
-The native smoke writes a synthetic package to a private temporary file, restores
-and reopens it, verifies identity and old command retries, displays the recovered
-OCR receipt in history, deletes it through the UI on the new origin, restores
-again, rejects a corrupt package and confirms the source database is unchanged.
-It uses a guarded temporary application-support directory, never the normal app
-database or private receipt images. Android runs in airplane mode. Restore the
-prior airplane setting and normal application builds after native tests; see
-[Windows setup](windows-development.md).
+Run the corresponding domain/parser/storage package suites for financial rules,
+persistence and recovery. The [shared checks and test ownership](testing.md)
+describe the current suite boundaries and remaining native acceptance workflows.
 
 ## App workflow
 
