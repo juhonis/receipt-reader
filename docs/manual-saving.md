@@ -66,11 +66,12 @@ failures roll back the whole write and local sequence allocation.
 
 ## Verification
 
-Follow [testing](testing.md) for package checks, isolated native storage and normal
-entry-point restoration. Focused tests are
-[manual saving](../test/manual_save_test.dart),
-[manual correction](../test/manual_correction_test.dart), and native
-[save/reopen](../integration_test/manual_save_test.dart) and
-[correction/stale-write](../integration_test/manual_correction_test.dart) workflows.
-They cover no-op edits, identity/metadata retention, source guards, cancelled and
-uncertain saves, stale heads, filtered-history refresh and enlarged narrow layouts.
+Follow [testing](testing.md) for test ownership, shared checks and native entry-point
+restoration. [Manual saving](../test/manual_save_test.dart) and
+[correction](../test/manual_correction_test.dart) widget tests cover no-op edits,
+metadata/row identity, source guards, cancelled/uncertain saves, stale heads,
+filtered-history refresh and enlarged narrow layouts. The
+[workspace adapter](../test/workspace_store_test.dart) exercises real SQLite edits,
+scoped reports and recovery; package tests own the full persistence/failure matrix.
+The selected native [manual save/reopen](../integration_test/manual_save_test.dart)
+workflow checks bundled SQLite on Android/Windows without repeating every correction.

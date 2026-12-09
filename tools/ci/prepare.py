@@ -51,6 +51,19 @@ def prepare_android_tools(android, packages, env):
           '(' + str(tools) + ')', flush=True)
 
 
+def prepare_flutter_sdk(sdk, pin, env):
+    if not sdk.exists():
+        run(['git', '-c', 'core.autocrlf=false', 'clone', '--depth=1', '--branch',
+             pin['frameworkVersion'], 'https://github.com/flutter/flutter.git', sdk], env)
+    actual = subprocess.check_output(['git', '-C', str(sdk), 'rev-parse', 'HEAD'], text=True).strip()
+    if actual != pin['frameworkRevision']:
+        raise ValueError('Flutter checkout differs from the reviewed commit')
+    # A restored SDK is still a build input, not a reason to bypass verification.
+    # Flutter's bootstrap regenerates its tracked root lockfile during normal use.
+    run(['git', '-C', sdk, 'diff', '--quiet', '--exit-code', 'HEAD', '--', '.',
+         ':(top,literal,exclude)pubspec.lock'], env)
+
+
 def prepare(existing=False):
     if os.name != 'nt':
         raise ValueError('The audited release toolchain currently targets Windows runners')
@@ -66,13 +79,7 @@ def prepare(existing=False):
     else:
         temporary = Path(env['RUNNER_TEMP']).resolve()
         sdk = temporary / 'receipt-flutter'
-        if sdk.exists():
-            raise ValueError('Expected a fresh runner Flutter directory')
-        run(['git', '-c', 'core.autocrlf=false', 'clone', '--depth=1', '--branch',
-             pin['frameworkVersion'], 'https://github.com/flutter/flutter.git', sdk], env)
-        actual = subprocess.check_output(['git', '-C', str(sdk), 'rev-parse', 'HEAD'], text=True).strip()
-        if actual != pin['frameworkRevision']:
-            raise ValueError('Flutter release tag differs from the reviewed commit')
+        prepare_flutter_sdk(sdk, pin, env)
     env['FLUTTER_ROOT'] = str(sdk)
     flutter = sdk / 'bin/flutter.bat'
     run([flutter, '--version'], env)

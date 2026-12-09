@@ -64,14 +64,17 @@ The summary is read-only, with no stored aggregate or financial-data rewrite.
 
 ## Verification
 
-Use [shared checks and native workflow guidance](testing.md). Feature tests:
+Use [test ownership and shared checks](testing.md). Feature tests:
 
-- [Domain spending](../packages/receipt_domain/test/spending_test.dart): signed
-  amounts/counts, branch/month groups, date boundaries, exact large sums and bounds.
-- [Storage spending](../packages/receipt_storage/test/spending_test.dart) and
-  [conflicts](../packages/receipt_storage/test/conflicts_test.dart): complete scans,
-  integrity checks, corrections/deletion/reopen and conflict exclusions/resolution.
-- [Widgets](../test/spending_test.dart): filters, stale-total clearing, retry and
-  narrow enlarged-text layouts.
-- [Native spending workflow](../integration_test/spending_test.dart): inclusive
-  filters, read-only exports, correction/deletion, queued encrypted recovery and reopen.
+- [Storage spending](../packages/receipt_storage/test/spending_test.dart) owns signed
+  totals/counts, branch/month groups, exact large sums, bounds, complete scans,
+  correction/deletion/reopen and projection integrity.
+- [Storage conflicts](../packages/receipt_storage/test/conflicts_test.dart) cover
+  financial exclusions and explicit resolution.
+- [Widgets](../test/spending_test.dart) cover filters, stale-total clearing, retry
+  and narrow enlarged-text layouts.
+- [Workspace integration](../test/workspace_store_test.dart) exercises scoped reads,
+  correction/deletion, queued encrypted recovery and the active app adapter.
+
+The SQLite cases do not require a separate native spending harness or another copy
+of routine financial examples at the domain layer.

@@ -11,9 +11,7 @@ import '../packages/receipt_parser/test/fixtures/oscillating_slopes.dart';
 import 'ocr_review_guidance_test.dart' show reveal;
 import 'support/fake_store.dart';
 
-void main() => runOscillatingLayoutChecks();
-
-void runOscillatingLayoutChecks() {
+void main() {
   testWidgets('bounded slope oscillation opens and saves an automatic draft', (
     tester,
   ) async {

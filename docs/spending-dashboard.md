@@ -203,16 +203,18 @@ event and backup data.
 
 ## Verification
 
-Use [shared checks and native workflow guidance](testing.md). Relevant tests:
+Use [test ownership and shared checks](testing.md). Relevant tests:
 
-| Area | Domain/storage | Widgets/native workflows |
+| Area | Domain/storage | Widgets |
 | --- | --- | --- |
-| Periods, receipt totals, store folds | [Domain dashboard](../packages/receipt_domain/test/spending_dashboard_test.dart), [domain spending](../packages/receipt_domain/test/spending_test.dart), [storage dashboard](../packages/receipt_storage/test/spending_dashboard_test.dart) | [Dashboard](../test/spending_dashboard_test.dart), [stores](../test/store_spending_test.dart), [native dashboard](../integration_test/spending_dashboard_test.dart) |
-| Shares and navigation | [Product spending](../packages/receipt_domain/test/product_spending_test.dart) | [Compact dashboard](../test/compact_dashboard_test.dart), [native compact dashboard](../integration_test/compact_dashboard_test.dart) |
-| Rankings/limits/current metadata | [Domain products](../packages/receipt_domain/test/product_spending_test.dart), [storage products](../packages/receipt_storage/test/product_spending_test.dart) | [Rankings](../test/product_rankings_test.dart), [native rankings](../integration_test/product_rankings_test.dart) |
-| Categories and matched comparisons | [Domain comparisons](../packages/receipt_domain/test/category_comparison_test.dart), [storage categories](../packages/receipt_storage/test/category_test.dart) | [Comparisons](../test/category_comparison_test.dart), [native categories](../integration_test/category_workflow_test.dart) |
+| Periods, receipt totals, store folds | [Domain dashboard](../packages/receipt_domain/test/spending_dashboard_test.dart), [storage spending](../packages/receipt_storage/test/spending_test.dart), [storage dashboard](../packages/receipt_storage/test/spending_dashboard_test.dart) | [Dashboard](../test/spending_dashboard_test.dart), [stores](../test/store_spending_test.dart) |
+| Shares and navigation | [Product spending](../packages/receipt_domain/test/product_spending_test.dart) | [Compact dashboard](../test/compact_dashboard_test.dart) |
+| Rankings/limits/current metadata | [Storage products](../packages/receipt_storage/test/product_spending_test.dart) | [Rankings](../test/product_rankings_test.dart) |
+| Categories and matched comparisons | [Domain comparisons](../packages/receipt_domain/test/category_comparison_test.dart), [storage categories](../packages/receipt_storage/test/category_test.dart) | [Comparisons](../test/category_comparison_test.dart) |
 | Conflict exclusions and resolution | [Storage conflicts](../packages/receipt_storage/test/conflicts_test.dart) | [Conflict screens](../test/conflicts_page_test.dart) |
 
 Coverage includes signed/zero/missing data, exact large sums, short months/leap
 years/1970 bounds, identities, pagination-independent totals, overflow refusal,
 correction/deletion/recovery, stale requests/retry and 320px layouts with doubled text.
+The [workspace adapter](../test/workspace_store_test.dart) checks actual scoped reports,
+queued recovery and app-to-SQLite integration instead of repeated native chart harnesses.

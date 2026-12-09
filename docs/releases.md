@@ -125,6 +125,9 @@ for publisher signing. See [dependency terms and notices](dependency-licenses.md
    constructor audit without release credentials. The smoke APK is never uploaded.
    Actions and tools use checksum/commit pins;
    Flutter/Dart/engine revisions must match the reviewed dependency inventory.
+   Windows test/analysis and Android verification run in parallel; the final
+   `checks` job requires both. [Testing](testing.md#ci-jobs-and-dependency-caches)
+   describes public dependency caches and the checks still required on cache hits.
 2. An approved version tag runs the release checks, confirms a clean source/version
    identity, prepares the pinned Windows OCR bundle, and builds Windows ZIP and
    release-signed Android APK. Both builders use the protected `release` environment.

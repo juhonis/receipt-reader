@@ -77,11 +77,11 @@ comparisons. No new packages, network permissions or SDK upgrades are required.
 
 ## Verification
 
-Follow [testing](testing.md). The
-[domain rules](../packages/receipt_domain/test/product_comparison_test.dart),
-[storage checks](../packages/receipt_storage/test/product_comparison_test.dart),
-[widget tests](../test/product_comparison_test.dart) and
-[native rehearsal](../integration_test/product_comparison_test.dart) cover historical
-packages, exact conversions, discounts/returns/missing quantities, zero prices,
-shared buckets with gaps, bounds, range-scoped navigation, read-only exports and
-encrypted recovery. Native checks use guarded synthetic workspaces.
+Follow [test ownership and shared checks](testing.md).
+[Domain rules](../packages/receipt_domain/test/product_comparison_test.dart),
+[storage checks](../packages/receipt_storage/test/product_comparison_test.dart) and
+[widgets](../test/product_comparison_test.dart) cover historical packages, exact
+conversions, discounts/returns/missing quantities, zero prices, shared buckets with
+gaps, bounds, scoped navigation, read-only exports and encrypted recovery.
+The [workspace adapter](../test/workspace_store_test.dart) owns the queued app-to-SQLite
+boundary; repeated native feature-only harnesses are unnecessary.

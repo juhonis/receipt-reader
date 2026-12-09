@@ -84,11 +84,12 @@ query has no dedicated amount index.
 
 ## Verification
 
-Follow [testing](testing.md). Focused checks are
+Follow [test ownership and shared checks](testing.md). Focused checks are
 [history UI](../test/history_page_test.dart), [text search](../test/text_search_test.dart),
 [repository filters](../packages/receipt_storage/test/history_filter_test.dart),
-[native filtering](../integration_test/history_filter_test.dart) and
-[native search](../integration_test/text_search_test.dart). They cover combined
+[stored search](../packages/receipt_storage/test/text_search_test.dart) and
+[workspace integration](../test/workspace_store_test.dart). They cover combined
 bounds, duplicate branch names with distinct IDs, exact signed limits, calendar/DST
 boundaries, search/category matching before pagination, read-only event preservation,
-retry/failure, stale-query rejection and enlarged narrow screens.
+retry/failure, stale-query rejection and enlarged narrow screens. Real SQLite checks
+run in package/app-adapter tests rather than separate native filter/search harnesses.

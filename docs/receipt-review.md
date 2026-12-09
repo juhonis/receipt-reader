@@ -294,14 +294,16 @@ original files remain untouched. See [OCR saving](ocr-saving.md) and the
 
 ## Verification
 
-Follow [testing](testing.md). Focused suites include
+Follow [test ownership and shared checks](testing.md). Focused widget suites include
 [review](../test/review_page_test.dart),
 [sequential problems](../test/sequential_problem_review_test.dart),
 [promotions](../test/promotion_review_test.dart),
 [deposits](../test/deposit_review_test.dart),
 [duplicate choices](../test/duplicate_receipt_review_test.dart) and
-[value editing](../test/review_value_editor_test.dart). Native
-[streamlining](../integration_test/review_streamlining_test.dart) and
-[recognition/save](../integration_test/ocr_save_test.dart) exercise supported synthetic
-workflows. These checks do not establish broad photo accuracy or physical-phone
-acceptance of the exact released artifact; use [phone testing](phone-testing.md).
+[value editing](../test/review_value_editor_test.dart). Parser/storage suites own
+financial and approval/recovery matrices, with real app-adapter checks in
+[workspace integration](../test/workspace_store_test.dart). Native
+[recognition/save](../integration_test/ocr_save_test.dart) and
+[duplicate replacement](../integration_test/duplicate_receipt_review_test.dart)
+retain selected complete workflows. They do not establish broad photo accuracy or
+physical-phone acceptance of the exact artifact; use [phone testing](phone-testing.md).

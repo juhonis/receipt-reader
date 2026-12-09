@@ -10,6 +10,38 @@ runs:
       with:
         distribution: temurin
         java-version: '21'
+    - name: Locate public dependency caches
+      id: caches
+      shell: pwsh
+      run: |
+        "PUB_CACHE=$env:RUNNER_TEMP/receipt-pub-cache" >> $env:GITHUB_ENV
+        "GRADLE_USER_HOME=$env:RUNNER_TEMP/receipt-gradle" >> $env:GITHUB_ENV
+        if (-not $env:ImageVersion) { throw 'Expected a versioned hosted Windows image' }
+        "image=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+    - name: Cache pinned Flutter SDK and engine downloads
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ${{ runner.temp }}/receipt-flutter
+        key: ${{ runner.os }}-${{ runner.arch }}-flutter-v1-${{ hashFiles('third_party/dependencies.json') }}
+    - name: Cache public Dart packages
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ${{ runner.temp }}/receipt-pub-cache
+        key: ${{ runner.os }}-${{ runner.arch }}-pub-v1-${{ hashFiles('pubspec.lock', 'packages/*/pubspec.lock') }}
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-pub-v1-
+    - name: Cache public Gradle dependencies
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: |
+          ${{ runner.temp }}/receipt-gradle/caches/modules-2
+          ${{ runner.temp }}/receipt-gradle/wrapper/dists
+        key: ${{ runner.os }}-${{ runner.arch }}-gradle-v1-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-gradle-v1-
+    - name: Cache pinned Windows OCR build intermediates
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: build/windows-ocr
+        key: ${{ runner.os }}-${{ runner.arch }}-ocr-v1-${{ steps.caches.outputs.image }}-${{ hashFiles('tools/windows_ocr/**') }}
     - name: Prepare reviewed Flutter, Android and Windows OCR inputs
       shell: pwsh
       run: python tools/ci/prepare.py

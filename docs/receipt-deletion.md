@@ -78,10 +78,13 @@ Encrypted [backups](backup-recovery.md) retain tombstones and all prior financia
 history. Deletion is not secure erasure. Receipt undo and whole-dataset erasure are
 not implemented; concurrent edit/delete resolution uses the separate conflict UI.
 
-Follow [testing](testing.md). The [widget tests](../test/receipt_deletion_test.dart),
-[storage tests](../packages/receipt_storage/test/deletion_test.dart),
-[replacement tests](../packages/receipt_storage/test/replacement_test.dart) and
-[native rehearsal](../integration_test/receipt_deletion_test.dart) cover cancellation,
-stale heads, frozen retries, unchanged earlier bytes, reserved rows, resurrection
-rejection, transaction rollback, SQL reopen and filtered-history refresh.
-Native checks use isolated synthetic storage, not normal receipt data.
+Follow [test ownership and shared checks](testing.md).
+[Widget tests](../test/receipt_deletion_test.dart),
+[storage tests](../packages/receipt_storage/test/deletion_test.dart) and
+[replacement tests](../packages/receipt_storage/test/replacement_test.dart) cover
+cancellation, stale heads, frozen retries, unchanged earlier bytes, reserved rows,
+resurrection rejection, rollback, reopen and filtered-history refresh.
+The [workspace adapter](../test/workspace_store_test.dart) checks actual deletion
+through the app-to-SQLite boundary; the selected native
+[duplicate replacement](../integration_test/duplicate_receipt_review_test.dart)
+workflow retains end-to-end coverage without a separate deletion harness.

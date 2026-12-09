@@ -90,14 +90,17 @@ Keep compatible software for opening/restoring those histories.
 
 ## Verification
 
-Follow [testing](testing.md). Focused suites include
-[save](../test/ocr_save_test.dart), [correction](../test/ocr_correction_test.dart),
-[evidence](../test/ocr_evidence_review_test.dart), native
-[recognition/save/reopen](../integration_test/ocr_save_test.dart),
-[first-install OCR](../integration_test/ocr_first_install_test.dart), and
-[correction](../integration_test/ocr_correction_test.dart).
-They cover stale/absent approvals, row mapping/removal, provenance, immutable retries,
-narrow layouts, SQL reopen and encrypted recovery. Seeded-geometry correction tests
-are distinct from native-engine recognition checks. Neither proves broad real-photo
-accuracy or clean-machine readiness. Migration checks are described
-[separately](migration-recovery.md).
+Follow [test ownership and shared checks](testing.md). Focused widget suites cover
+[save](../test/ocr_save_test.dart), [correction](../test/ocr_correction_test.dart) and
+[evidence](../test/ocr_evidence_review_test.dart), including absent/stale approval,
+row mapping/removal, provenance, immutable retries and narrow layouts. Storage
+[OCR saving](../packages/receipt_storage/test/ocr_save_test.dart) and
+[receipt approval](../packages/receipt_storage/test/receipt_approval_test.dart) cover
+SQL reopen and recovery. The [workspace adapter](../test/workspace_store_test.dart)
+checks the active app-to-storage boundary.
+
+Selected native [recognition/save/reopen](../integration_test/ocr_save_test.dart) and
+[first-install OCR](../integration_test/ocr_first_install_test.dart) exercise bundled
+engines separately from seeded-geometry widget tests. Neither proves broad real-photo
+accuracy or clean-machine readiness. Migration checks remain
+[separate](migration-recovery.md).

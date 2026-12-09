@@ -112,12 +112,11 @@ inferring the current schema from a feature's introduction version.
 
 ## Verification
 
-Follow [testing](testing.md). Focused native entry points are
-[catalog review](../integration_test/catalog_review_test.dart),
-[catalog storage](../integration_test/product_catalog_test.dart) and
-[inline editing](../integration_test/inline_catalog_test.dart).
-Domain/storage/widget checks cover canonical encoding, exact aliases, ownership,
-explicit selection, independent catalog saves, frozen retries, stale heads,
-category regrouping, unchanged receipt bytes, encrypted recovery and narrow layouts.
-All native fixtures use guarded synthetic datasets; retained application data is
-not a test input.
+Follow [test ownership and shared checks](testing.md).
+[Catalog UI](../test/catalog_page_test.dart) and [inline editing](../test/inline_catalog_test.dart)
+cover explicit selection, independently committed catalog saves, frozen retries,
+stale heads, regrouping and enlarged layouts. [Catalog storage](../packages/receipt_storage/test/catalog_test.dart)
+checks canonical data, aliases, ownership, unchanged receipt history and recovery.
+The [workspace adapter](../test/workspace_store_test.dart) exercises the real queued
+catalog/receipt/report boundary with temporary SQLite. These checks do not need a
+separate native catalog harness; retained application data is never a fixture.

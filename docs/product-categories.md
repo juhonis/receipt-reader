@@ -78,9 +78,12 @@ no partial monetary result is shown.
 
 ## Verification
 
-Follow [testing](testing.md). The [category workflow](../test/category_workflow_test.dart)
-and [native rehearsal](../integration_test/category_workflow_test.dart) cover reviewed
-labels, current-category regrouping, typed special groups, exact signed totals,
-filtering before pagination, unchanged receipt bytes, migration, encrypted recovery
-and enlarged narrow layouts. Generated schema-6 fixtures include actual older product
-links. Only isolated synthetic datasets are used.
+Follow [test ownership and shared checks](testing.md).
+[Category widgets](../test/category_workflow_test.dart),
+[domain categories](../packages/receipt_domain/test/category_spending_test.dart) and
+[storage categories](../packages/receipt_storage/test/category_test.dart) cover
+reviewed labels, current-category regrouping, typed special groups, exact signed
+totals, filtering before pagination, unchanged receipt bytes and encrypted recovery.
+The [workspace adapter](../test/workspace_store_test.dart) checks actual catalog and
+report integration with temporary SQLite; the full generated-schema upgrade/recovery
+matrix stays in the [migration rehearsal](migration-recovery.md).

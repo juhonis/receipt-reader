@@ -66,10 +66,12 @@ digests and unchanged financial fields. The encrypted outer envelope stays v1.
 
 ## Verification
 
-Follow [testing](testing.md). The [widget workflow](../test/receipt_product_links_test.dart),
-[storage tests](../packages/receipt_storage/test/product_link_review_test.dart) and
-[native rehearsal](../integration_test/receipt_product_links_test.dart) cover explicit
+Follow [test ownership and shared checks](testing.md).
+[Widgets](../test/receipt_product_links_test.dart) and
+[storage](../packages/receipt_storage/test/product_link_review_test.dart) cover explicit
 link/replacement/removal, no-op/cancel, separately retained catalog saves, stale/deleted/
 cross-branch rejection, exact retries, historical revisions and forged predecessor
-backups. Native synthetic checks migrate a schema-7 fixture, link manual/OCR rows,
-verify signed category/item-discount totals, restore encrypted history and reopen.
+backups. [Workspace integration](../test/workspace_store_test.dart) checks actual
+app-adapter reads/writes and recovery with temporary SQLite. Native migration and
+protected recovery use the selected entry points in [testing](testing.md), rather
+than a separate harness for every link workflow.

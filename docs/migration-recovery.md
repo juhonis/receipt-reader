@@ -67,10 +67,11 @@ flutter test integration_test/migration_recovery_test.dart -d emulator-5554 --no
 Run `dart test test/upgrade_recovery_test.dart` from `packages/receipt_storage`.
 The [shared assertions](../packages/receipt_storage/test/support/upgrade_rehearsal.dart)
 and [migration tests](../packages/receipt_storage/test/migration_test.dart) cover
-released-schema compatibility and transactional failure; focused native
-[category](../integration_test/category_workflow_test.dart),
-[link](../integration_test/receipt_product_links_test.dart) and
-[comparison](../integration_test/product_comparison_test.dart) workflows supplement it.
+released-schema compatibility and transactional failure. Focused package
+[category](../packages/receipt_storage/test/category_test.dart),
+[link](../packages/receipt_storage/test/product_link_review_test.dart) and
+[comparison](../packages/receipt_storage/test/product_comparison_test.dart) tests
+supplement the retained native rehearsal without separate per-feature entry points.
 
 Native directories use guarded `migration-recovery-smoke-v*-*` and
 `migration-recovery-refusal-*` prefixes under app support; package tests use guarded

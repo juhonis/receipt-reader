@@ -4,6 +4,55 @@ Run from Windows PowerShell using the [configured toolchain](windows-development
 Serialize Flutter commands. Use checks appropriate to the changed behavior rather
 than repeating every historical milestone workflow.
 
+## Test ownership
+
+Keep a regression at the lowest layer that can exercise the behavior:
+
+- `receipt_parser`: annotated OCR corpora, geometry, exact arithmetic and parsing
+  failures. Keep all corpus receipts; order independence has focused checks rather
+  than a second full corpus pass.
+- `receipt_domain`: validation, approval binding, canonical codecs and analytics
+  edge cases. Routine analytics examples already asserted through the real
+  repository do not need a second fixture here.
+- `receipt_storage`: real SQLite persistence, filtering, transactions, conflicts,
+  migrations and recovery. These tests already save, reopen and restore databases;
+  the native harnesses do not need to repeat every storage feature.
+- `test/`: UI actions, navigation, stale completions, retries, evidence lifetimes
+  and responsive layouts. Use representative parser fixtures for UI wiring rather
+  than replaying the parser's entire input matrix through widgets.
+  `workspace_store_test.dart` checks the real app adapter with temporary SQLite:
+  scoped reads, catalog links, correction/deletion, recovery and queued work.
+- `integration_test/`: native services and selected complete workflows. Keep OCR
+  workers, packaged licenses, pickers, camera, TLS/credential storage, migrations,
+  manual/OCR saving and protected recovery here. Avoid entry points that only call
+  the widget suite again.
+
+New tests should cover a distinct failure, boundary or interaction rather than
+repeat a feature's existing happy path at every layer.
+
+## CI jobs and dependency caches
+
+Windows test/analysis checks and Android debug/optimized verification run in
+parallel jobs. The final `checks` job keeps the existing required-check name and
+requires both jobs to succeed, including when a dependency fails or is skipped.
+Both jobs reject generated source drift. This reduces elapsed time while using
+more runner minutes on cold runs because both jobs prepare their own toolchains.
+
+The shared preparation action caches the pinned Flutter checkout/engine files,
+public Dart and Gradle dependencies, and Windows OCR build intermediates. OCR
+intermediates require an exact source-input and hosted-image match, so compiler
+image updates start a fresh native build. Flutter's commit, tracked SDK sources
+(except its regenerated bootstrap lockfile), and machine-reported SDK/engine
+versions are checked after restore. App/package lockfile and
+license verification, CMake configure/build, tests and both Android APK checks
+still run on cache hits.
+
+Only public dependency inputs/intermediates are cached. Gradle's cache is limited
+to downloaded modules and wrapper distributions; application build outputs,
+signing files and Gradle init scripts are excluded. The first run populates the
+caches and can take as long as a cold run. Compare later Actions timings to judge
+the gain; no runner timing threshold is enforced locally.
+
 ## Shared checks
 
 ```powershell
@@ -127,8 +176,8 @@ Use the emulator, not a phone retaining real release data. Pick a focused workfl
 under `integration_test/` and the current device ID from `flutter devices`:
 
 ```powershell
-flutter test integration_test/product_comparison_test.dart -d windows
-flutter test integration_test/product_comparison_test.dart -d emulator-5554 --no-uninstall
+flutter test integration_test/manual_save_test.dart -d windows
+flutter test integration_test/manual_save_test.dart -d emulator-5554 --no-uninstall
 ```
 
 **Every Android integration command must include `--no-uninstall`.** Flutter 3.50
@@ -146,26 +195,23 @@ an isolated build directory and restore its configuration afterward.
 | Changed area | Relevant integration entry point |
 | --- | --- |
 | Bundled OCR/import/save | `receipt_ocr_engine_test.dart` |
-| Automatic preparation, cancellation/retry, stale completion and compact/wide review | `recognition_preparation_test.dart` (synthetic pixels and fake storage) |
-| Header branch recommendations and automatic selection | `branch_recommendations_test.dart` (synthetic pixels and fake storage) |
-| Deposit prefilling, edit invalidation and native SQL save/reopen | `deposit_review_test.dart` (synthetic pixels, fake UI storage and isolated real SQL persistence) |
-| Compact source cards, focused editing, promotion confirmation and SQL/backup round trips | `review_streamlining_test.dart` (synthetic pixels, fake UI storage and isolated real SQL persistence/recovery) |
-| Explicit product-name/catalog suggestions | `product_suggestion_review_test.dart` (synthetic pixels and fake storage) |
-| Sequential problems, optional comments and retained review progress | `sequential_problem_review_test.dart` (synthetic pixels and fake storage) |
+| Shipped Windows image on a fresh dataset | `ocr_first_install_test.dart` (explicit `OCR_SMOKE_FIXTURE` path) |
+| Reviewed manual save with bundled SQLite | `manual_save_test.dart` |
 | Duplicate comparison and atomic replacement | `duplicate_receipt_review_test.dart` (synthetic UI plus real temporary SQLite rollback/reopen/backup checks) |
-| Receipt/catalog/picker text search | `text_search_test.dart` (synthetic UI plus real temporary SQLite search after reopen) |
-| Manual pinned-HTTPS LAN sync and native protected credentials | `lan_sync_test.dart` (guarded temporary replicas; see [LAN sync](lan-sync.md)) |
-| Packaged offline license display | `software_licenses_test.dart` |
-| Shipped Windows PNG, first branch and automatic draft/save/reopen | `ocr_first_install_test.dart` (fixture command in [Windows OCR](windows-ocr.md#review-behavior-and-verification)) |
-| Storage-only sync | `sync_core_test.dart` (isolated native replicas, two-way exchange, conflicts, replacement rollback and reopened recovery) |
+| LAN pairing and native protected credentials | `lan_sync_test.dart` |
+| Windows host to Android TLS transfer | `lan_bridge_test.dart` (explicit bridge fixture required) |
 | Android memory-only camera | `camera_capture_test.dart` (opt-in native interaction) |
-| Manual/OCR correction | `manual_correction_test.dart`, `ocr_correction_test.dart` |
-| Deletion and stale screens | `receipt_deletion_test.dart` |
+| Packaged offline license display | `software_licenses_test.dart` |
 | Password-protected recovery | `protected_backup_test.dart` |
-| Dashboard | `spending_dashboard_test.dart` |
-| Categories and regrouping | `category_workflow_test.dart` |
-| Explicit product equivalence/prices | `product_comparison_test.dart` |
 | Historical-schema migration/recovery | `migration_recovery_test.dart` |
+
+Preparation, branch/name suggestions, deposits, focused editing, sequential
+problems and text search run in their corresponding `test/` widget suites.
+Correction, deletion, catalog/category editing and analytics also run there;
+the app-to-storage connection is checked by `test/workspace_store_test.dart`.
+Deposit reopen, review-policy recovery, search persistence and storage-only sync
+run in `packages/receipt_storage/test/` with real SQLite. These checks are part of
+the shared checks above and do not require a separate native entry point.
 
 ## Interactive native pickers and camera
 

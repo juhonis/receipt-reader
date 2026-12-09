@@ -127,18 +127,18 @@ views are read-only and do not rewrite receipts or backup data.
 
 ## Verification
 
-Use [shared checks and native workflow guidance](testing.md). Feature coverage:
+Use [test ownership and shared checks](testing.md). Feature coverage:
 
 - Domain: [price policy](../packages/receipt_domain/test/purchase_test.dart),
   [summary](../packages/receipt_domain/test/purchase_summary_test.dart) and
-  [trends](../packages/receipt_domain/test/product_trends_test.dart) cover exact
-  arithmetic, grouping/exclusions, day ties, zero baselines and calendar partitions.
+  [trends](../packages/receipt_domain/test/product_trends_test.dart) retain exact
+  arithmetic, grouping/exclusions, day ties, zero baselines and boundary checks.
 - Storage: [purchases](../packages/receipt_storage/test/purchases_test.dart),
   [summary](../packages/receipt_storage/test/purchase_summary_test.dart) and
-  [conflicts](../packages/receipt_storage/test/conflicts_test.dart) cover full scans,
-  pagination, limits, corrections/unlinking/deletion, recovery and conflict exclusions.
+  [conflicts](../packages/receipt_storage/test/conflicts_test.dart) own full scans,
+  pagination, limits, correction/unlinking/deletion, recovery and conflict exclusions.
 - Widgets: [history](../test/purchase_history_test.dart) and
   [trends](../test/product_trends_test.dart) cover filters, charts, drill-down,
   retry/loading and narrow enlarged-text layouts.
-- Native workflows: [history](../integration_test/purchase_history_test.dart) and
-  [trends](../integration_test/product_trends_test.dart).
+- [Workspace integration](../test/workspace_store_test.dart) checks the real queued
+  app-to-SQLite report boundary. No separate native history/trend harness is needed.

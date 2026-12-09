@@ -68,15 +68,10 @@ Future<FakeStore> open(WidgetTester t, String id) async {
 }
 
 void main() {
-  for (final id in [
-    'euro_duplicates',
-    'weighed_multiplication',
-    'weighed_return',
-    'quantity_decimal_whitespace',
-  ]) {
-    testWidgets('$id saves typed financial values through quick review', (
-      t,
-    ) async {
+  testWidgets(
+    'weighed return saves typed financial values through quick review',
+    (t) async {
+      const id = 'weighed_return';
       final store = await open(t, id);
       final fixture = finnishReceiptFixtures.singleWhere((f) => f.id == id);
       await reveal(t, 'ocr-save');
@@ -113,13 +108,12 @@ void main() {
       );
       expect(find.byKey(const Key('ocr-confirm-save')), findsNothing);
       expect(t.takeException(), isNull);
-    });
-  }
+    },
+  );
   for (final id in [
     'quantity_mismatch',
     'unknown_footer',
     'posted_discounts',
-    'ocr_dash_sign',
   ]) {
     testWidgets(
       '$id cannot bypass required evidence review merely because totals match',

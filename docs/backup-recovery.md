@@ -160,13 +160,17 @@ and rebuild failure remove only the owned staging attempt.
 
 ## Verification
 
-Use [testing](testing.md) and [migration/recovery](migration-recovery.md).
+Use [test ownership and shared checks](testing.md) and
+[migration/recovery](migration-recovery.md).
 [Protected-backup tests](../packages/receipt_storage/test/protected_backup_test.dart)
 cover independent crypto compatibility, random encryption, bounds and tampering;
-[workspace tests](../packages/receipt_storage/test/workspace_test.dart) cover slot
-selection, stale previews, rollback and process exits. Native
-[backup](../integration_test/protected_backup_test.dart),
-[core replay](../integration_test/backup_restore_test.dart) and opt-in
-[picker](../integration_test/backup_picker_test.dart) tests use isolated synthetic
-data. These checks do not certify physical power-loss durability, cloud-provider
-reliability, manufacturer transfer behavior or retained-device upgrade acceptance.
+[backup replay](../packages/receipt_storage/test/backup_test.dart) covers historical
+reconstruction and malformed packages. [Workspace tests](../packages/receipt_storage/test/workspace_test.dart)
+cover slot selection, stale previews, rollback and process exits.
+[Backup widgets](../test/backup_page_test.dart) and the
+[real app adapter](../test/workspace_store_test.dart) cover UI and queued activation.
+Selected native [protected recovery](../integration_test/protected_backup_test.dart)
+and opt-in [picker](../integration_test/backup_picker_test.dart) tests check platform
+boundaries. All use isolated synthetic data. They do not certify physical power-loss
+durability, cloud-provider reliability, manufacturer transfer behavior or retained-device
+upgrade acceptance.

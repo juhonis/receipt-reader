@@ -14,8 +14,9 @@ contains hand-annotated source text, signed cents, quantities, rates, findings a
 unsupported outcomes. No receipt photographs, private OCR exports or ignored
 `localreceipts/` files supply these fixtures.
 
-The parser suite replays each case in normal and reversed word order. It checks
-ordered rows (including duplicates), amounts, kinds, quantities, rounding, totals,
+The parser suite replays every annotated receipt once; focused parser/geometry
+regressions separately check word-order independence instead of doubling the corpus.
+It checks ordered rows (including duplicates), amounts, kinds, quantities, rounding, totals,
 exact finding scopes, source coverage, layout proposals and evidence readiness.
 Matching sums never approve a receipt. Branch identity, deposit relationships and
 final human approval remain separate prerequisites.
