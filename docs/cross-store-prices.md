@@ -1,7 +1,6 @@
 # Cross-store product prices
 
-Implemented November 24, 2026 for identical products explicitly grouped by the
-user. Different pack sizes can share a group when their contents are equivalent.
+Compare identical products explicitly grouped by the user. Different pack sizes can share a group when their contents are equivalent.
 There is no automatic match based on product names or categories.
 
 ## Using the comparison
@@ -61,17 +60,12 @@ coverage. Product identities, receipt amounts and original approvals stay separa
 
 ## Storage and compatibility
 
-Product payload v3 adds the optional explicit comparison key and preserves v1/v2
-canonical bytes. SQLite schema 9 broadens the product-event version constraint;
-existing receipt/catalog projections and events retain their values. Migration
-from every released version 1–8 is atomic, including DDL/version rollback on
-failure. Future schema versions are refused without resetting history.
-
-Inner backup format 6 is required when history contains a product-v3 event, even
-if its current group is later cleared. Older datasets retain their existing inner
-format; formats 1–5 remain readable. Password-protected envelope v1 is unchanged.
-Older app builds cannot open schema 9 or restore format 6: use this version or
-newer on both computers after assigning comparison groups.
+Product payload v3 adds the comparison key, preserving v1/v2 canonical bytes.
+This was introduced in schema 9; current schema/migration support is listed in
+[compatibility](local-storage-contract.md#compatibility). Any retained product-v3
+event requires at least inner backup 6, including after clearing a group; conflict
+history can require 7. The encrypted envelope stays v1. Keep compatible software
+on paired devices and for backup recovery.
 
 A single repository transaction reads current membership, verifies original
 product revisions and scans every matching current receipt, independent of UI
@@ -83,31 +77,11 @@ comparisons. No new packages, network permissions or SDK upgrades are required.
 
 ## Verification
 
-Full regressions passed: 232 app, 136 domain and 238 storage tests. Final focused
-checks also cover the added bounds tests and interval controls: seven domain,
-three storage and five widget cases. Flutter analysis is clean. Checks include
-exact package conversions, historical package edits, discounts/returns/missing
-quantities, free prices, shared buckets with gaps, full scans across batches,
-read-only exports, group edit/clear, backup round trips, range-scoped history,
-retry, and 320px layouts with doubled text.
-
-Native Windows and offline Android rehearsals passed, and their screenshots
-were visually checked. The native rehearsal uses only a guarded `product-comparison-smoke-*` temporary
-workspace. It exercises actual home/catalog/history navigation, price bars/trends,
-date filtering, source history, encrypted backup activation while the page is
-open, unchanged recovered export bytes, and reopen. The existing user dataset and
-private receipt images are never test inputs.
-
-```powershell
-flutter analyze
-flutter test
-flutter test integration_test/product_comparison_test.dart -d windows
-# Run Android offline and restore its previous airplane setting afterward:
-flutter test integration_test/product_comparison_test.dart -d emulator-5554 --no-uninstall
-```
-
-After native tests rebuild the normal Windows Debug/Release and Android Debug
-entry points. Android upgrades use `adb install -r`, never uninstall or data clear.
-Both normal apps were rebuilt and reopened with existing sample data retained.
-Windows and Android debug/release builds passed, as did release notice/provenance
-audits, Android offline-permission checks and the four notice-tooling tests.
+Follow [testing](testing.md). The
+[domain rules](../packages/receipt_domain/test/product_comparison_test.dart),
+[storage checks](../packages/receipt_storage/test/product_comparison_test.dart),
+[widget tests](../test/product_comparison_test.dart) and
+[native rehearsal](../integration_test/product_comparison_test.dart) cover historical
+packages, exact conversions, discounts/returns/missing quantities, zero prices,
+shared buckets with gaps, bounds, range-scoped navigation, read-only exports and
+encrypted recovery. Native checks use guarded synthetic workspaces.

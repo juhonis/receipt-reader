@@ -1,6 +1,6 @@
 # Quick and guided receipt review
 
-Implemented November 21, 2026 for the normal Android and Windows OCR workflow.
+The normal Android and Windows OCR workflow uses quick or optional guided review.
 The receipt image remains beside the editable form on wide screens and above it
 on narrow screens. Recognition and parsing still run locally.
 
@@ -125,20 +125,6 @@ standalone deposit or missing choice. Changing that relationship or the linked
 product's name reopens the affected approval; unrelated edits preserve it. This
 context adds no new confirmation step. The original source text and receipt crop
 remain available for comparison with the current editable values.
-
-The December 6 streamlining changes have dedicated regression tests for exact
-calculations, refunds, cancellation, focused editing, approval invalidation and
-enlarged phone text. The native entry point is
-[`review_streamlining_test.dart`](../integration_test/review_streamlining_test.dart),
-including SQL save/reopen and backup recovery. Physical-phone acceptance remains
-separate from automated checks.
-
-Verified December 6: 349 app tests and all shared-package checks pass. Seven
-review/edit/promotion/persistence checks and three synthetic native OCR cases pass
-on both platforms. Fresh Android photo queues require 1 / 1 / 0 actions; optimized
-recognition preserves the independently checked financial fields. Windows
-original-photo recognition still has layout/digit failures. See the
-[implementation results](plan.md#implementation-results-december-6) for the scope.
 
 Comments are optional for every finding, relationship, row-evidence, geometry and
 page review. The quick flow uses the explicit action as confirmation, without a
@@ -297,38 +283,25 @@ relationships and expected revision heads. Edits after command preparation rejec
 the stale command. An uncertain write retries that identical immutable command.
 Neither automatic readiness nor a historical decoded review authorizes a save.
 
-SQLite schema **6** transactionally rebuilds only the review projection to allow
-OCR policy 3. It migrates schemas 1–5, preserving prior values, events, hashes and
-retry identities. Failed upgrades roll back; newer unsupported databases are
-refused without reset. Earlier app builds cannot open a schema-6 database; keep
-using the updated app after upgrading. Receipt/event payload and backup formats
-are unchanged. Password-protected backups preserve both review policies.
+Current database and policy compatibility is in the
+[storage contract](local-storage-contract.md#compatibility). Migration preserves
+historical assertions and event bytes; it never invents a new review. Unsupported
+versions fail without resetting data.
 
 Images, OCR dumps, geometry and free-text evidence notes are not retained. Imported
 original files remain untouched. See [OCR saving](ocr-saving.md) and the
 [storage contract](local-storage-contract.md) for the persistence boundary.
 
-## Verification (November 21, 2026)
+## Verification
 
-- 148 app, 67 domain, 68 parser and 196 storage tests pass; all analyzers are clean.
-- Native Windows OCR of the exact shipped synthetic PNG saves through the quick
-  path and reopens with both rows and 5,00 € total. Its source bytes stay unchanged.
-- Native Android real-engine recognition uses the optional note-free guide, then
-  saves/reopens successfully in airplane mode.
-- Native OCR correction/reopen and concurrent stale-write checks pass on both
-  platforms with the explicit identity confirmation retained.
-- All six migration/recovery cases pass on Windows and offline Android, including
-  schemas 1–5, DDL rollback/retry, retained historical bytes, restored analytics
-  and refusal of future/corrupt databases. Policy-3 quick/guided encrypted recovery
-  is additionally covered by the storage suite.
-- Normal Windows Debug/Release and Android Debug builds are restored; the normal
-  Android app is upgrade-installed and running, with the prior airplane setting
-  restored to off. No normal app data was cleared.
-- Widget regressions cover direct saving, optional/cancelled guidance, preserved
-  guide state after edits, mismatch/date blockers, error-summary navigation and
-  320-pixel layouts with doubled text size.
-
-These checks use synthetic fixtures and isolated storage. The external laptop
-acceptance report covers the prior detailed-review build. Broader store layouts,
-physical-phone capture quality and final redistribution conditions remain open.
-Alpha.6 adds in-app memory-only capture; see [phone testing](phone-testing.md).
+Follow [testing](testing.md). Focused suites include
+[review](../test/review_page_test.dart),
+[sequential problems](../test/sequential_problem_review_test.dart),
+[promotions](../test/promotion_review_test.dart),
+[deposits](../test/deposit_review_test.dart),
+[duplicate choices](../test/duplicate_receipt_review_test.dart) and
+[value editing](../test/review_value_editor_test.dart). Native
+[streamlining](../integration_test/review_streamlining_test.dart) and
+[recognition/save](../integration_test/ocr_save_test.dart) exercise supported synthetic
+workflows. These checks do not establish broad photo accuracy or physical-phone
+acceptance of the exact released artifact; use [phone testing](phone-testing.md).

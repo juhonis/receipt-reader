@@ -66,61 +66,22 @@ ID fails with `receiptDeleted`. Retired row IDs remain reserved.
 returns the tombstone and selected revision. The startup integrity replay checks
 tombstone ancestry, reviewed-document hash/source, audit time, mutation grouping,
 minimal shell and empty current children, and rejects later snapshot resurrection.
-It still supports only the local origin; sync remains a separate milestone.
+It supports retained local and foreign histories; [sync conflicts](sync-conflicts.md)
+require an explicit choice for concurrent edit/delete heads.
 
-## Schema migration
+## Compatibility and verification
 
-Schema 3 adds receipt deletion state, nullable snapshot fields constrained by
-live/deleted state, and receipt-only tombstone operations. Versions 1 and 2
-migrate atomically to version 3. Table rebuilds temporarily disable foreign keys
-outside the DDL transaction, verify all references before commit, and restore
-foreign-key enforcement. Existing event bytes, dataset/device identities and
-retry records stay unchanged. Failed migration retains the old schema/version;
-future schema versions fail without resetting data.
+Deletion was introduced in schema 3. Current migration support is in the
+[storage contract](local-storage-contract.md#compatibility); migrations preserve
+canonical events, identities and retry results and roll back DDL/version on failure.
+Encrypted [backups](backup-recovery.md) retain tombstones and all prior financial
+history. Deletion is not secure erasure. Receipt undo and whole-dataset erasure are
+not implemented; concurrent edit/delete resolution uses the separate conflict UI.
 
-## Verification
-
-As of 2026-11-16, 98 app tests, 30 domain tests and 66 storage tests pass; app,
-domain and storage analysis is clean. The existing parser suite has 68 tests.
-Nine deletion widget tests cover both sources, filtered-history refresh,
-cancellation, stale screens, uncertain failures before/after commit, explicit
-uncertain exit, duplicate/back prevention during a pending write, and a
-320-pixel screen with 2× text. Correction tests also treat a deleted receipt as
-a stale save target.
-
-Storage tests cover canonical tombstone bytes, reopen/retry, immutable prior
-events, reserved row ownership, rejection of resurrection and mutation-ID reuse,
-filtered pagination, invalid deleted projections, and rollback at eight deletion
-write boundaries. Migration tests exercise populated released schemas 1 and 2,
-compare existing persisted values/event bytes, inject DDL failure, and retry
-migration and committed commands after reopening.
-
-Run the native synthetic smoke with:
-
-```powershell
-flutter test integration_test/receipt_deletion_test.dart -d emulator-5554 --no-uninstall
-flutter test integration_test/receipt_deletion_test.dart -d windows
-```
-
-It passes on Windows and Android in airplane mode. It cancels and confirms a
-manual deletion through the UI, reopens SQLite, verifies integrity and retries,
-then commits an OCR correction while deletion confirmation is open. The stale
-deletion is rejected; a fresh confirmation deletes the corrected receipt.
-Reopening preserves both tombstones, and old save retries cannot restore them.
-The smoke uses synthetic data in a guarded temporary application-support
-subdirectory and removes only that directory. It never opens the normal app
-database or private receipt files. This tests shared OCR receipt storage, not
-production Windows recognition.
-
-After native tests, restore the prior emulator airplane setting, rebuild the
-normal Windows/Android entry points, reinstall the normal APK without clearing
-app data, and launch the normal app. See [Windows setup](windows-development.md).
-
-## Next milestone
-
-The [structured backup/recovery core](backup-recovery.md) now preserves tombstones,
-event identities and row ownership with a fresh device identity on restore.
-Complete the encryption decision, user-facing export/import and safe activation
-before relying on this app as the only copy of financial history. Receipt
-undo, incoming sync/conflict resolution, and whole-dataset erasure are separate
-workflows; this deletion API does not implement them.
+Follow [testing](testing.md). The [widget tests](../test/receipt_deletion_test.dart),
+[storage tests](../packages/receipt_storage/test/deletion_test.dart),
+[replacement tests](../packages/receipt_storage/test/replacement_test.dart) and
+[native rehearsal](../integration_test/receipt_deletion_test.dart) cover cancellation,
+stale heads, frozen retries, unchanged earlier bytes, reserved rows, resurrection
+rejection, transaction rollback, SQL reopen and filtered-history refresh.
+Native checks use isolated synthetic storage, not normal receipt data.

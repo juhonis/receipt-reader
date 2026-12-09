@@ -1,22 +1,16 @@
 # receipt_domain
 
-Pure Dart storage-facing receipt values and source-specific review commands.
-The Flutter app uses them for manual and supported OCR saving through the local
-repository. See [receipt review](../../docs/receipt-review.md) for quick/guided
-approval and preservation of historical review evidence. The package also holds
-catalog, spending, category and price-comparison values and rules.
+Pure Dart durable receipt/catalog values, canonical codecs and source-specific
+reviewed commands. It also owns spending, category and price-comparison values/rules.
+It depends on the parser's exact finance/Helsinki-date rules, without Flutter,
+SQLite, native OCR or image integration.
 
-See [storage foundations](../../docs/archive/storage-foundations.md) for the API boundary,
-canonical fixtures, checks performed, and remaining work. The
-[storage contract](../../docs/local-storage-contract.md) specifies the intended
-Drift repository and eventual recovery/sync behaviour.
+[Receipt review](../../docs/receipt-review.md) explains quick/guided approval;
+[manual](../../docs/manual-saving.md), [OCR](../../docs/ocr-saving.md) and
+[saved-link](../../docs/saved-product-links.md) references define distinct commands.
+The [storage contract](../../docs/local-storage-contract.md) specifies how the
+repository revalidates commands, preserves historical assertions and commits events.
+Decoded historical documents never authorize a new local mutation.
 
-```powershell
-dart pub get
-dart analyze
-dart test
-```
-
-The package depends on the shared parser's financial and Helsinki date rules,
-not Flutter, SQLite, native OCR, or image libraries. Use Windows-native Dart in
-this shared checkout; WSL remains suitable for Git.
+Run `dart pub get`, `dart analyze` and `dart test` here using Windows-native Dart.
+See [testing](../../docs/testing.md) for shared/native checks.

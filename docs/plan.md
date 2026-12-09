@@ -58,7 +58,7 @@ deferred. Build it in reviewable stages:
 1. **Implemented:** bounded incremental export/apply, prefix-checked cursors,
    atomic retries, dependency validation and explicit conflict detection. Native
    temporary databases exercise the same SQLite replay path as backup recovery.
-   See the [core contract](architecture.md#implemented-storage-only-core-november-29-2026).
+   See the [core contract](sync-conflicts.md#incremental-sync-core).
 2. **Implemented:** durable conflict projections, retained candidates, explicit
    receipt/product/alias choices, analytics exclusions, and encrypted backup recovery
    of unresolved/resolved histories. Concurrent resolutions reopen for review.

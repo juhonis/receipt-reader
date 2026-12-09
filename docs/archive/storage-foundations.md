@@ -106,11 +106,11 @@ as did 68 parser tests, 40 storage tests and 53 Flutter tests at the manual-savi
 analyzers are clean. Native save/reopen verification on Android and Windows is
 documented in [manual saving](../manual-saving.md).
 
-The [local receipt repository](../local-storage.md) now uses Drift schema v2
+The [local receipt repository](../local-storage-contract.md) now uses Drift schema v2
 and transactional writes, with constraint/migration/failure tests. The app has
 private database ownership, Android backup/transfer exclusions, explicit manual
 field/row/relationship checks, saving and basic read-only history. The separate
 OCR evidence adapter is now implemented through the same storage boundary;
 see [OCR saving](../ocr-saving.md) for historical policy 2, current policy 3 and verification.
-[Manual corrections](../manual-corrections.md) and [OCR corrections](../ocr-corrections.md)
+[Manual corrections](../manual-saving.md#manual-corrections) and [OCR corrections](../ocr-saving.md#ocr-corrections)
 now use that boundary. Deletion, backup/restore and networking remain later steps.

@@ -108,7 +108,7 @@ and `build/`. WSL Git access does not move or back up application data.
 
 The normal database lives in application-support storage outside the repo/program
 folder. Preserve it across builds; use password-protected backups rather than
-relying on Git or sync. See [recovery](password-backups.md). To explore the charts,
+relying on Git or sync. See [recovery](backup-recovery.md). To explore the charts,
 use the explicitly opted-in [synthetic demo loader](sample-receipts.md).
 
 Keep commits focused on a coherent change with a concise one-line message. Update

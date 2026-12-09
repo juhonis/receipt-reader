@@ -1,9 +1,52 @@
 # Durable sync conflicts and explicit review
 
-Stage 2, November 29, 2026. This implements conflict storage and review on top of
-the [bounded sync engine](architecture.md#implemented-storage-only-core-november-29-2026).
-It adds no network endpoint, pairing, credentials or phone/PC exchange button.
-Release version and tags remain unchanged during development.
+The repository stores concurrent candidates and exposes explicit review. The
+[LAN transport](lan-sync.md) wraps the incremental engine in pinned HTTPS and
+manual pairing. Current format support is in the
+[storage contract](local-storage-contract.md#compatibility).
+
+## Incremental sync core
+
+`ReceiptSync` exposes `syncState()`,
+`exportSyncBatch(peerState, maxEvents:, maxBytes:)` and `applySyncBatch(batch)`.
+`SyncState`/`SyncBatch` have bounded codecs. Their internal plaintext checksums
+detect corruption; the LAN layer supplies authentication and encryption.
+
+Both replicas share a dataset and have distinct writer UUIDs. Reviewed encrypted
+backup restore provides initial adoption and a fresh writer; network bootstrap and
+merging unrelated populated datasets are unsupported.
+
+Per-origin committed cursors include a SHA-256 digest of the complete prefix.
+Export validates known prefixes; receive rejects gaps, missing causal/catalog
+dependencies, differing bytes under a reused identity and extension of its own
+writer stream. Incoming events keep their original IDs and consume no local
+sequence, so forwarding produces no echo writes.
+
+Apply commits complete batches, projections/conflicts, row ownership, retry records
+and cursors together. Identical replay is read-only. Malformed/truncated history
+and transaction failure acknowledge nothing. Compatible descendants advance by
+ancestry; concurrent candidates commit durably before user resolution.
+
+Mutation groups are indivisible. Duplicate replacement has separate creation and
+deletion mutation IDs, so export also fences an unacknowledged receipt creation
+with its immediately following same-origin deletion. This conservatively groups
+unrelated adjacent create/delete operations too. Dependency-ordered prefixes expand
+over these boundaries. A cap below the next complete unit returns `syncBatchLimit`,
+not an empty unfinished page.
+
+Alias handoffs choose final mappings before projection, preventing false uniqueness
+failures from interleaved historical activations. Export groups unknown competing
+alias identities for one branch/key; actual collisions disable matching until an
+atomic group choice. Foreign imports invalidate prepared restore previews using
+retained event count as well as local identity/sequence.
+
+Protocol batches are bounded to 128 events/4 MiB, state to 64 KiB and origins to 128.
+Retained history checks share the 20,000-event/64-MiB backup bounds. Backup handling
+also caps individual canonical events at 1 MiB; see its separate
+[export limits](backup-recovery.md#structured-inner-formats). Prefix calculation
+and verification scan bounded retained history; large-history
+performance remains an acceptance check. App operations share the workspace queue;
+every exchange binds the active dataset/writer and fails on activation changes.
 
 ## Receipt and catalog choices
 
@@ -23,7 +66,7 @@ The choice is a separate immutable approval referencing existing reviewed
 history. It does not relabel OCR as manual, rewrite original receipt approval
 bytes, invent evidence review or silently merge rows. A new deletion has its own
 explicit deletion approval. Audit clocks never choose winners. Stores remain
-creation-only in the ordinary write API; this stage does not add store editing.
+creation-only in the ordinary write API; ordinary branch editing is not exposed.
 
 Local confirmation binds the complete displayed head set. A changed head set
 requires refreshed candidates and a new choice. Uncertain save results freeze

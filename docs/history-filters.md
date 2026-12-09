@@ -28,8 +28,9 @@ Large-history performance remains a release check; there is no full-text index.
 
 ## Date, branch and amount filters
 
-The Android and Windows history screens support read-only filters for saved
-manual and OCR receipts. Open **Kuittihistoria → Suodata kuitteja**. Select a
+The Android and Windows history screens filter current resolved manual and OCR
+receipts. Deleted, unresolved and dependency-blocked receipts are excluded;
+[conflict notices](sync-conflicts.md) explain incomplete totals. Open **Kuittihistoria → Suodata kuitteja**. Select a
 stored branch and/or enter date and total-amount bounds, then choose
 **Käytä suodattimia**. Unused fields stay blank; **Kaikki toimipisteet** includes
 all branches. The applied bounds appear above the results.
@@ -54,8 +55,8 @@ all branches. The applied bounds appear above the results.
   failed first page cannot show rows from the previous query. Filter-dialog and
   refresh controls are disabled during a read; a new text query may supersede it.
 - Filters last for the current history screen only. Closing and reopening history
-  starts unfiltered. [Reviewed manual corrections](manual-corrections.md) and
-  [fresh-image OCR corrections](ocr-corrections.md) are available from receipt
+  starts unfiltered. [Reviewed manual corrections](manual-saving.md#manual-corrections) and
+  [fresh-image OCR corrections](ocr-saving.md#ocr-corrections) are available from receipt
   details; completing either refreshes the active filtered result.
 
 ## Repository contract
@@ -75,41 +76,19 @@ canonical data and projections. The existing branch/date index is reused. There
 are no writes, new events or changes to canonical
 receipt bytes, review provenance, identities or mutation retry records.
 
-After a local manual correction, history keeps the applied filter and restarts
-pagination from zero. A future concurrent writer/sync workflow must revisit
-pagination when records can move or disappear between page requests. Large-history performance remains a
-release check; an amount-only query has no dedicated amount index today.
+After correction, deletion or a saved-link edit, returning to history preserves
+filters and restarts pagination. Each page has its own transaction; multiple page
+requests are not a frozen snapshot across intervening writes/sync. Refresh to reload
+a changed dataset. Large-history performance remains a release check; an amount-only
+query has no dedicated amount index.
 
 ## Verification
 
-- `flutter test`: 73 app unit/widget tests passed after adding manual corrections.
-- `dart test` in `packages/receipt_storage`: 49 storage tests passed.
-- App and storage analyzers are clean.
-- New repository tests cover individual/combined bounds, identical branch names
-  with distinct IDs, exact signed limits, calendar boundaries, daylight-saving
-  transition days, filtering before pagination, read-only identity/event
-  preservation and canonical/projection checks.
-- Widget tests cover apply/reset/cancel/refresh, validation and branch-read
-  failures, initial/page-read retries, empty matches, in-flight controls and a
-  320-pixel screen with 2× text and full-range amounts.
-- The synthetic native smoke passes on Windows and Android in airplane mode. It
-  seeds 34 invented receipts in an isolated temporary app-support directory,
-  reopens SQLite, combines filters through the UI, loads 30 + 1 matching receipts,
-  opens details, refreshes/resets and checks unchanged content/identity/sequence.
-  It removes only its own temporary directory. No private receipt/image or the
-  normal app database is used.
-- Normal Android and Windows debug builds pass after native integration; the
-  normal APK and prior emulator airplane setting are restored.
-
-Run the native checks with:
-
-```powershell
-flutter test integration_test/history_filter_test.dart -d emulator-5554 --no-uninstall
-flutter test integration_test/history_filter_test.dart -d windows
-```
-
-Native checks install a test entry point. Rebuild the normal Android/Windows app
-when done and reinstall the normal debug APK on the emulator. See
-[Windows environment setup](windows-development.md) for the SDK and emulator
-commands. Deletion, structured backup/restore, products/aliases, sync and
-Windows OCR packaging remain open.
+Follow [testing](testing.md). Focused checks are
+[history UI](../test/history_page_test.dart), [text search](../test/text_search_test.dart),
+[repository filters](../packages/receipt_storage/test/history_filter_test.dart),
+[native filtering](../integration_test/history_filter_test.dart) and
+[native search](../integration_test/text_search_test.dart). They cover combined
+bounds, duplicate branch names with distinct IDs, exact signed limits, calendar/DST
+boundaries, search/category matching before pagination, read-only event preservation,
+retry/failure, stale-query rejection and enlarged narrow screens.

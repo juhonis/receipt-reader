@@ -1,170 +1,172 @@
-# Structured backup and isolated recovery core
+# Password-protected backups and recovery
 
-Status: core implemented on 2026-11-16. [Password-protected backup files and
-reviewed activation](password-backups.md) followed on 2026-11-17, with synthetic
-native checks on Windows and Android offline. This document describes the
-plaintext inner format and isolated rebuild API, below the encrypted app workflow.
+Android and Windows export and accept encrypted `.rrbackup` files. The structured
+plaintext core is an internal format, not a user-facing fallback. Backups retain
+past corrections and deleted records; they contain no receipt images, full OCR,
+source paths, evidence notes, credentials or peer trust. Live, staged and retained
+SQLite files rely on private OS storage rather than backup-password encryption.
 
-## Supported APIs and lifecycle
+## Using the app
 
-`ReceiptRepository.exportBackup()` returns canonical UTF-8 JSON bytes from one
-consistent read transaction. It first audits the database. A concurrent writer
-cannot leave the export with half of a branch/receipt mutation or mismatched
-projections. Export does not allocate sequences or change dataset/device identity.
+1. Open **Varmuuskopiointi ja palautus**. For export, enter the password twice and
+   choose **Tallenna salattu varmuuskopio**. Passwords require at least 12 Unicode
+   characters and at most 1024 UTF-8 bytes; case/spaces matter. There is no password
+   reset. Keep the password separately and a completed backup outside this device.
+2. Choose a destination with the native picker. Windows exclusively creates a new
+   file and never truncates an existing backup; Android creates a separate document.
+3. For restore, enter the backup password and choose **Avaa salattu varmuuskopio**.
+   Authentication and full history validation precede preview; failure leaves the
+   active data unchanged. Review receipt/deletion/event counts, any conflict warning
+   and the replacement notice. Check the review box and choose
+   **Ota varmuuskopio käyttöön**. This selects a complete dataset, not a merge.
+4. Cancelling preview removes its staged candidate. **Palaa edelliseen paikalliseen
+   aineistoon** separately confirms switching to the prior local slot. Both slots
+   remain retained; switching preserves each slot's writer identity and sequence.
+
+If the receipt database cannot open, startup offers **Palauta varmuuskopiosta**
+with normal editing/export disabled. It preserves unreadable original files.
+An unreadable/future workspace registry fails closed rather than silently resetting.
+Keeping prior slots is not secure erasure; automatic purging/dataset erasure are
+separate work. Sync propagates deletions and does not replace an independent backup.
+
+## Encrypted envelope v1
+
+| Bytes | Meaning |
+| --- | --- |
+| 0..7 | ASCII `RRBACKUP` |
+| 8 | Envelope version 1 |
+| 9 | Fixed algorithm suite 1 |
+| 10..25 | Fresh random 16-byte Argon2id salt |
+| 26..37 | Fresh random 12-byte GCM nonce |
+| 38..end-17 | AES-256-GCM ciphertext |
+| final 16 | Authentication tag |
+
+Suite 1 derives a 32-byte key using Argon2id v19, 19,456 KiB memory, two iterations
+and one lane. All 38 header bytes are authenticated additional data. Input files
+cannot choose KDF costs. Unknown suites/versions, short and oversized inputs fail
+before derivation. Maximum encrypted size is 64 MiB plus 54 bytes.
+
+The pinned `cryptography` 2.9.0 implementation runs derivation/encryption in a worker
+isolate and uses secure random salt/nonce. Passwords/keys are not persisted or sent
+through native channels. Mutable buffers are cleared where practical; runtime
+strings/copies do not guarantee memory zeroization. Authentication failures do not
+distinguish wrong passwords from tampering. A valid tag still requires complete
+historical validation. The synthetic compatibility fixture was independently
+generated with Python `argon2-cffi` and `cryptography`.
+
+The parameters follow the [OWASP Argon2id baseline](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#argon2id).
+See [implementation](../packages/receipt_storage/lib/src/protected_backup.dart).
+
+## Structured inner formats
+
+The reader accepts formats 1–7. Export chooses the highest required format from
+**all retained history**, so unlinking, clearing a label or deleting a receipt does
+not remove its format requirement. The encrypted outer envelope stays v1.
+
+| Inner format | Retained feature requiring it |
+| --- | --- |
+| 1 | Receipt/branch history without catalog records |
+| 2 | Products or aliases |
+| 3 | Receipt snapshots containing reviewed product links |
+| 4 | Categorized product-v2 events |
+| 5 | Saved product-link review policy 4 |
+| 6 | Product-v3 comparison keys |
+| 7 | Conflict-capable history: unresolved conflicts or retained resolution events |
+
+Format 7 takes precedence over 6. Earlier ordinary histories retain their exact
+older representation. The JSON envelope has `format: receipt_reader_backup`, a
+string `format_version`, `content_sha256` and canonical content. It includes:
+
+- Dataset ID, supported event version and counts for events, stores, receipt
+  identities/deleted shells, reserved rows and heads; applicable catalog/conflict
+  counts are added by later formats.
+- Every original canonical event string and SHA-256, with parents/dependencies,
+  origin/sequence, mutation grouping, snapshots, reviews and tombstones.
+- All selected/maximal entity heads, checked against replay rather than trusted.
+
+Use fixed field order, compact strict UTF-8 without BOM/trailing whitespace and
+canonical decimal strings. Unknown/missing fields, noncanonical data, downgraded
+version declarations, invalid events, missing ancestry, stream gaps, identity reuse
+and incomplete mutations fail. Recomputed checksums cannot bypass domain/history
+validation; checksums are corruption checks, not publisher authentication.
+
+Bounds are 64 MiB per inner package, 20,000 events, 1 MiB per canonical event,
+128 origins and 200,000 reserved row identities. Oversized exports fail without
+truncation. Current schema/payload/protocol support is centralized in
+[compatibility](local-storage-contract.md#compatibility).
+
+## Core APIs and restored identity
+
+`ReceiptRepository.exportBackup()` audits and exports canonical bytes from one
+consistent read transaction, without allocating sequences or changing identity.
+A concurrent writer cannot create a half-mutation export.
 
 `ReceiptRepository.restoreBackup(bytes, stagingParent: privateDirectory)` validates
-the bytes and creates a unique `receipt-restore-*` subdirectory under the existing
-caller-selected directory. It never chooses or replaces an active database path.
-It rebuilds a new schema-10 database transactionally from immutable events, audits
-it, checks the rebuilt manifest and heads, and closes it before returning a
-`RestoredReceiptBackup`. The result exposes its directory, database file, fresh
-identity and counts. It can be opened with `ReceiptRepository.open` for inspection.
+and rebuilds a unique `receipt-restore-*` directory under the caller's existing
+private parent. It transactionally replays into the current schema, audits projections
+and manifest/heads, then closes before returning `RestoredReceiptBackup` with its
+files, identity and counts. The caller owns successful output until activation or
+cleanup. Failure closes/removes only that attempt's guarded directory.
 
-The caller owns successful staging output and must keep it private and either
-activate or remove it. On validation/rebuild failure, the connection closes and
-only that attempt's guarded staging directory is removed. A process termination
-can leave staging output; the workspace now cleans unregistered staging on startup
-and retains all activated slots. This API is not a restore-over-existing-data operation and
-has no hidden replace or merge fallback.
+Restore keeps the dataset and original event bytes, candidates, tombstones, row
+ownership and retry results. It assigns a writer UUID distinct from all imported
+origins and starts its allocator at sequence 1. Cursors are recomputed from complete
+history; trust and peer acknowledgements are not imported. Audit order follows
+causal dependencies and origin sequences, never clocks or SQL insertion order.
 
-## Structured formats 1, 2, 3, 4 and 5
+Alias handoffs choose final mappings before materialization; interleaved historical
+activations cannot create a false uniqueness failure. Final collisions remain durable
+conflicts with matching disabled. Conflicted receipts remain excluded until reviewed;
+a fresh writer does not approve their content. Committed old save retries return
+their original result without resurrecting deleted receipts.
 
-[Catalog storage](product-catalog.md) adds inner version 2 for datasets with
-products/aliases, including their full event history and manifest counts. Datasets
-without catalog records retain the exact v1 format. Both restore; older builds
-reject unsupported versions. Version 3 retains the v2 manifest and includes
-reviewed receipt-to-product revision dependencies. Any linked snapshot in retained
-history requires v3, even after unlinking/deletion. V1/v2 exports are unchanged
-when no links occur. Password encryption is independently versioned and unchanged.
+After restore, remove the old pairing on both devices and
+[re-pair explicitly](lan-sync.md). Later peer changes, including events from the old
+writer, can be received without extending that old writer or rewinding the peer.
+Unrelated populated datasets cannot be merged.
 
-[Product categories](product-categories.md) add inner version 4 whenever retained
-history includes a categorized product-v2 event, including after category clearing.
-Original receipt/event bytes remain intact. Product event payload version 2 is
-explicit; all other event kinds retain version 1. Earlier datasets still select
-their exact v1/v2/v3 formats. Restore accepts versions 1–5 and refuses unsupported
-or downgraded declarations. Older apps cannot restore category backups.
+## Atomic activation and retained data
 
-[Saved product-link reviews](saved-product-links.md) add inner version 5 whenever
-retained history contains policy 4, including after unlinking or deletion. Replay
-validates the exact predecessor digest and permits only product-link changes.
-Earlier datasets retain their exact v1/v2/v3/v4 formats. Encryption remains v1.
+The initial `receipts.sqlite` remains intact. A version-1 `workspace.sqlite` registry
+with WAL/FULL selects active/previous slots and generation. Restored slots remain
+under unique `receipt-restore-*` directories. An exclusive lease prevents two app
+processes from owning the workspace.
 
-The v1 envelope has a fixed format name (`receipt_reader_backup`), string version
-`1`, SHA-256 of canonical content, and content. Content contains:
+Activation audits/opens the candidate, then commits the active/previous selection
+in one registry transaction. It never renames, overwrites or deletes receipt files.
+After commit the adapter swaps repositories and closes the old connection. A lost
+COMMIT response is reconciled against persisted selection; an uncertain state blocks
+mutations until restart. Before commit, restart selects the old slot; after commit,
+it selects the new one. Startup removes only unregistered staging under the owned
+prefix and retains every activated slot. A missing selected file is an error.
 
-- Dataset ID and event-envelope version.
-- Counts of events, branches, receipt identities, deleted receipts, reserved row
-  identities and selected heads. Receipt counts include deleted shells.
-- Every original canonical event string and its SHA-256, including receipt
-  snapshots, review assertions, deletion tombstones, causal parents/dependencies,
-  original origin/sequence identities and mutation grouping.
-- The selected entity heads, checked against replay rather than trusted as input.
+Receipt reads/writes, catalog changes, sync and backup operations share the workspace
+queue. Activation rechecks the staged digest/fresh writer and rejects stale previews,
+including after foreign imports. Android backup/transfer exclusions cover registry,
+slots, sidecars and identities.
 
-The JSON uses fixed field order, compact encoding, canonical decimal strings and
-strict UTF-8 without a BOM or trailing whitespace. Unknown/missing fields,
-noncanonical representations, unsupported versions, invalid values, incomplete
-mutations, missing ancestors, stream gaps and reused identities fail validation.
-Recomputing checksums does not bypass domain or historical consistency checks.
-Checksums detect corruption; they do not authenticate who created a package.
+## Native files and cancellation
 
-Current bounds are 64 MiB per package, 20,000 events, 1 MiB per canonical event,
-128 event origins and 200,000 historical row identities. Exports exceeding a bound
-fail explicitly rather than truncating history. Schema, backup, event, review and
-deletion-policy versions are separate. Recovery now targets schema 8;
-schema-1–7 migration and legacy-format recovery checks remain required.
+Windows `file_selector` uses bounded reads and exclusive creation/flushing. Android
+uses `ACTION_CREATE_DOCUMENT`/`ACTION_OPEN_DOCUMENT`, off the activity thread, with
+only encrypted bytes crossing the channel, bounded reads, no plaintext cache,
+persistent URI grant or broad storage permission. Picker cancellation is normal.
+A provider failure/crash may leave an incomplete encrypted file; it cannot pass
+import authentication and does not truncate earlier backups.
 
-The core representation is plaintext and contains financial history, including
-prior corrected/deleted records. It excludes receipt images, raw OCR dumps,
-free-text evidence notes, credentials, private keys and peer trust. Historical
-origin IDs remain with events; there is no active-device assignment or saved
-sequence allocator in the package. The normal app wraps it in authenticated password encryption; its native pickers
-do not offer this plaintext format. The user chose password protection on 2026-11-17.
-
-## Conflict history and inner format 7
-
-[Cross-store comparisons](cross-store-prices.md) introduced inner format 6.
-[Conflict review](sync-conflicts.md) adds format 7 for any retained resolution or
-unresolved conflict. It includes every candidate event, all maximal heads and a
-count of conflicted/dependency-blocked entities. Resolution events use envelope 2
-and payload 4; content declares event support 2. Ordinary historical event bytes
-and ordinary format-1–6 backups remain unchanged. Restore reconstructs and audits
-the graph, conflict projections, exclusions and immutable retry identities.
-
-The encrypted envelope stays version 1. Restore preview warns when conflict or
-dependency-blocked records are present. A fresh writer identity does not clear
-conflicts or approve candidates. Old apps must refuse format 7/schema 10 safely.
-
-## Identity and replay after restore
-
-Restore retains the dataset ID and every original event's bytes and identity.
-It assigns a new device UUID distinct from all imported event origins, starting
-its local allocator at sequence 1. Historical origin streams remain immutable.
-Local contiguous-history cursors are recomputed from events; peer trust and
-acknowledgement state are not imported. After restore, [manual LAN sync](lan-sync.md) requires explicit re-pairing.
-
-Integrity auditing now sorts history by causal dependencies and each origin's
-previous sequence, with stable revision ordering for independent events. Audit
-clocks and SQL row insertion order do not select receipt heads. The current
-repository durably retains conflicts and rejects provenance changes and
-unsupported catalog mutations. The [storage-only sync core](architecture.md#implemented-storage-only-core-november-29-2026)
-now imports compatible incremental history using the same replay/audit path.
-Restored writers can recover later peer events, including events from their old
-origin, without reusing that old writer identity or rewinding the peer. Foreign
-imports also invalidate prepared restore previews through the retained event count.
-
-Alias replay selects final mappings before materializing alias projections. This
-allows a deactivation on one origin followed by a new mapping on another, even
-when independent historical activations interleave in canonical replay order.
-Final active-key collisions become durable conflicts with disabled mappings. These newly valid histories need
-the updated reader; older builds can refuse them despite unchanged format syntax.
-
-Receipt projections, row ownership and mutation retry results are reconstructed
-and verified. Retired IDs remain reserved, tombstones still exclude deleted
-receipts, and replaying an old committed save returns its old result without
-resurrection. A new correction/deletion uses the recovered installation's origin
-and can reference a preserved historical head. Repeated backup/restore cycles
-retain all historical streams and reset only the active installation identity.
+Processing disables controls/back navigation and clears masked password fields once
+started. Late prepared results are discarded if the route closes. Preview cancellation
+and rebuild failure remove only the owned staging attempt.
 
 ## Verification
 
-The storage suite has 98 passing tests, including 32 new recovery tests. Coverage
-includes an independently generated empty golden fixture; exact historical bytes,
-metadata and row ownership; OCR provenance; retries and deletion retention;
-three restore cycles with intervening writes; signed 64-bit extremes and printed
-timestamps; concurrent snapshot export; malformed/future/oversized packages;
-forged resurrection; and cleanup after late manifest/history failures. Existing
-migration, disk-full, concurrency and write-rollback suites still pass. App tests
-remain at 98; app and storage analysis are clean.
-
-```powershell
-cd packages/receipt_storage
-dart analyze
-dart test
-cd ../..
-flutter test integration_test/backup_restore_test.dart -d windows
-flutter test integration_test/backup_restore_test.dart -d emulator-5554 --no-uninstall
-```
-
-The native smoke writes a synthetic package to a private temporary file, restores
-and reopens it, verifies identity and old command retries, displays the recovered
-OCR receipt in history, deletes it through the UI on the new origin, restores
-again, rejects a corrupt package and confirms the source database is unchanged.
-It uses a guarded temporary application-support directory, never the normal app
-database or private receipt images. Android runs in airplane mode. Restore the
-prior airplane setting and normal application builds after native tests; see
-[Windows setup](windows-development.md).
-
-## App workflow
-
-[Password-protected backups](password-backups.md) now add native file selection,
-validated preview, explicit replacement confirmation, transactional slot selection
-and previous-dataset recovery. The current suites contain 115 app tests and 120
-storage tests; the counts above describe the earlier core milestone.
-
-## Supported-schema native rehearsal
-
-[Migration and encrypted recovery checks](migration-recovery.md) now exercise
-schemas 1–4 through native upgrade, further reviewed writes, encrypted activation,
-fresh-origin writes, reopen and previous-dataset recovery. They verify original
-event bytes, projection values, row ownership and both spending/price summaries.
-The earlier counts above describe the original recovery milestones.
+Use [testing](testing.md) and [migration/recovery](migration-recovery.md).
+[Protected-backup tests](../packages/receipt_storage/test/protected_backup_test.dart)
+cover independent crypto compatibility, random encryption, bounds and tampering;
+[workspace tests](../packages/receipt_storage/test/workspace_test.dart) cover slot
+selection, stale previews, rollback and process exits. Native
+[backup](../integration_test/protected_backup_test.dart),
+[core replay](../integration_test/backup_restore_test.dart) and opt-in
+[picker](../integration_test/backup_picker_test.dart) tests use isolated synthetic
+data. These checks do not certify physical power-loss durability, cloud-provider
+reliability, manufacturer transfer behavior or retained-device upgrade acceptance.

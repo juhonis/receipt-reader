@@ -214,4 +214,4 @@ receipt accuracy remain open.
 Verification of this revision includes the exact-image Windows quick-save/reopen,
 Android real-engine guided-save/reopen in airplane mode, native correction/stale
 write checks on both platforms, and native schema-1–5 migration/recovery. Full
-suite counts and coverage are in [receipt review](receipt-review.md#verification-november-21-2026).
+suite counts and coverage are in [receipt review](receipt-review.md#verification).

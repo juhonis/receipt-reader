@@ -1,6 +1,6 @@
 # Product links on saved receipts
 
-Implemented November 23, 2026 for offline Windows and Android workflows.
+Available offline on Windows and Android for saved manual and OCR receipts.
 
 ## Use the shortcut
 
@@ -54,43 +54,22 @@ require returning to history and reopening.
 
 ## Compatibility and recovery
 
-**Schema 8** rebuilds only the review projection for policy 4 when upgrading from
-schema 7. Earlier released schemas 1–6 run their required migrations in the same
-transaction. Failed migrations preserve the prior schema/values and can retry.
-Existing canonical documents, events, identities and retry results do not change.
-Older executables refuse the upgraded database; keep using the updated app.
+Policy 4 was introduced in schema 8; it is supported by the
+[current schema](local-storage-contract.md#compatibility). Migration preserves
+original canonical documents, events, identities and retry results.
 
-Structured inner backup **5** is required whenever retained history contains a
-policy-4 revision, including after unlinking or receipt deletion. Recovery accepts
-inner versions 1–5, rebuilds schema 8 and validates link-only predecessors and
-unchanged fields. Datasets without policy 4 keep their previous exact v1/v2/v3/v4
-export format. Receipt/event payload versions stay unchanged. The authenticated
-password-protected envelope stays **v1**, and app backup files remain encrypted.
+Any retained policy-4 revision requires at least structured backup 5, including
+after unlinking or receipt deletion. Later features can require format 6 or 7;
+[backup selection](backup-recovery.md#structured-inner-formats) considers all history.
+The reader supports 1–7 and rebuilds the current schema, validating predecessor
+digests and unchanged financial fields. The encrypted outer envelope stays v1.
 
 ## Verification
 
-The complete suites pass: **102 domain, 220 storage and 194 app tests**, with clean
-Flutter analysis. The dependency notice audit and its four Python tests pass.
-Focused cases cover link/replacement/removal, explicit selection,
-no-op/cancellation, retained catalog saves, stale/deleted/cross-branch rejection,
-identical uncertain retries, historical catalog revisions, checksummed forged
-backups, encrypted recovery and unclassified-history refresh. The editor and
-picker also work at 320px with doubled text.
-
-Native Windows and Android airplane-mode tests migrate a real schema-7 dataset,
-link saved OCR and manual purchases, verify signed category totals/item discounts,
-unlink a row, restore an encrypted backup and reopen. Windows screenshots use
-synthetic data and have been visually checked. Historical migration/rollback and
-recovery rehearsals now include schemas 1–7. Normal user data and private receipt
-images are not read or cleared by these tests.
-
-```powershell
-flutter analyze
-flutter test
-flutter test integration_test/receipt_product_links_test.dart -d windows
-flutter test integration_test/receipt_product_links_test.dart -d emulator-5554 --no-uninstall
-```
-
-Run Android native tests offline and restore its prior airplane setting. Rebuild
-normal Windows Debug/Release and Android Debug entry points after native tests;
-upgrade-install Android with `adb install -r` and launch the normal app.
+Follow [testing](testing.md). The [widget workflow](../test/receipt_product_links_test.dart),
+[storage tests](../packages/receipt_storage/test/product_link_review_test.dart) and
+[native rehearsal](../integration_test/receipt_product_links_test.dart) cover explicit
+link/replacement/removal, no-op/cancel, separately retained catalog saves, stale/deleted/
+cross-branch rejection, exact retries, historical revisions and forged predecessor
+backups. Native synthetic checks migrate a schema-7 fixture, link manual/OCR rows,
+verify signed category/item-discount totals, restore encrypted history and reopen.

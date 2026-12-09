@@ -1,16 +1,15 @@
 # receipt_storage
 
-Drift/SQLite repository for reviewed local manual and supported OCR receipts.
-The Flutter app owns an application-support database and provides explicit saving
-and read-only history with validated branch/date/exact-cent filters. See the
-[filter contract and native checks](../../docs/history-filters.md). Supported older
-schemas migrate without rewriting event history; current format versions are in
-the [roadmap](../../docs/plan.md#current-baseline).
-[Store-scoped products and aliases](../../docs/product-catalog.md) provide catalog
-revisions, exact suggestions, reviewed receipt links and encrypted recovery.
-Categories and explicit cross-store comparison groups extend those links without
-merging products. See [storage implementation](../../docs/local-storage.md),
-[OCR saving](../../docs/ocr-saving.md) and the [contract](../../docs/local-storage-contract.md).
+Drift/SQLite repository for reviewed manual/OCR receipts, catalog revisions,
+exact analytics, immutable causal history, conflict review and encrypted recovery.
+The Flutter app owns private application-support files and a queued active workspace.
+
+The [storage contract](../../docs/local-storage-contract.md) owns APIs, invariants
+and [format compatibility](../../docs/local-storage-contract.md#compatibility).
+See [history/search](../../docs/history-filters.md),
+[catalog](../../docs/product-catalog.md), [OCR commands](../../docs/ocr-saving.md),
+[backup/replay](../../docs/backup-recovery.md) and
+[sync/conflicts](../../docs/sync-conflicts.md) for their specific behavior.
 
 Run with Windows-native Dart:
 

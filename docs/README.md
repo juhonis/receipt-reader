@@ -19,23 +19,23 @@ Their dated verification sections describe the build tested at that time; they a
 not the current release checklist or a place to append every later test run.
 
 - Design and storage: [architecture](architecture.md), [storage contract](local-storage-contract.md),
-  [local repository](local-storage.md), [migration/recovery](migration-recovery.md).
+  [local repository](local-storage-contract.md), [migration/recovery](migration-recovery.md).
 - Import and OCR: [image import](image-import.md), [parser](parser-foundations.md),
   [Windows engine and bundle](windows-ocr.md), [Finnish corpus](finnish-ocr-corpus.md),
   [Windows clean-machine test](windows-ocr-clean-machine.md).
 - Receipt workflows: [manual save](manual-saving.md), [OCR save](ocr-saving.md),
-  [review](receipt-review.md), [manual correction](manual-corrections.md),
-  [OCR correction](ocr-corrections.md), [deletion](receipt-deletion.md),
+  [review](receipt-review.md), [manual correction](manual-saving.md#manual-corrections),
+  [OCR correction](ocr-saving.md#ocr-corrections), [deletion](receipt-deletion.md),
   [duplicate comparison/replacement](receipt-review.md#possible-duplicate-receipts),
   [filtered history](history-filters.md).
 - Products: [catalog](product-catalog.md), [saved links](saved-product-links.md),
-  [inline editing](inline-product-editing.md), [purchase history](purchase-history.md),
+  [inline editing](product-catalog.md#inline-editing), [purchase history](purchase-history.md),
   [trends](product-trends.md), [rankings](product-rankings.md),
   [categories](product-categories.md), [cross-store prices](cross-store-prices.md).
 - Charts: [dashboard](spending-dashboard.md), [spending summaries](spending-summary.md),
   [store comparisons](store-comparisons.md).
 - Recovery and distribution: [backup format](backup-recovery.md),
-  [password-protected backups](password-backups.md), [dependency notices](dependency-licenses.md).
+  [password-protected backups](backup-recovery.md), [dependency notices](dependency-licenses.md).
 - Sync: [manual LAN pairing and exchange](lan-sync.md), [durable conflicts and explicit review](sync-conflicts.md).
 - [Historical experiments](archive/README.md): superseded prototypes and engine evaluations.
 

@@ -6,7 +6,7 @@ juoma**, **Kodinhoito**, **Hygienia ja terveys**, **Vapaa-aika** or **Muut**, or
 a custom label. Clear the field to leave the product unclassified. Check the
 existing catalog review box and save. Categories are not guessed from OCR.
 
-[Inline editing](inline-product-editing.md) also provides product creation/category
+[Inline editing](product-catalog.md#inline-editing) also provides product creation/category
 editing inside receipt product selection, and a shortcut on saved linked rows.
 Catalog saves remain separate; explicitly choose the product to link a receipt row.
 
@@ -23,7 +23,8 @@ reviewed category. This applies only to receipt rows explicitly linked to that
 product. It preserves their original names, quantities, amounts, reviewed product
 revisions, receipt bytes and events. Changing or clearing a category immediately
 changes reporting for those links. It never matches old receipt rows automatically.
-Use receipt correction to explicitly add a missing product link.
+Use [saved product-link editing](saved-product-links.md) to explicitly add a missing
+link without repeating financial or OCR image review.
 
 **Seuranta → Kulutus tuoteluokittain** follows the selected week, month, year or
 custom range and branch filter. It shows categorized product-row coverage, exact
@@ -58,23 +59,16 @@ it. Returning refreshes the dashboard after receipt corrections or deletion.
 
 ## Storage and backup compatibility
 
-**Schema 7** upgrades released schemas 1–6 transactionally. It permits product
-event payload version 2 while retaining version 1 for all other event kinds.
-Product documents without a category retain byte-compatible v1 encoding;
-categorized documents use v2. Latest categories are read from verified canonical
-product events rather than a new SQL category projection. Existing receipt and
-event bytes stay unchanged during upgrade.
+Categories are read from verified canonical product events, not a SQL category
+column. Categorized product documents use payload v2; comparison-key documents
+use v3 and can also contain a category. Unclassified products without comparison
+data keep byte-compatible v1 encoding. Historical receipt/event bytes are unchanged.
 
-The structured backup selects **inner version 4** when any retained product-v2
-event exists, even after a category is cleared. It retains all category edits and
-original receipt links. Earlier datasets keep their v1/v2/v3 exports unchanged.
-Restore accepts all four versions and rejects a downgraded version declaration.
-The password-protected envelope and crypto suite remain version 1.
-
-Older applications refuse the upgraded database and category backups. Keep the
-new executable and independent encrypted backups available. Category editing does
-not change the existing backup limits, replacement confirmation, fresh device
-identity on restore, or retained previous datasets.
+Retained product-v2 events require at least inner backup 4, including after clearing
+a category; higher retained features select a later format. Current supported
+versions are in [compatibility](local-storage-contract.md#compatibility) and
+[backup selection](backup-recovery.md#structured-inner-formats). Keep compatible
+software and independent encrypted backups after upgrading.
 
 Category, store and calendar folds share one verified read transaction and the
 workspace queue. Product metadata uses a bounded 128-entry cache. At most 64
@@ -82,32 +76,11 @@ selected category groups, including special groups, are retained. Exceeding the
 limit fails the whole dashboard with a request to narrow its range or branch;
 no partial monetary result is shown.
 
-## Verification (November 23, 2026)
+## Verification
 
-All 178 app, 92 domain, 206 storage and 123 parser tests pass (599 total), with
-clean analysis. The dependency notice audit and its four Python tests pass.
-
-The category domain tests cover v1 compatibility, strict v2 decoding, label rules,
-exact mixed signed rows, immutable results, historical regrouping, special-name
-collisions, large integers and the group limit. Storage tests cover current-label
-history, filtering before pagination over multiple batches and date precisions,
-unchanged receipt bytes, retries, reopen, v4 recovery and downgrade refusal.
-
-Widget tests exercise reviewed editing, frozen retries, historical regrouping,
-receipt links, unclassified/special groups and a 320px editor at doubled text size.
-Native Windows and Android airplane-mode tests migrate a real generated schema-6
-fixture, edit a category through the UI, open older linked receipts, regroup
-again, activate an encrypted backup with a queued dashboard read, reopen, and
-return to the previous dataset. Windows editor/dashboard screenshots were
-visually checked. Only guarded synthetic datasets are used; normal receipt data
-and private receipt images are untouched.
-
-```powershell
-flutter test test/category_workflow_test.dart
-flutter test integration_test/category_workflow_test.dart -d windows
-flutter test integration_test/category_workflow_test.dart -d emulator-5554 --no-uninstall
-```
-
-Restore the prior emulator network setting and normal application build entry
-points after native integration tests. Also run the app and package suites,
-analysis and dependency notice audit before packaging.
+Follow [testing](testing.md). The [category workflow](../test/category_workflow_test.dart)
+and [native rehearsal](../integration_test/category_workflow_test.dart) cover reviewed
+labels, current-category regrouping, typed special groups, exact signed totals,
+filtering before pagination, unchanged receipt bytes, migration, encrypted recovery
+and enlarged narrow layouts. Generated schema-6 fixtures include actual older product
+links. Only isolated synthetic datasets are used.
