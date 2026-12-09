@@ -1,162 +1,144 @@
-# Product purchase history and prices
+# Product purchase history, prices and trends
 
 Open **Tuotteet ja kuittinimet**, select a branch, and use the chart icon beside a
-product. Tapping the product name still opens its reviewed catalog editor.
-**Ostohistoria ja hinnat** lists explicitly linked product rows from that branch's
-current, nondeleted receipts. Equal-name products remain independent identities.
-Aliases suggest links during receipt review; they never add historical links.
+product. Its name opens the catalog editor instead. **Ostohistoria ja hinnat**
+shows explicitly linked product rows from current, nondeleted reviewed receipts.
+Unresolved receipt conflicts and receipts dependent on conflicted catalog records
+are excluded until resolution. Equal names remain separate identities; aliases
+only suggest links during review and never add historical links.
 
-[Product rankings](product-rankings.md) also open this view directly from Seuranta,
-using the chosen product/branch and the dashboard's exact inclusive dates. The full
-ranking list uses the same shortcut. Returning refreshes the originating ranking;
-changing or clearing the product-history range is an explicit local choice.
+[Dashboard product rankings](spending-dashboard.md#product-spending-rankings)
+open the same view with the exact branch/product identity and inclusive dashboard
+dates. Returning refreshes the originating ranking. History's date controls can
+deliberately change or clear that local scope.
 
-Each page contains up to 30 product rows, including separate duplicate rows on the
-same receipt. Filtering happens in SQLite before pagination. Ordering uses the
-printed Helsinki civil date/time, receipt ID and original row position. A date-only
-receipt does not acquire an invented time or UTC instant. Corrections replace the
-current observation; unlinking or deleting removes it from this view. Earlier
-snapshots remain in immutable storage and encrypted backups.
+Details contain up to 30 rows per page, including duplicate product rows on one
+receipt. SQLite filters before pagination, ordering by printed Helsinki civil
+date/time descending, receipt ID ascending and original row position. Date-only
+receipts gain no invented time or UTC instant. Corrections replace observations;
+unlinking/deletion removes them. Earlier snapshots remain in immutable storage
+and encrypted backups.
 
 ## Price policy
 
-- Preserve the saved row amount, original/raw name, purchased quantity, reviewed
-  unit price, and exact saved product revision. Show these beside the interpretation.
-- Effective product cents equal the row amount plus its explicitly attached item
-  discounts. An already-net row must not have the same discount recorded again as
-  a financial line; the existing receipt review rules still apply.
-- Show attached deposits separately and exclude them from product prices. A
-  standalone deposit has no product attribution and remains visible on the receipt.
-- Never allocate receipt-wide discounts or adjustments to products. Show a warning
-  on affected observations and chart groups. Their prices are before these amounts,
-  rather than claims about final checkout cost. Open the receipt for full context.
-- Require a positive reviewed purchased quantity for a normalized price. Package
-  metadata never supplies a missing quantity. Preserve missing-quantity rows in
-  history without a normalized chart point.
-- Returns (negative amount or quantity) remain visible but do not enter positive
-  purchase comparisons. A negative effective amount is also excluded. A zero
-  effective amount after item discounts is a valid free purchase.
-- Keep kilograms, litres and pieces in separate comparison groups. Kilogram and
-  litre prices compare the same explicitly linked product identity by purchased
-  unit; no package-size conversion is inferred. Piece prices are additionally
-  separated by the product revision saved with the receipt link. This conservative
-  rule prevents a later package edit from silently changing an earlier basis, but
-  also splits groups after a name-only edit. No cross-branch comparison is inferred.
+- Preserve the saved amount, raw name, purchased quantity, reviewed unit price and
+  exact linked product revision beside the interpretation.
+- Effective product cents are the row amount plus explicitly attached item
+  discounts. Do not record an already-net discount again as a financial line.
+- Show attached deposits separately, excluding them from product prices.
+  Standalone deposits remain on the receipt without product attribution.
+- Never allocate receipt-wide discounts or adjustments to products. Warn on
+  affected observations/groups: these prices precede those amounts. Open the
+  receipt for the complete checkout context.
+- Normalization requires a positive reviewed purchased quantity; package metadata
+  cannot supply it. Missing-quantity rows remain visible without price points.
+- Returns (negative row amount or quantity) and negative effective amounts do not
+  enter purchase-price comparisons. A zero effective amount is a valid free purchase.
+- Kilograms, litres and pieces form separate groups for the same explicitly linked
+  product. No package conversion or cross-branch matching is inferred. Piece
+  prices also separate by the product revision saved with the link, even after a
+  name-only edit; later package edits cannot change an earlier comparison basis.
 
-Unit prices are exact rational cents per purchased unit. Comparisons and extrema
-use BigInt cross multiplication, with no intermediate rounding or binary floating
-point. Display rounds EUR/unit to four decimal places, half away from zero. The
-saved reviewed rate remains separate: dividing the rounded line amount by quantity
-may differ from that rate. Only relative chart coordinates use floating point,
-computed after exact comparison and scaling.
+Unit prices are exact rational cents per purchased unit, compared by `BigInt`
+cross multiplication. Display rounds EUR/unit to four decimals, half away from
+zero. The saved reviewed rate remains separate: dividing a rounded line amount
+by quantity can differ from it. Only scaled chart coordinates use floating point.
+[Cross-store prices](cross-store-prices.md) have separate explicit same-product
+groups and historical reviewed package-size rules.
 
-## Date ranges, summary and charts
+## Date ranges and summary
 
-Use **Valitse aikaväli** to enter inclusive Finnish calendar days (1970–2099).
-Either bound can be blank. Times, invalid calendar dates and reversed ranges are
-rejected. Cancel keeps the existing selection; **Tyhjennä suodattimet** restores
-all dates. Changing the range resets the receipt page and scrolls to the beginning.
+**Valitse aikaväli** accepts inclusive Finnish calendar days in 1970–2099, with
+either bound blank. Times, invalid dates and reversed ranges are rejected. Cancel
+keeps the selection; **Tyhjennä suodattimet** restores all dates. A range change
+resets pagination and scrolls to the summary.
 
-The summary and charts cover **every matching product row across all pages**.
-Detail rows remain paginated in groups of 30. Total rows partition exactly into
-comparable rows, returns, missing-quantity rows and negative-effective-price rows,
-in that priority order. A return without quantity counts as a return once.
-Receipt-discount and adjustment warnings have separate, potentially overlapping
-row counts. Product row subtotals include returns and linked item discounts where
-labelled, but exclude deposits and unallocated receipt-wide amounts; these are
-not whole-receipt spending totals. Unlinked rows never enter this product summary.
+Summary and charts cover **every matching row across all pages**. Exclusion
+classification checks returns first, then missing quantity, then negative effective
+price; all other rows are comparable. These counts partition total rows exactly,
+so a return without quantity counts once. Receipt-discount and adjustment warning
+counts are separate and may overlap. Raw and effective product subtotals include
+returns where labelled; effective subtotals include item discounts. Neither includes
+deposits, unallocated receipt-wide amounts or unlinked rows. For whole receipts,
+use [receipt spending](spending-summary.md).
 
-Each compatible group shows its exact count, minimum/maximum and quantity-weighted
-average over the entire selected range. [Product trends](product-trends.md) add
-first/latest-day comparisons and signed product-spending charts with interval
-drill-down. The chart has at most 24 calendar intervals of approximately equal
-length. Each nonempty interval shows its minimum and maximum as a vertical bar.
-A circle marks the quantity-weighted average of actual purchases in each observed
-interval. Empty intervals stay empty; there is no interpolation or inferred data. The
-horizontal axis represents calendar days. Explicit date bounds set its extent;
-an open bound uses the earliest/latest matching row, including excluded rows.
-Expand **Jaksojen tarkat hinnat ja havaintomäärät** for accessible text containing
-each nonempty interval's dates, displayed range, weighted average and observation
-count.
-The layout wraps on a 320 px screen with doubled text size.
+No-data and no-comparable-data states differ. A single comparable observation keeps
+its price and explains why change cannot yet be assessed. **Avaa kuitti** opens the
+saved receipt for detail, correction or deletion. Returning reloads summary and
+details; refresh, retry and range changes clear obsolete results while loading.
 
-No-data and no-comparable-data states are distinct. A single observation retains
-its price and an explanation that a change cannot yet be assessed. Pagination
-never narrows the summary or chart scope. **Avaa kuitti** opens the saved receipt,
-including correction and deletion. Returning reloads the summary and detail page.
-Refresh/retry/range changes clear obsolete results while loading.
+## Weighted prices and day comparisons
+
+Each compatible group shows its count, exact minimum/maximum and quantity-weighted
+average: sum of effective product cents divided by sum of purchased quantity.
+One unit at EUR 1 and three at EUR 3 give EUR 2.50/unit. Fixed quantity scales
+combine exactly before division; excluded price observations never contribute.
+
+First and latest comparable **purchase days** each combine all comparable rows on
+that day with the same weighting. Arrival order, duplicate rows, receipt IDs and
+absent times cannot choose a different endpoint. Percentage change uses these
+exact daily prices and requires two distinct days. A truly zero first-day price
+has no percentage; a positive baseline followed by a free day gives −100%.
+A positive price rounded to zero for display remains a valid baseline. Percentages
+round to tenths, half away from zero, without reusing displayed rounded prices.
+This compares purchase prices, not period spending, inflation or forecasts.
+
+The price chart partitions the calendar range into at most 24 consecutive intervals
+whose lengths differ by at most one day. Each observed interval has a min/max bar
+and a circular quantity-weighted average marker. Empty intervals remain empty,
+without interpolation. Explicit bounds set the axis extent; open bounds use the
+earliest/latest matching row, including excluded price observations. Expand
+**Jaksojen tarkat hinnat ja havaintomäärät** for interval dates, displayed prices,
+weighted averages and counts.
+
+## Product spending over time
+
+**Tuotteen ostomenot ajan mittaan** shows signed effective product subtotals for
+the same range, including linked rows with returns, missing quantities and negative
+effective amounts. Attached item discounts contribute; deposits and unallocated
+receipt-wide discounts/adjustments do not. Buckets reconcile exactly to the
+effective product subtotal, rather than whole-receipt spending.
+
+The chart uses at most 24 consecutive calendar-day intervals, not necessarily
+weeks or months. Positive bars rise above zero and negative bars fall below it.
+**Jaksojen ostomenot ja ostorivit** lists actual bounds, signed amounts, row counts
+and return-row counts. An observed zero subtotal differs from no purchases.
+
+Opening a populated interval applies its inclusive dates to this product history,
+resets pagination and scrolls to the summary. Totals, price groups, comparisons
+and receipts reload together. Empty intervals cannot open; clearing the filter
+restores all dates. Charts and text wrap at 320px with doubled text size.
 
 ## Consistency and resource bounds
 
-The repository computes the full summary and detail page in **one read
-transaction**. It scans matching current receipts by durable-ID keyset in batches
-of 16, verifies canonical receipts through the existing read path, and feeds their
-linked rows into an exact streaming accumulator. It does not collect the complete
-receipt history in Dart or use a limited sample for counts and extrema. Pagination
-and summary share the same branch/product/date predicates. Workspace calls use the
-same queue as saves and backup activation, resolving the active database at execution.
+Summary, both charts and one detail page share one verified read transaction and
+the same branch/product/date predicates. Matching receipt IDs stream in keyset
+batches of 16 through canonical receipt integrity checks. No history-page sample
+or complete in-memory receipt list supplies totals. Every page/refresh recomputes
+its own consistent snapshot. Workspace calls share the saves/backup-activation
+queue and resolve the active database when executed.
 
-The accumulator retains at most 64 comparison groups with 24 calendar buckets
-each, first/latest-day aggregates per group and 24 overall signed spending buckets,
-plus exact counts and BigInt subtotals. Details keep their existing
-bounded page. More than 64 unit/revision groups fails the complete operation with
-`purchaseGroupLimit`; the UI asks for a narrower date range and displays no partial
-summary. Runtime still grows with matching history, so long ranges can take longer
-to load. Every page/refresh recomputes the summary against its own consistent
-snapshot instead of reusing a potentially stale total.
-
-The feature remains read-only and adds no schema, event, backup-format or package
-dependency changes. Flutter painting renders the small range chart. Only chart
-coordinates use floating point; prices, extrema, bucket boundaries and counts use
-integer/rational arithmetic.
+The accumulator retains at most 64 unit/revision groups, 24 price buckets and two
+endpoint-day aggregates per group, plus 24 overall spending buckets, exact counts
+and `BigInt` subtotals/quantities. More than 64 groups fails the complete operation
+with `purchaseGroupLimit`: narrow the range; no partial summary is shown. Aggregate
+amounts/quantities can exceed int64. Runtime grows with matching history. These
+views are read-only and do not rewrite receipts or backup data.
 
 ## Verification
 
-Run from Windows PowerShell with the configured Flutter/Dart SDK:
+Use [shared checks and native workflow guidance](testing.md). Feature coverage:
 
-```powershell
-flutter analyze
-flutter test
-Push-Location packages/receipt_domain
-dart analyze
-dart test
-Pop-Location
-Push-Location packages/receipt_storage
-dart analyze
-dart test
-Pop-Location
-flutter test integration_test/purchase_history_test.dart -d windows
-flutter test integration_test/purchase_history_test.dart -d emulator-5554 --no-uninstall
-```
-
-If another Windows Debug build is running, use a temporary Flutter build directory
-for the native test, then restore the previous configuration. Do not stop an existing
-user session to unlock its executable. Android smoke testing can run in airplane
-mode; restore the previous airplane setting and upgrade-install a normal debug APK
-afterward. A normal Windows release build avoids locking an open Debug session.
-
-Verified on November 17, 2026: clean app/domain/storage analysis; 132 app tests,
-57 domain tests and 181 storage tests passed. The native workflow passed on
-Windows and on the Android emulator in airplane mode, including date selection,
-correction, encrypted restore, deletion and previous-dataset recovery.
-
-The native test creates only a guarded `purchase-history-smoke-*` directory under
-app support. It seeds synthetic linked purchases, checks the Finnish chart, inclusive date selection, complete summary and
-read-only backup bytes, corrects a receipt, restores encrypted history while the
-page is open, deletes an observation, reopens storage and recovers the previous
-dataset. It never opens, clears or replaces the normal application dataset.
-Domain tests cover discount/deposit separation, returns, missing quantity, unit and
-revision groups, fractional-cent rates and values beyond double precision. Storage
-tests cover filtering before pagination, duplicate rows, date precision, exact
-financial rows, catalog edits, correction/unlink/deletion and reopen. Widget tests
-cover navigation, charts, retry/loading, date validation/cancel/reset, full-range
-pagination, exclusions, bucket text and narrow enlarged-text layout. Additional
-summary tests cover 67 receipts across scan batches/pages, the 64-group guard,
-calendar/leap/DST boundaries and aggregate cents beyond SQLite int64.
-
-## Remaining work
-
-[Receipt-level spending](spending-summary.md) now has a separate screen using full
-receipt totals. Sync conflict exclusions once conflicts exist and production Windows
-OCR packaging remain separate milestones. Package
-conversions beyond the conservative price policy need their own explicit rules.
+- Domain: [price policy](../packages/receipt_domain/test/purchase_test.dart),
+  [summary](../packages/receipt_domain/test/purchase_summary_test.dart) and
+  [trends](../packages/receipt_domain/test/product_trends_test.dart) cover exact
+  arithmetic, grouping/exclusions, day ties, zero baselines and calendar partitions.
+- Storage: [purchases](../packages/receipt_storage/test/purchases_test.dart),
+  [summary](../packages/receipt_storage/test/purchase_summary_test.dart) and
+  [conflicts](../packages/receipt_storage/test/conflicts_test.dart) cover full scans,
+  pagination, limits, corrections/unlinking/deletion, recovery and conflict exclusions.
+- Widgets: [history](../test/purchase_history_test.dart) and
+  [trends](../test/product_trends_test.dart) cover filters, charts, drill-down,
+  retry/loading and narrow enlarged-text layouts.
+- Native workflows: [history](../integration_test/purchase_history_test.dart) and
+  [trends](../integration_test/product_trends_test.dart).

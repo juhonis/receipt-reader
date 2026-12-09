@@ -1,257 +1,218 @@
 # Spending dashboard and home tabs
 
-The home screen has two destinations. **Seuranta** opens the
-**Viikko- ja kuukausiseuranta** dashboard by default. **Kuitit** contains image
-import, manual entry, receipt history/corrections/deletion, product/alias management
-and backups. The existing **Kulutus** full-history summary remains in that
-management area. Software information remains available from the app bar.
-
-Both tabs work offline on Android and Windows. Switching tabs preserves the
-dashboard's period/branch selection and scroll position; returning to Seuranta
-reloads current totals. An unavailable dataset opens receipt recovery instead
-and disables analytics until recovery is complete. The no-storage development
-harness retains receipt review, with analytics disabled.
+**Seuranta** opens **Viikko- ja kuukausiseuranta** by default. **Kuitit** contains
+import/manual entry, receipt history/correction/deletion, catalog management,
+backups and the [full-range Kulutus summary](spending-summary.md). Both tabs work
+offline on Android and Windows. Tab switching preserves dashboard filters and
+scroll position; returning reloads totals. An unavailable dataset opens recovery
+and disables analytics until recovered. The no-storage development harness also
+disables analytics.
 
 ## Navigation and charts
 
-- Select **Viikko**, **Kuukausi**, **Vuosi** or **Oma aikaväli**. Weeks run
-  Monday–Sunday; months and years follow the Helsinki calendar. The default is
-  the current month, independently of the computer's timezone.
-- Use the arrows or calendar picker to visit earlier periods. **Nykyinen jakso**
-  returns to the current calendar period (or the current month from a custom
-  range). Future periods cannot be selected.
-- Custom ranges require two valid, inclusive dates in `p.k.vvvv` format. Blank,
-  timestamp, reversed and future bounds are rejected. Cancel preserves the
-  current selection. The date button reopens the custom-range editor.
-- Filter by one branch or all branches. Branches retain their durable identities;
-  equally named branches do not merge.
-- The period tabs stay at the top. Branch and date navigation share a compact
-  row on desktop, or two rows on phones. Click the date itself to edit it;
-  the today and refresh icons have tooltips.
-- **Jakson nettokulutus** comes first, with the signed euro/percentage change
-  and previous comparison total immediately below. Receipt count opens history;
-  the average remains in the same compact card. The info button gives exact
-  comparison windows, coverage rules and links to both comparison receipt lists.
-- **Kulutuksen jakauma** follows immediately. **Tuotteet** is the default;
-  **Toimipisteet** switches the same chart to stores and **Tuoteryhmät** to
-  product categories. The choice survives filter changes. Product slices use only positive linked product nets after item
-  discounts: the five largest plus **Muut**. Negative nets and unlinked amounts
-  stay separately visible; deposits, receipt-wide discounts and adjustments
-  remain in the headline receipt total but do not enter product slices. The
-  denominator is labelled, and the info button explains the difference.
-  Store mode uses positive whole-receipt branch nets, with eight slices plus
-  **Muut**. Slice/legend buttons open the scoped product history or branch receipts;
-  Muut asks which member to open. Equal names never merge identities.
-- **Kulutuksen kehitys / Tuoteryhmien vertailu** switches the area below the pie
-  between the selected-period timeline (with compact signed category totals) and
-  paired category comparison bars. The chart choice survives filter changes.
-  Category comparison shows the five largest nonzero euro changes by absolute
-  amount, with signed euros and percentages; **Kaikki tuoteryhmät** expands the
-  remaining groups. Exact
-  store/product figures, period figures and coverage details are expandable.
-  Calculation explanations are available through info buttons instead of long
-  inline paragraphs. Zero/negative products remain available in the full list
-  and expanded product details even though they cannot form pie slices.
-- Charts cover exactly the selected timeframe: one bar per day for weeks/months,
-  one per elapsed month for years, and up to 24 consecutive groups of calendar
-  days for custom ranges. Group lengths differ by at most one day. No days outside
-  the selection enter the chart.
-  All buckets together reconcile exactly to the selected total. The last bucket
-  is never mistaken for the entire selected range.
-- Positive and negative net totals appear above/below the zero line. Amounts,
-  dates and counts are available in tooltips, accessibility labels and the
-  expandable exact-period list. The chart scrolls horizontally on narrow screens.
-- Press a bar, exact-period entry or receipt button to open history with the
-  matching inclusive day bounds and branch. History retains its pagination,
-  detail, correction and deletion workflows. Returning reloads the dashboard.
-- [Store comparisons](store-comparisons.md) add signed net bars, a positive-net
-  share donut and per-store receipt counts/averages. Store chart links open that
-  store's receipts across the entire selected timeframe. Negative store nets are
-  separate from the donut's positive denominator.
-- [Product categories](product-categories.md) add signed category bars, exact
-  totals, classification coverage and category receipt links for the selected
-  range. They use current reviewed product labels, including for earlier links.
+Select **Viikko**, **Kuukausi**, **Vuosi** or **Oma aikaväli**, and one branch or
+all branches. Weeks run Monday–Sunday; months/years use the Helsinki calendar,
+independent of the computer's timezone. The default is the current month. Arrows
+and the date picker visit earlier periods; **Nykyinen jakso** restores the current
+calendar period, or the current month from a custom range. Future periods cannot
+be selected. Custom ranges require two valid inclusive `p.k.vvvv` dates; blank,
+timestamp, reversed and future bounds are rejected. Cancel keeps the selection;
+pressing the date reopens its editor.
 
-An em dash means that no receipts are stored for a period. A stored zero-total
-period has a receipt count and a displayed zero amount. Neither establishes
-complete coverage of actual spending. Missing periods are not interpolated.
+**Jakson nettokulutus** shows the signed net, comparison change/previous total,
+receipt count and average. Its info button explains exact comparison windows and
+coverage and links to both comparison receipt lists. Receipt count opens selected
+history. **Kulutuksen jakauma** follows, with product/store/category share modes;
+the choice survives filter changes. **Kulutuksen kehitys / Tuoteryhmien vertailu**
+switches between the timeline with compact category totals and paired category
+comparison bars; that choice also survives filter changes. Exact store/product/period
+figures and coverage are expandable.
+
+The selected-period timeline has one bucket per day for weeks/months, one per
+elapsed month for years, and at most 24 consecutive calendar-day groups for custom
+ranges, differing by at most one day. No bucket extends outside the selection;
+all buckets reconcile exactly to its total. Positive/negative nets appear
+above/below zero. Tooltips, accessibility labels and the exact-period list retain
+amounts, dates and counts; narrow layouts scroll horizontally.
+
+Timeline bars and exact-period entries open history with that bucket's inclusive
+dates and the branch filter. The selected receipt button opens the entire selected
+range. History retains pagination, correction and deletion; returning refreshes
+the dashboard. An em dash means no stored receipts; an observed zero has a count
+and zero amount. Neither establishes complete actual spending. Missing periods
+are not interpolated.
 
 ## Fair comparisons
 
-The current week/month/year has a partial-period icon and tooltip, including its last day.
-Only receipts through today's printed Helsinki calendar day are included; there
-is no extrapolation. The comparison uses equally many days from the beginnings
-of the selected and previous periods. Both exact comparison ranges and totals
-are available from the summary info button, with separate receipt links.
+Current weeks/months/years include only receipts through today's printed Helsinki
+day and show a partial-period notice. Comparison uses equal numbers of days from
+the beginnings of the selected and preceding periods, with no extrapolation.
+November 1–18 compares with October 1–18. On March 31 after a 28-day February,
+comparison is March 1–28 against February 1–28, while the selected total still
+includes March 29–31. Completed historical periods compare full calendar intervals
+even when month lengths differ.
 
-For example, November 1–18 compares with October 1–18. On March 31, if February
-had 28 days, the comparison is March 1–28 versus February 1–28; the selected
-March total still includes March 29–31. This distinction is explained on screen.
-Completed historical periods compare their full calendar intervals, whose month
-lengths can differ. At the supported January 1970 boundary, weeks are clipped
-to supported days and unavailable predecessors are omitted.
+Year-to-date comparison also matches day counts: January 1–March 1, 2024 compares
+with January 1–March 2, 2023. Weeks clip at the supported January 1970 boundary;
+unavailable predecessors are omitted. Custom ranges compare with the immediately
+preceding equal-length interval. If that whole interval cannot fit after January
+1, 1970, comparison is unavailable rather than clipped. Exact windows/totals and
+their receipt links remain explicit.
 
-Year-to-date comparisons also use equal numbers of calendar days, so leap years
-can give different month/day endpoints. For example, January 1–March 1, 2024
-compares with January 1–March 2, 2023. The ranges remain explicit. Custom ranges
-compare with the immediately preceding interval of equal length. If that entire
-interval would precede January 1, 1970, comparison is unavailable instead of
-silently comparing a clipped predecessor.
+Euro change is current comparison net minus previous comparison net. Percentage
+uses a positive previous net, rounded to one decimal, half away from zero. A zero
+or negative previous net has no percentage. If either window has no receipts,
+comparison is missing rather than treating absence as measured zero.
 
-Euro change is selected comparison net minus previous comparison net. Percentage
-change uses the positive previous net as denominator, rounded to one decimal
-place, halfway away from zero. Zero/negative previous nets do not produce a
-percentage. If either interval has no stored receipts, the UI reports missing
-comparison data rather than treating missing receipts as a measured zero.
+## Share charts
 
-## Financial rules and consistency
+Every share denominator is the sum of **positive eligible group nets**, after
+netting returns/item discounts within each group. Zero/negative groups do not
+form slices; negative eligible nets remain separately visible.
 
-Each current, nondeleted reviewed receipt contributes its full signed total once.
-Deposits, discounts, returns, unlinked products and reviewed adjustments are
-already included. Product links and quantities are not required. This dashboard
-does not combine normalized product prices or allocate receipt-wide discounts.
+| Mode | Eligible groups and denominator | Separate slices | Opens |
+| --- | --- | --- | --- |
+| **Tuotteet** (default) | Positive explicitly linked branch/product nets | Five largest, then **Muut** | Exact product/branch history for the selected dates |
+| **Toimipisteet** | Positive whole-receipt branch nets | Eight largest, then **Muut** | Branch receipts for the entire selected range |
+| **Tuoteryhmät** | Positive product-category and uncategorized nets | Eight largest, then **Muut** | Category receipts for the selected range and branch filter |
 
-Totals, deltas and percentage arithmetic use `BigInt`. The average divides net
-cents by all selected receipts, including zero and negative totals, and rounds
-once to cents, halfway away from zero. An empty period has no average. Only
-bounded relative chart coordinates use floating point after exact scaling.
+Product/category slices exclude deposits, receipt-wide discounts and adjustments;
+these remain in the headline receipt total and are detailed in info dialogs.
+Unlinked product nets stay separate from the product denominator; category mode
+includes uncategorized product amounts. For stores +8 €, +2 € and −1 €, the net
+is 9 € but the donut denominator is 10 €, giving 80% and 20%. Returns already
+reduce each branch net: this is neither gross purchases nor gross refunds.
 
-`SpendingDashboardQuery` defines immutable civil-day intervals. The repository
-selects matching current receipts in keyset batches of 16, verifies their canonical
-documents/projections and folds all chart/comparison results inside one read
-transaction. There is no history-page limit, SQLite integer `SUM`, persisted
-aggregate or full-history receipt list. There are at most 31 chart buckets,
-one selected-total fold, two comparison folds and 128 selected branch folds/labels.
-Exceeding the branch bound fails the entire result and asks for a narrower filter.
-The read covers the selection
-and its comparison, rather than an unrelated rolling history. Runtime grows with
-matching data; a long custom range can take longer.
+**Muut** preserves exact combined amounts and explicit membership. Opening it
+always asks which member to open, even for one member; it creates no new identity.
+A real category named Muut remains separate from the grouped remainder. Equal
+names never merge product or branch identities. Arc and legend buttons offer the
+same navigation, including keyboard/accessibility alternatives. Shares round to
+one decimal, half away from zero; tiny nonzero shares show `<0,1 %`. Rounded shares
+need not total exactly 100%. With no positive nets, an explanation replaces the
+pie while signed details remain; no stored data is a separate state.
 
-Workspace reads use the same queue as saves and backup activation, resolving the
-active repository when the queued call executes. Refresh, period/branch changes,
-return from history and app resume reload data. Older results cannot replace a
-new selection; loading/failure clears stale monetary output and failures offer
-retry without partial results. Following the current period also follows a
-Helsinki day/month rollover on refresh or resume.
+## Store spending comparisons
 
-No database schema, saved receipt/event bytes, backup format, dependency or
-review-policy change is introduced. No private receipts or normal app databases
-are used by tests.
+**Toimipisteiden tarkat luvut / Toimipisteiden vertailu** follows the selected
+range and branch filter. It uses full reviewed receipt totals, including unlinked
+products, deposits, discounts, returns and adjustments. Signed horizontal bars
+share one zero/scale, extending right for positive and left for negative nets.
+All selected branches remain, including observed zero nets. Cards show exact net,
+receipt count, average receipt value and negative-final-total receipt counts.
+Order is descending net, then name and durable ID.
+
+Branches group by durable ID. Labels/addresses come from the newest selected
+receipt day, with receipt ID breaking ties; comparison-only and future receipts
+cannot supply labels. Store totals/counts reconcile to selected totals, and
+positive plus negative branch nets reconcile to the signed net. Bar, slice and
+legend links use the **entire selected range**, not a timeline bucket.
+
+## Product spending rankings
+
+**Tuotteiden tarkat luvut → Mihin tuotteisiin rahaa kuluu?** shows up to ten
+products by descending signed net and the exact net remainder for all other linked
+products. **Näytä kaikki tuotteet** opens the full list in pages of 30. Pagination
+only limits visible rows: totals/order cover the full range. Signed bars share one
+scale; zero/refund-only products remain in the full list.
+
+Each entry shows current reviewed catalog name, branch/location, identity suffix,
+net, product-row count, distinct receipt count, return-row count and return-row
+net. Ties use current name, branch ID and product ID. Net is explicitly linked
+row amounts plus attached item discounts, including returns, missing quantities
+and negative effective amounts. Negative net alone does not invent a return:
+negative original amount or quantity identifies a return. Duplicate rows count
+separately, but each receipt counts once per product; products may share receipts.
+
+Spending combines revisions of one product identity without implying quantity or
+price equivalence. [Purchase history](purchase-history.md#price-policy) retains
+separate unit/revision price groups. Equal names never merge; there is no automatic
+cross-store matching, alias acceptance, package conversion or historical linking.
+For explicit equivalence and package rules, see [cross-store prices](cross-store-prices.md).
+
+Coverage compares linked rows with all selected product rows. Linked and unlinked
+nets, including their item discounts, plus deposits, receipt-wide discounts and
+adjustments reconcile exactly to the receipt total. The top-ten remainder covers
+linked spending only. Current names affect labels/ties without rewriting receipts.
+
+Products from slices, top ten or full list open **Ostohistoria ja hinnat** with the
+exact branch/product and inclusive dashboard dates, starting at page one. History
+date controls may deliberately change that scope. Returning reloads rankings.
+The full list initially shares the dashboard snapshot; refresh/return reads a fresh
+complete snapshot for the list's original dates/branch. Product history also reads
+current receipts/metadata. Navigation validates both identities; late metadata
+after scope/tab/route changes or disposal is ignored, and load failures cannot
+redirect to a different product. Failed refreshes clear stale entries and allow retry.
 
 ## Category shares and comparisons
 
-The **Tuoteryhmät** pie uses positive product-category and uncategorized nets,
-after item discounts and returns. The eight largest appear separately; any
-remainder opens an explicit member selection. A real category named Muut retains
-its identity separately from the grouped remainder. Negative eligible category
-nets appear below the pie. Deposits, receipt-wide discounts and adjustments stay
-outside this pie, with exact amounts in its info dialog. Category slices open
-receipts for the full selected range and current branch filter.
+[Product categories](product-categories.md) use current reviewed classifications
+for earlier purchases too. Signed category totals and classification coverage
+remain available alongside the share chart. Comparison bars use the headline's
+exact matched comparison windows, which can differ from the full selection.
+The five largest nonzero absolute euro changes appear first; **Kaikki tuoteryhmät**
+expands the rest, including unchanged groups.
 
-Category comparison uses the summary's exact matched comparison windows, not
-necessarily the full selection. It requires at least one receipt in each window;
-missing receipts do not establish zero spending. When both windows are observed,
-a category absent from one window has zero rows, receipts and net there. Zero or
-negative previous category nets have no percentage; a disappearing positive
-category can show −100%. Unchanged groups remain in the expandable list.
+Comparison needs receipts in both windows. Once both are observed, a category
+absent from one has zero net/rows/receipts there. Zero/negative previous category
+nets have no percentage; a disappearing positive category can show −100%.
+Both windows use current catalog classifications from the same transaction.
+Deposits, receipt discounts and adjustments form separate typed comparison groups;
+all deltas reconcile to the headline delta. A category row offers current/previous
+receipt links with exact comparison dates/branch; a side without receipts for that
+category is disabled.
 
-Both windows use current catalog classifications from the same read transaction,
-so category edits regroup earlier purchases too. Deposits, receipt discounts and
-adjustments are separate typed comparison groups. All category deltas together
-reconcile exactly to the headline comparison delta. A category row opens a choice
-of current/previous receipts using exact comparison dates and the branch filter;
-a period without that category's receipts is disabled.
+Paired bars share one absolute scale and zero, negative values extend left, and
+amount labels reserve equal width so digit counts cannot distort bar lengths.
 
-All paired bars share one absolute scale and a common zero; negative values extend
-left. Amount labels reserve a common width, so different digit counts cannot
-distort bar lengths. Financial totals, ranking and percentage rounding stay in
-BigInt; only bounded drawing fractions use doubles. Each category fold allows 64
-groups, and the comparison retains their complete union (at most 128). A fold
-limit rejects the dashboard with a range/filter prompt rather than showing partial
-groups. There are no database, receipt or backup format changes.
+## Financial rules, consistency and limits
 
-## Category comparison verification
+Each current, nondeleted reviewed receipt contributes its signed total once.
+Unresolved receipt conflicts and receipts dependent on conflicted catalog records
+are excluded until resolution, from totals, charts and drill-down history.
+Product links/quantities are unnecessary for receipt totals. Deposits, discounts,
+returns, unlinked products and reviewed adjustments are already included; do not
+add rows again or allocate receipt-wide amounts to normalized prices.
 
-Verified on November 24, 2026: all 226 app, 130 domain and 233 storage tests
-passed. After the final shared-scale/layout refinement, all 19 focused dashboard
-widget tests passed, including six new category tests. Flutter analysis and the
-dependency notice audit (with four tooling tests) passed. Native Windows and
-offline Android rehearsals cover category shares, matched comparison bars/help,
-and unchanged backup bytes in guarded temporary workspaces. Screenshots were
-checked on both platforms. Normal apps are restored using an Android upgrade
-install, preserving the existing synthetic sample dataset. Windows and Android
-debug/release builds passed, along with release artifact notice/provenance audits
-and Android offline-permission checks.
+Totals, rankings, averages, deltas and percentages use `BigInt`. Average net cents
+divide by all selected receipts, including zero/negative totals, rounding once to
+cents, half away from zero. Empty selections have no average. Only bounded drawing
+coordinates use floating point after exact scaling; aggregate amounts can exceed int64.
 
-Coverage includes short-month truncation, exact large amounts, signed special
-groups, empty versus zero baselines, branch scope, 128-group union, category edits
-across reopen, scoped history, grouped Muut identity, equal bar scale despite
-label widths, and 320px layouts with doubled text.
+Immutable civil-day queries drive one verified read transaction for selected
+totals, timeline, store/product/category folds and both comparisons. Matching
+current receipt IDs stream in keyset batches of 16 through canonical document and
+projection checks. No paginated sample, SQLite integer `SUM`, persisted aggregate
+or complete in-memory receipt history supplies totals. The scan covers selection
+and comparison dates; runtime grows with matching data.
 
-```powershell
-flutter test test/category_comparison_test.dart test/compact_dashboard_test.dart test/spending_dashboard_test.dart
-# From packages/receipt_domain:
-dart test test/category_comparison_test.dart test/spending_dashboard_test.dart
-# From packages/receipt_storage:
-dart test test/category_test.dart test/spending_dashboard_test.dart
-```
+| Bound | Overflow behavior |
+| --- | --- |
+| At most 31 timeline buckets (24 for custom ranges), one selected and two comparison total folds | Calendar partitioning bounds chart size |
+| 128 selected branches/labels | Reject the entire dashboard; narrow branch/date filters. Comparison-only branches do not consume this bound |
+| 64 groups per category fold; at most 128 in the comparison union | Reject the entire dashboard with a range/filter prompt; no partial groups |
+| 2048 branch/product ranking groups; 128-entry current-product metadata cache | Above 2048, discard/withhold the complete ranking and product pie; coverage and every financial total still consume all rows. Other dashboard results remain available. Cache eviction does not truncate results |
 
-## Compact layout verification
+Workspace reads share the saves/backup-activation queue and resolve the active
+repository when executed. Refresh, filter changes, history return and app resume
+reload data; following the current period follows Helsinki calendar rollover.
+Obsolete results cannot replace a new selection. Loading/failure clears stale
+monetary output and offers retry. Ranking overflow is the explicit exception to
+whole-result refusal above. Analytics are read-only and preserve saved receipt,
+event and backup data.
 
-The November 24, 2026 layout adds no persistence or financial calculation changes.
-Focused widget checks cover primary chart order, product/store switching across
-period changes, exact positive-only shares, grouped-product choices, ring taps,
-scoped navigation, comparison help links and 320px layouts with doubled text.
-The native compact-dashboard rehearsal loads invented receipts in a temporary
-workspace and verifies unchanged export bytes after chart navigation.
-Validation passed: all 221 app tests, clean Flutter analysis, compact-dashboard
-rehearsals on Windows and offline Android, and Windows product-ranking and
-dashboard/recovery regressions. Dependency notices and their four tooling tests
-also passed. Normal apps are restored with upgrade installs to retain sample data.
+## Verification
 
-```powershell
-flutter test test/compact_dashboard_test.dart test/spending_dashboard_test.dart test/store_spending_test.dart test/product_rankings_test.dart
-flutter test integration_test/compact_dashboard_test.dart -d windows
-flutter test integration_test/compact_dashboard_test.dart -d emulator-5554 --no-uninstall
-```
+Use [shared checks and native workflow guidance](testing.md). Relevant tests:
 
-## Earlier verification
+| Area | Domain/storage | Widgets/native workflows |
+| --- | --- | --- |
+| Periods, receipt totals, store folds | [Domain dashboard](../packages/receipt_domain/test/spending_dashboard_test.dart), [domain spending](../packages/receipt_domain/test/spending_test.dart), [storage dashboard](../packages/receipt_storage/test/spending_dashboard_test.dart) | [Dashboard](../test/spending_dashboard_test.dart), [stores](../test/store_spending_test.dart), [native dashboard](../integration_test/spending_dashboard_test.dart) |
+| Shares and navigation | [Product spending](../packages/receipt_domain/test/product_spending_test.dart) | [Compact dashboard](../test/compact_dashboard_test.dart), [native compact dashboard](../integration_test/compact_dashboard_test.dart) |
+| Rankings/limits/current metadata | [Domain products](../packages/receipt_domain/test/product_spending_test.dart), [storage products](../packages/receipt_storage/test/product_spending_test.dart) | [Rankings](../test/product_rankings_test.dart), [native rankings](../integration_test/product_rankings_test.dart) |
+| Categories and matched comparisons | [Domain comparisons](../packages/receipt_domain/test/category_comparison_test.dart), [storage categories](../packages/receipt_storage/test/category_test.dart) | [Comparisons](../test/category_comparison_test.dart), [native categories](../integration_test/category_workflow_test.dart) |
+| Conflict exclusions and resolution | [Storage conflicts](../packages/receipt_storage/test/conflicts_test.dart) | [Conflict screens](../test/conflicts_page_test.dart) |
 
-Verified on November 22, 2026: all 123 parser, 82 domain, 199 storage and 167 app
-tests passed, with clean analysis. Native Windows and offline Android rehearsals
-passed, including year/custom ranges and tab switching. Checks include yearly
-aggregation, leap-year comparisons, bounded full-span custom charts, strict range
-validation and tab preservation/refresh. The dependency-notice audit and its four
-Python tests also passed.
-
-From Windows PowerShell:
-
-```powershell
-flutter analyze
-flutter test
-# Run dart analyze and dart test in each packages/receipt_* package as well.
-flutter test integration_test/spending_dashboard_test.dart -d windows
-flutter test integration_test/spending_dashboard_test.dart -d emulator-5554 --no-uninstall
-```
-
-The focused tests cover calendar/year/DST/leap boundaries, clipped 1970 dates,
-partial and short-month comparisons, exact amounts beyond double precision,
-negative/zero/missing periods, same-name branch separation, pagination-independent
-totals, read-only export bytes, corrections/deletion/reopen and corruption refusal.
-Widget checks cover chart and history navigation, branch selection, stale-request
-rejection, failure/retry, Helsinki rollover and a 320px screen at doubled text size.
-
-The native rehearsal creates only a guarded `dashboard-smoke-*` support directory
-with invented receipts. It exercises actual home navigation, both period modes,
-branch selection, year/custom ranges, chart-to-history pagination, corrections, encrypted recovery
-with a queued read, deletion, reopen and retained previous-dataset recovery.
-Windows screenshots use only those synthetic values. Normal build entry points
-and the prior Android airplane setting are restored after native verification;
-the normal app is never uninstalled or cleared.
-
-[Product categories](product-categories.md), [product trends](product-trends.md)
-and [product spending rankings](product-rankings.md) are now available. Rankings
-use the selected dashboard range and branch, and open product history with the
-same dates. [Cross-store prices](cross-store-prices.md) now use explicitly reviewed
-same-product groups and historical package sizes in a separate comparison screen.
-Release privacy/picker checks and synchronization remain open.
+Coverage includes signed/zero/missing data, exact large sums, short months/leap
+years/1970 bounds, identities, pagination-independent totals, overflow refusal,
+correction/deletion/recovery, stale requests/retry and 320px layouts with doubled text.

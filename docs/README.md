@@ -30,10 +30,10 @@ not the current release checklist or a place to append every later test run.
   [filtered history](history-filters.md).
 - Products: [catalog](product-catalog.md), [saved links](saved-product-links.md),
   [inline editing](product-catalog.md#inline-editing), [purchase history](purchase-history.md),
-  [trends](product-trends.md), [rankings](product-rankings.md),
+  [trends](purchase-history.md#weighted-prices-and-day-comparisons), [rankings](spending-dashboard.md#product-spending-rankings),
   [categories](product-categories.md), [cross-store prices](cross-store-prices.md).
 - Charts: [dashboard](spending-dashboard.md), [spending summaries](spending-summary.md),
-  [store comparisons](store-comparisons.md).
+  [store comparisons](spending-dashboard.md#store-spending-comparisons).
 - Recovery and distribution: [backup format](backup-recovery.md),
   [password-protected backups](backup-recovery.md), [dependency notices](dependency-licenses.md).
 - Sync: [manual LAN pairing and exchange](lan-sync.md), [durable conflicts and explicit review](sync-conflicts.md).
