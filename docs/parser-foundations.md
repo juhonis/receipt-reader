@@ -1,15 +1,46 @@
-# Receipt parser foundations
+# Receipt parser and OCR contract
 
-The first implementation is a standalone Dart package at
-[`packages/receipt_parser`](../packages/receipt_parser). It has no Flutter,
-native OCR or database dependency and performs no network requests. Its pinned
-`timezone` 0.11.2 dependency supplies bundled IANA 2026e timezone data; the
-parser imports the local database, not the package's loading APIs. The main app
-now uses its financial/date rules in [reviewed manual saving](manual-saving.md),
-and a draft seeds the shared [OCR review/save flow](ocr-saving.md) after offline
-image recognition on Android or Windows.
-All committed test inputs are invented, including prices,
-names, and geometry; no private OCR exports were copied into fixtures.
+`packages/receipt_parser` is pure Dart, without Flutter, native OCR, database or
+network dependencies. Native adapters supply geometry; the app uses shared draft,
+financial/date and live evidence rules in the [review/save flow](ocr-saving.md).
+The pinned `timezone` 0.11.2 supplies bundled IANA 2026e rules through its local
+database, not loading APIs. Committed fixtures are invented; private capture
+replay and independent photo references remain ignored.
+
+## Normalized OCR geometry contract
+
+`OcrPage.fromJson` reads version 1:
+
+```text
+schemaVersion: 1
+image: { width, height, orientation: "upright" }
+blocks: [
+  { text, box, lines: [
+    { text, box, words: [ { text, box, corners } ] }
+  ] }
+]
+```
+
+A box is `{left, top, right, bottom}` in pixels of the supplied upright image:
+origin top-left, x rightward, y downward, half-open bounds with finite coordinates
+and `0 <= left < right <= width`, `0 <= top < bottom <= height`. Do not mix 0..1
+coordinates or boxes from differently prepared variants.
+
+Adapters may supply four clockwise native corner points from top-left, or null
+when unavailable. ML Kit can supply native word corners; Tesseract TSV provides
+axis-aligned boxes and unioned line/block rectangles, not invented quadrilaterals.
+The parser consumes original word text/boxes. Blocks/lines are engine groupings,
+not canonical rows or guaranteed reading order; native lines supply only geometric
+slope evidence. Confidence values cannot establish financial accuracy/identity.
+
+Development exports can additionally record engine/adapter versions, elapsed time,
+anonymous sample ID, raw text, prepared-input SHA-256 and model/configuration hashes.
+These are harness provenance, not required parser fields or production storage.
+Preprocessing captures identify actual variant pixels and record source dimensions
+and forward/inverse transforms. Map all four box corners for source overlays.
+Private replay captures retain `baselineSlope` and optional local `lineSlopes`;
+older flat captures cannot prove local-correction results. See
+[capture comparison](testing.md#explicit-local-capture-comparison).
 
 ## Numeric rules
 
@@ -20,8 +51,8 @@ names, and geometry; no private OCR exports were copied into fixtures.
   quantity remains null, rather than becoming one. Unit rates use millionths of
   EUR per unit. A returned product may have a negative quantity and amount.
 - Arithmetic uses `BigInt` so intermediate multiplication cannot overflow.
-  Serialization and SQLite range checks must be implemented at the persistence
-  boundary; these values are not directly JSON/SQLite-ready.
+  Domain codecs and repository range checks enforce serialization/storage bounds;
+  parser values alone are not directly JSON/SQLite-ready.
 - Quantity times rate is rounded once to cents, halfway away from zero. The
   result is a separate check; the printed amount is never overwritten.
 - Every financial row contributes its signed cents once. Reconciliation is
@@ -30,146 +61,83 @@ names, and geometry; no private OCR exports were copied into fixtures.
 
 ## Geometry and supported layouts
 
-`OcrPage.fromJson` consumes the OCR spike's version 1 word geometry contract.
-Coordinates belong to the supplied upright image, including a preprocessed
-variant if applicable. Pixel boxes must be finite, positive, and in bounds.
-Engine block/line order does not define financial rows. Engine lines provide
-local skew evidence: endpoint word centers must span more than 10% of image
-width, with slope magnitude at most 0.15. At least five estimates are required;
-their median is accepted only when the median absolute deviation is at most
-0.025. Otherwise the parser uses zero slope. This is a conservative global
-approximation. Valid native lines also provide temporary local slope observations:
-their boxes must not overlap and intermediate centers must fit the endpoint line.
-At least three distinct nearby baselines must support a local correction. The
-nearest observations supply a bounded median profile; contradictory duplicates,
-inconsistent slopes and a projection that does not stabilize remain geometry
-findings. Sparse observations use the global fallback. This supports limited
-local variation, not general perspective or fold correction.
+`ReceiptBands` supplies shared row reconstruction for parsing/layout. It projects
+word centers using supported slope evidence, groups within 45% of the smaller word
+height and orders words left-to-right. Original words/boxes stay unchanged.
 
-Layout and parsing share `ReceiptBands`, grouping by projected baseline height
-(`centerY - slope * centeredX`) with the supported local slope or global fallback,
-then ordering each band from left to right. Original pixel boxes are untouched;
-private captures record `baselineSlope` and optional `lineSlopes` observations so
-replay can retain the same evidence. Older flat captures without observations
-retain the global behavior; they cannot establish a local-correction result.
-Adjustments above 0.005 magnitude
-raise `skewAdjusted` for review. Grouping tolerance
-is 45% of the smaller word height; overlapping words are flagged. This heuristic
-is an initial single-column layout implementation, not a general layout solver.
+Global slope estimates need native-line endpoint spans above 10% of image width,
+absolute slope at most 0.15, at least five estimates and median absolute deviation
+at most 0.025; otherwise global slope is zero. Valid nonoverlapping, locally linear
+native lines also provide temporary local observations. At least three distinct
+nearby baselines support a local median profile; sparse observations use global
+fallback. Contradictory/unstable profiles retain geometric uncertainty.
 
-`parseReceipt` takes an item-section top and price-column left edge in that
-image's pixels. These can remain explicit layout hints or come from the optional
-`proposeLayout` detector described below. Header name and date candidates are
-described below. A price-column boundary cutting through a word or a badly skewed image can produce
-unclassified rows; tune neither hints nor expected outputs to hide failures.
+A small alternating local profile can retain a projection interval no wider than
+one fifth of word height. Every possible position must agree on row membership;
+larger oscillations or competing memberships remain findings. This supports bounded
+local curvature, not arbitrary perspective/fold correction. Exact thresholds and
+regressions live in [geometry](../packages/receipt_parser/lib/src/geometry.dart).
 
 ### Conservative layout proposals
 
-`proposeLayout` requires a unique whole-word total label before recognized footer
-markers, exactly one amount to its right on the projected baseline, a unique
-reconstructed header date, and at least two earlier amounts aligned with the
-total's right edge (within one total-amount box height). It rejects additional
-decimal columns and ambiguous baseline grouping. One complete `PANTTI` label may
-contain a readable denomination, euro marker and supported can/bottle label;
-that inline denomination is descriptive unit-price evidence rather than another
-posted-price column. Unknown labels, extra amounts and damaged numeric labels do
-not receive a general column exemption. Nearby tokens on a projected
-baseline can form one amount, including `1,` + `25`, `1` + `,25`, or
-`1` + `,` + `25`. Layout and parsing share the same monetary-field joining rules:
-non-currency gaps cannot exceed the smaller adjacent word height, and adjacent
-digit runs cannot be fused into a new number. Printed sign tokens stay in the
-amount column. A separate euro suffix does not shift the numeric alignment.
-No digits are inferred, and no sum or expected financial value chooses a layout.
-The detector's temporary combined boxes never replace original source words.
+`proposeLayout` requires a unique whole-label total before recognized footer markers,
+one amount to its right on the baseline, a unique reconstructed header date and at
+least two earlier posted amounts in a connected column. It follows right edges
+upward from the total; neighboring steps are bounded by the smaller amount height,
+allowing gentle cumulative drift across a long receipt. Competing columns or
+ambiguous baseline grouping cause abstention; amounts/sums never select a layout.
 
-The proposed item section starts after the complete date baseline, rather than
-at the first recognized amount. Unpriced descriptions and intervening header
-material remain available for review. The price boundary is slightly left of
-the leftmost aligned amount, including the total. A proposal still requires
-review; unavailable proposals return explicit layout issues and null boundaries.
-This does not solve multi-column receipts, strong perspective variation, or
-long/incomplete captures. Explicit hints remain supported for development.
+The item section starts after the complete date baseline so unpriced preceding
+material is not discarded. The price boundary lies left of complete aligned amounts,
+including the total. A complete supported `PANTTI` denomination is descriptive unit
+price evidence, not a second posted-charge column. Unknown/damaged labels do not
+receive a general numeric-column exemption. Failed proposals return explicit issues
+and null boundaries. The app prepares usable drafts automatically; manual boundaries
+are an explicit fallback and remain editable in [review](receipt-review.md).
 
-Regression cases cover split posted/total amounts, margins and skew, wrapped
-names with quantity/rate continuation lines, weighed items, unpriced intervening
-products and inconsistent quantity extensions. Unit rates do not become extra
-purchases, and package-size text is not a purchased quantity. Wrapped or ambiguous
-descriptions still require review; independent quantity/rate lines split over
-multiple visual rows are not automatically joined by this layout change.
+Layout/parsing share monetary-token joining. Nearby `1,` + `25`, `1` + `,25` or
+`1` + `,` + `25` can form one field, but noncurrency gaps cannot exceed the smaller
+adjacent word height and separate digit runs cannot be fused into a new number.
+Signs stay with their amount. A final euro suffix can have a wider gap without
+moving numeric alignment. Temporary joined boxes never replace source words.
 
-Supported candidates:
+### Supported rows, sections and proposals
 
-- Product name and posted amount on the same visual baseline, even when OCR
-  places them in separate blocks. Duplicate product names stay separate rows.
-- `PANTTI` charges/returns and explicit `ALE`/`ALENNUS` discount rows.
-- An immediately following quantity/rate line such as `0,250 kg 2,00 €/kg`
-  or `3 kpl × 1,00 €/kpl`, with optional `x`/`×`, Unicode minus for returns,
-  and matching units (`kg`, `kpl`, `l`). Attachment
-  is to the immediately preceding product or deposit only, never across another
-  row. Deposit arithmetic is checked independently of its product.
-- A unique `YHTEENSÄ` before recognized payment/VAT boundaries as the total.
-  Exact colon and euro annotations such as `YHTEENSÄ (EUR)` are supported.
-  Posted amounts may end in `€`/`EUR`; a final standalone currency token may
-  have a wider gap without allowing separate numeric tokens to fuse.
-  Later payment and VAT amounts do not become item rows. Competing totals before
-  the boundary remain ambiguous, even if one would make arithmetic match.
-- Exact whole-label variants `YHTEENSA` and `YHTEENS` followed by an A with
-  breve/acute/grave/circumflex/tilde/ring are candidates with
-  `totalLabelNeedsReview`. No general fuzzy matching or product-name rewriting
-  is applied. Footer boundaries also recognize bonus/member/payment identifiers
-  (`BONUSTA`, `JÄSENNUMERO`, `TID`) so their amounts cannot become purchases.
-- OCR-only whitespace directly beside a decimal comma/point can be removed,
-  with `normalizedOcrAmount` recorded. This also applies inside a complete
-  quantity/rate line when split decimal fragments are within the smaller word
-  height. A leading OCR en/em dash in a posted amount is proposed as negative
-  only with the same review finding. Manual input remains strict. Adjacent
-  digit runs in separate tokens and price tokens separated by more than a word
-  height are not fused into a fabricated amount. Letters are never replaced.
-- `NORM.`, `NORMAALIHINTA`, and `KAMPANJA` explanations retained as notes,
-  excluded from the financial sum, and always flagged for discount review.
-  Their semantic relationship is not automatically confirmed.
+- Product names and posted amounts on a shared visual baseline, even across engine
+  blocks. Duplicate products remain separate rows. Wrapped/unpriced descriptions,
+  malformed prices, orphan quantities and unsupported syntax remain reviewable.
+- `PANTTI` charges/returns and explicit `ALE`/`ALENNUS` financial discounts.
+- An immediately following complete quantity/rate line, such as `0,250 kg 2,00 €/kg`
+  or `3 kpl × 1,00 €/kpl`, attaches only to the preceding eligible product/deposit,
+  never across an intervening row. Deposit arithmetic is independent of its product.
+  Package text does not become purchased quantity; split independent visual lines
+  are not generally joined into quantity evidence.
+- A unique pre-footer `YHTEENSÄ` total, supported whole-label diacritic variants and
+  explicit colon/EUR annotations. Competing totals remain ambiguous even if one
+  reconciles. Payment/VAT/bonus/member boundaries exclude their money from purchases.
+- Adjacent wrapped-name proposals retain original notes and require an explicit
+  choice. Numeric/rate-like text, explanations, large gaps and interrupted lines do
+  not qualify. A missing price can resemble wrapping, so this is not silent joining.
+- Leading `ASIAKASOMISTAJAN EDUT ON HUOMIOITU` boilerplate after the date can be
+  classified as header, including the bounded `HUOMIO[I1L]TU` confusion. Unknown,
+  added-price, interrupted or in-table content stays reviewable; classified header
+  text cannot also become a wrapped-product proposal.
+- With a unique total and known payment/VAT boundary, geometry wholly inside the
+  anchored footer does not create product warnings. Mixed/cut/product/date/total
+  geometry remains reviewable; missing/competing anchors retain conservative checks.
 
-Wrapped descriptions, malformed prices, unsupported quantity syntax, and orphan
-amounts are preserved in draft notes and flagged. Wrapped names are not silently
-joined to the next product. Complex multi-buy offers, arbitrary footer formats,
-discount-parent relationships, and automatic rounding adjustments need further
-fixtures and implementation. Product identity is not inferred. The separate
-`proposeDepositParents` helper supplies transient source-backed proposals for
-supported adjacent beverage/deposit pairs; it does not rewrite financial rows,
-assign purchased pack quantities or authorize persistence. See
-[deposit recommendations](receipt-review.md#deposit-recommendations).
+Header name candidates retain original word identities wholly above the item
+boundary. Phone/tax metadata interrupts joining; nearby aligned name lines can form
+a candidate. Existing branch matching is an app responsibility, never a financial
+or product-identity inference.
 
-The [Finnish corpus](finnish-ocr-corpus.md) records the expanded hand-annotated
-synthetic cases, actual Tesseract/ML Kit captures, review gates and limitations.
-
-`draft.wrappedNames` proposes a combined name for a single adjacent text-only
-line followed by a priced product. Lines must be left-aligned within one word
-height and separated by at most 1.5 word heights. Numeric/rate-like lines,
-discount explanations, intervening rows, and large gaps do not qualify. The
-financial row and original note are unchanged; `wrappedNameNeedsReview` and
-the unclassified-row issue remain until a later review workflow resolves them.
-A missing price can look like wrapping, so these are proposals only.
-
-Payment/VAT boundaries additionally recognize `PANKKIKORTTI`, `VAIHTORAHA`,
-and `VEROTON`. Quantity/rate text can span separate description/price columns.
-
-### Header notices and financial geometry
-
-After a printed header date, an uninterrupted prefix of the exact notice
-`ASIAKASOMISTAJAN EDUT ON HUOMIOITU` (optional period, case/spacing ignored)
-is classified as header evidence. The original words remain in the page and
-coverage. Added prices, extra wording, an unknown preceding line, or a position
-inside the product table prevent this classification. Such text remains available
-for item/wrapped-name review; boilerplate is not a fuzzy product-name filter.
-
-Geometry findings are finalized after sections are identified. With one readable
-pre-footer total and a known payment/VAT boundary, overlaps and price-column
-crossings wholly within footer evidence do not become product warnings. Footer
-boxes must lie fully below the total in projected coordinates. Mixed findings,
-unknown post-total text, product/date/total geometry and cut item-section boundaries
-remain reviewable. Missing or competing totals retain conservative geometry checks.
-Global skew and financial/text-normalization findings are unchanged. Classifying
-metadata never supplies the final receipt approval or excuses an omitted product.
+`proposeDepositParents` supplies transient source-backed adjacent beverage/container
+proposals; supported continuation/pack evidence can prefill a parent without
+inventing purchased quantity or numeric package text. Relationships remain editable
+and revalidated. See [deposit review](receipt-review.md#deposit-recommendations).
+`NORM.`/`NORMAALIHINTA`/`KAMPANJA` explanations are nonfinancial evidence. A uniquely
+supported normal/campaign pair may share one contextual confirmation; no reduction
+is deducted twice. Ambiguous offers still require explicit interpretation.
 
 ## Printed dates and Helsinki time
 
@@ -203,84 +171,44 @@ dependency update and rerunning the transition tests.
 
 ## Validation and review
 
-The draft exposes independent arithmetic state and parser issues. Quantity/rate
-discrepancies, uncertain geometry, and unresolved discount semantics remain
-visible even when the total matches. All drafts require review. The manual
-prototype has independent review validation; it is not a save eligibility API.
-Persistence validation and OCR issue-resolution workflows remain open.
+Drafts expose separate arithmetic state, actionable `issues`/`findings`, and
+informational `diagnostics`. Supported decimal whitespace joining, complete total
+label variants and successfully supported skew adjustment are diagnostics, not
+individual approvals. OCR en/em dash sign normalization remains reviewable.
+Missing/invalid digits, distant fragments, competing totals, quantity mismatches,
+unassigned source and actual geometric ambiguity remain actionable. Manual amount
+parsing stays strict; letters never supply financial digits.
 
-The numeric and printed-date conventions are now defined. Broad layout coverage,
-store confirmation, discount-parent relationships, date correction, and save
-validation remain open; this is not a production-ready parser milestone.
+Proposed/editable receipt names trim, collapse whitespace and uppercase separately
+from versioned lowercase alias keys. Bounded complete-word Finnish glyph repair is
+implemented in [receipt_name.dart](../packages/receipt_parser/lib/src/receipt_name.dart).
+It preserves source words, foreign names, numbers/package tokens and user choices;
+this is neither a global accent conversion nor automatic product matching.
 
-## Header name candidates
+`ReceiptParseContext` retains the source page/chosen boundaries.
+`ReceiptEvidenceCoverage` inventories original source assignments and omissions;
+structural coverage is not proof of correct classification or human review.
+`reviewFindingsForDraft` adds independent unassigned-source tasks without mutating
+the parser result. Streamlined presentation groups related words while retaining
+every original identity and decision. Resolving unrelated geometry cannot clear
+an omitted financial source.
 
-`ReceiptDraft.branchCandidates` retains proposed header names and their original
-word identities. Only baselines wholly above the item boundary qualify. Explicit
-inline phone/tax labels end a name; separating punctuation is excluded from the
-proposed name while source words stay unchanged. Metadata interrupts multiline
-joining, and overlapping header words do not produce candidates. Nearby aligned
-name lines can supply a two-line candidate. Candidates do not change financial
-rows, findings, source coverage or save approval. Existing-branch matching belongs
-to the app and uses complete normalized names; see [review](receipt-review.md).
+The live `OcrEvidenceAudit` checks original evidence, current rows/relationships,
+source dispositions and snapshot-bound approval independently of financial
+reconciliation. It rejects stale targets, missing context, unsupported decisions,
+unaccounted deletions and silently discarded quantities. Normal review can accept
+supported boundary/overlap/band uncertainty once source and financial prerequisites
+are accounted for; comments are optional. The no-save diagnostic prototype retains
+its detailed row/page workflow. A ready audit and complete `ReviewValidation` are
+inputs to the [source-specific domain command](ocr-saving.md), not save authority
+on their own. Persistence validation and correction are implemented in that layer.
 
-## Verification
+## Verification and limits
 
-Run from `packages/receipt_parser` using Windows Dart (the SDK inside Flutter):
-
-```powershell
-dart pub get
-dart analyze
-dart test
-```
-
-The tests construct synthetic version 1 OCR fixtures with separate description
-and price blocks and reversed reading order. They assert extracted rows and
-amounts, quantity checks, reconciliation and warnings. Coverage includes signed
-returns/deposits, explanatory discounts, duplicate products, strict decimal
-parsing, rounding and large integers, missing/competing totals, footer exclusion,
-wrapped names, invalid prices, orphan quantities, and invalid/overlapping geometry.
-Date cases cover leap years, invalid calendar/time values, header-only extraction,
-date-only precision, winter/summer offsets, both DST transitions, competing
-candidates, and refusal to guess beyond the timezone database's usable range.
-
-Private OCR evaluation now documents real-layout failures in the
-[review prototype findings](archive/review-prototype.md). Next, improve skew/section
-handling and remaining review corrections. The shared temporary review now
-supports [individual findings and quantity/discount relationships](archive/android-ocr-review.md).
-Orphan findings preserve a typed quantity/rate candidate when the strict parser
-can produce one; mismatched units or excessive precision do not create a candidate.
-All recognized financial discount rows require an explicit relationship review,
-including negative discounts. Explanatory price text remains excluded from sums.
-Engine packaging and clean-machine tests remain separate release requirements.
-
-Findings now carry `FindingScope` (receipt, item, or total). The temporary review
-supports scoped unparsed-item classification and invalid/normalized-total
-correction; see [review behavior](archive/android-ocr-review.md). A structural
-`ReceiptEvidenceCoverage` inventory also retains original source words and any
-words outside header/row/finding/total/footer evidence. This detects omissions,
-including bands crossing the item boundary and text between competing totals;
-it does not claim correct classification or completed human review.
-
-Parsed drafts retain `ReceiptParseContext` (the immutable source page and chosen
-boundaries). Geometry/skew findings retain relevant original words for inspection,
-but those words do not count as structurally assigned merely because they appear
-in geometry evidence. `reviewFindingsForDraft` adds independent review-only
-`unassignedSource` findings for omissions without mutating the parser result.
-`unreviewedOmissions` tracks their explicit review separately from the immutable
-structural inventory; resolving an unrelated geometry warning cannot clear them.
-The `streamlined` option omits duplicate per-word geometry tasks for source already
-accounted for structurally. The app groups remaining unparsed findings by printed
-baseline for presentation while retaining each original finding/word in the audit.
-
-`OcrEvidenceAudit` validates supported OCR evidence independently of financial
-reconciliation. Whole-page and geometry approvals retain immutable field/row/
-evidence snapshots, which must match current data. Normal receipt review can accept
-boundary, overlap, band and skew warnings after all source/financial problems are
-accounted for; the older detailed prototype still requires re-parsing boundaries.
-Written notes are optional. Unattached quantity/price information can be explicitly
-classified as nonfinancial; posted money and parsed quantity inconsistencies cannot
-be discarded this way. Unsupported decisions, stale targets, unaccounted deleted rows, silently
-dropped quantities, and incomplete context cannot approve a receipt. A ready
-audit is combined with exact `ReviewValidation` and final confirmation for the
-[reviewed save command](ocr-saving.md).
+Use [testing](testing.md) and the [Finnish synthetic corpus](finnish-ocr-corpus.md).
+Parser regressions cover exact finance/dates, split fields, footer exclusion,
+changing/oscillating slopes, drifting columns, deposits/promotion evidence,
+source omissions and stale approvals. Native-engine tests exercise normalized
+adapter output separately from synthetic parser tests. One reconciled receipt is
+not a general recognition-quality result. Arbitrary multi-column/folded/incomplete
+captures, complex offers and unsupported units still need correction or abstention.

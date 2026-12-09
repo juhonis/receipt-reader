@@ -59,32 +59,14 @@ The original source remains available to select again.
 
 ## Verification
 
-Flutter tests cover format rejection, byte/pixel limits, malformed JPEG data,
-EXIF orientation, cancel/error behavior, preview disposal and cache exclusion,
-and side-by-side desktop layout. The committed JPEG and PNG fixtures are generated
-solid-color images with no personal receipt data. Existing review tests continue
-to cover editing, enlarged text, and the unresolved-OCR completion gate.
+Follow [testing](testing.md) for native picker/camera procedures and normal-entry-point
+restoration. Focused [import tests](../test/receipt_import_test.dart),
+[camera tests](../test/receipt_camera_test.dart), native
+[image picker](../integration_test/image_picker_test.dart) and
+[camera capture](../integration_test/camera_capture_test.dart) cover signature/codec
+rejection, byte/pixel limits, EXIF orientation, preview disposal/cache exclusion,
+permission denial/grant, cancellation/background cleanup and unchanged source files.
 
-Native picker smoke tests use generated synthetic receipt images only. Private
-development photos remain in ignored `localreceipts/` and are not app assets.
-
-Verified on 2026-11-15: eleven Flutter tests pass and analysis is clean. The Android
-debug build launched on the API 36 emulator; the native picker opened a generated
-synthetic PNG into the preview. Its source SHA-256 remained unchanged, and the
-app cache directory was empty during preview and after back navigation. Native
-picker cancellation returned to the home screen. The Windows debug build succeeds;
-desktop picker interaction was not manually smoke-tested at that milestone.
-
-On November 25, 2026, the opted-in native image-picker harness passed on Windows
-and the Android emulator: import the committed synthetic 1000×1000 receipt, dispose
-the preview and cancel a second import. Source SHA-256 remained unchanged. The
-native backup-picker round trip also passed on both platforms. Reproduction commands
-are in [testing](testing.md#restore-normal-entry-points-after-integration-tests).
-
-On November 26, the offline emulator camera harness passed denial/grant, cancel,
-two upright captures with native OCR, and background/resume cancellation. Gallery
-image IDs and app-private image paths were unchanged; prior permission/airplane
-state was restored. The 239 app tests and analysis pass. Physical-phone focus,
-lighting and long-receipt quality remain acceptance checks.
-Synthetic preview/capture framing was also compared in portrait and landscape;
-the native transform avoids applying the sensor rotation twice.
+Committed fixtures are invented; private photographs remain ignored. Synthetic native
+checks cannot certify physical-phone focus, lighting, long-receipt quality or behavior
+of every external content provider. See [phone acceptance](phone-testing.md).

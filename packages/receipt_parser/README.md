@@ -1,21 +1,16 @@
 # receipt_parser
 
-Pure Dart receipt parsing and exact financial validation. The Flutter app uses
-its numeric/date rules and geometry-backed drafts in reviewed manual/OCR workflows.
-Native recognition and persistence live outside this package. Broader real-photo
-recognition coverage remains open; every receipt still requires review.
+Pure Dart geometry-aware receipt parsing, exact financial/date validation and live
+OCR evidence review. Native recognition and durable persistence live outside this
+package. Broader photograph coverage remains open; arithmetic agreement cannot
+establish transcription accuracy or permission to save.
 
-See [scope, numeric rules, and limitations](../../docs/parser-foundations.md).
+Read [the OCR contract, supported layouts and limits](../../docs/parser-foundations.md).
+Construct `OcrPage.fromJson`, obtain boundaries from `proposeLayout` or explicit
+pixel hints, then call `parseReceipt`. Inspect `draft.totals`, actionable
+`draft.issues`/`findings`, informational `draft.diagnostics`, independent `draft.date`
+and name/relationship proposals. Bundled Helsinki rules work offline.
 
-```powershell
-dart pub get
-dart analyze
-dart test
-```
-
-Read normalized OCR using `OcrPage.fromJson`, then call `parseReceipt` with
-explicit `itemTop` and `priceColumnLeft` pixel hints. Inspect both `draft.totals`
-and `draft.issues`, plus the independent `draft.date` state and optional
-`draft.wrappedNames` proposals. Helsinki timezone rules are bundled locally.
-Every draft still requires user review; arithmetic matching
-does not establish transcription accuracy or permission to save.
+Run `dart pub get`, `dart analyze` and `dart test` here using Windows-native Dart.
+See [testing](../../docs/testing.md) for private opt-in capture comparison and native
+adapter checks.
