@@ -1,14 +1,15 @@
 # Synthetic receipts for exploring the app
 
-Loaded into the normal Windows and Android emulator datasets on November 24, 2026.
-Both received the same **10 invented receipts, 3 DEMO branches and 22 categorized
-products**, without replacing existing records. They are structured manual samples;
-no real receipt images or OCR results are used.
+The explicit development loader adds **10 invented receipts, 3 DEMO branches and
+22 categorized products**, without replacing existing records. They are structured
+manual samples; no real receipt images or OCR results are used.
 
-Open **Seuranta**. With the November 24 anchor, **Viikko** contains three samples,
-**Kuukausi** contains seven and **Vuosi** contains all ten. Existing receipts remain
-included when all branches are selected. Choose a branch beginning **DEMO** to view
-its invented purchases separately. The three branches are:
+Open **Seuranta** and use its date selector to choose **24.11.2026** as the period
+anchor. The dashboard starts from today's date; loading these fixtures does not
+change that selection. With the November 24 anchor, **Viikko** contains three
+samples, **Kuukausi** seven and **Vuosi** all ten. Existing receipts remain included
+when all branches are selected. Choose a branch beginning **DEMO** to inspect its
+invented purchases separately. The three branches are:
 
 - DEMO Mallimarket Keskusta
 - DEMO Mallimarket Tori
@@ -33,9 +34,9 @@ measured Finnish retail prices.
 | 4.10.2026 | Tori | 15.43 EUR |
 | 28.5.2026 | Keskusta | 12.67 EUR |
 
-The demo-only totals are 41.59 EUR for the current week, 126.88 EUR for November
-through the 24th, and 187.44 EUR for the year. The app's all-branch totals can be
-higher or lower if other receipts are present.
+The demo-only totals are 41.59 EUR for the week anchored on 24.11.2026, 126.88 EUR
+for November through the 24th, and 187.44 EUR for the year. The app's all-branch
+totals can be higher or lower if other receipts are present.
 
 ## Explicit development loader
 
@@ -55,10 +56,9 @@ overwriting/resurrecting records. Interrupted creation can resume its own unfini
 samples. All saves use the existing reviewed manual/catalog/link commands; original
 receipt values and user receipts are not relabelled or automatically matched.
 
-Four isolated storage tests cover existing-data preservation, totals/categories,
-idempotence, collisions, edits and deletions. Both opted-in native loads succeeded:
-ten new receipts and 22 new products per platform. No database or backup format
-changed. No demo-loading path is added to the normal app entry point.
+Isolated storage tests cover existing-data preservation, totals/categories,
+idempotence, collisions, edits and deletions. The loader does not change database
+or backup formats and is absent from the normal app entry point.
 
 After loading, rebuild normal Windows Debug/Release and Android Debug entry points,
 upgrade-install Android with `adb install -r`, and launch the regular apps. Do not

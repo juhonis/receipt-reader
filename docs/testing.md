@@ -154,6 +154,9 @@ an isolated build directory and restore its configuration afterward.
 | Sequential problems, optional comments and retained review progress | `sequential_problem_review_test.dart` (synthetic pixels and fake storage) |
 | Duplicate comparison and atomic replacement | `duplicate_receipt_review_test.dart` (synthetic UI plus real temporary SQLite rollback/reopen/backup checks) |
 | Receipt/catalog/picker text search | `text_search_test.dart` (synthetic UI plus real temporary SQLite search after reopen) |
+| Manual pinned-HTTPS LAN sync and native protected credentials | `lan_sync_test.dart` (guarded temporary replicas; see [LAN sync](lan-sync.md)) |
+| Packaged offline license display | `software_licenses_test.dart` |
+| Shipped Windows PNG, first branch and automatic draft/save/reopen | `ocr_first_install_test.dart` (fixture command in [Windows OCR](windows-ocr.md#review-behavior-and-verification)) |
 | Storage-only sync | `sync_core_test.dart` (isolated native replicas, two-way exchange, conflicts, replacement rollback and reopened recovery) |
 | Android memory-only camera | `camera_capture_test.dart` (opt-in native interaction) |
 | Manual/OCR correction | `manual_correction_test.dart`, `ocr_correction_test.dart` |
@@ -164,7 +167,7 @@ an isolated build directory and restore its configuration afterward.
 | Explicit product equivalence/prices | `product_comparison_test.dart` |
 | Historical-schema migration/recovery | `migration_recovery_test.dart` |
 
-## Restore normal entry points after integration tests
+## Interactive native pickers and camera
 
 Interactive native-picker checks are opt-in and require selecting synthetic
 fixtures in the system dialogs. The backup check saves/reads its synthetic encrypted
@@ -196,6 +199,10 @@ the emulator's gallery image IDs and app-private image paths before/after (never
 delete existing photos), then restore its previous permission/airplane state.
 For repeat runs, reset CAMERA's `user-set`/`user-fixed` permission flags on the
 emulator as well; do not clear app data to reset permission history.
+
+## Restore normal entry points after integration tests
+
+After native harnesses, rebuild and install the normal app entry points:
 
 ```powershell
 flutter build windows --debug

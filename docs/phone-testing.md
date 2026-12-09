@@ -1,11 +1,11 @@
 # Testing on a real Android phone
 
-Start with a permanently signed alpha APK, then use successive GitHub pre-releases
-for everyday testing. Alpha.5 passed the hosted builds/draft pipeline and its owner
-reported installing it on the phone. Full runtime and upgrade acceptance remains
-open. See [release preparation](releases.md) for signing and distribution work.
+Use the permanently signed **0.2.0-alpha.15+16** APK and successive GitHub
+pre-releases for retained phone data. Follow [releases](releases.md) for artifact
+identity, signing and distribution; use [development checks](testing.md) for
+emulator/integration harnesses.
 
-First target: OnePlus Nord 2T 5G, OxygenOS 14 / Android 14 (API 34). The universal
+Target: OnePlus Nord 2T 5G, OxygenOS 14 / Android 14 (API 34). The universal
 APK must include arm64 support and support API 34. USB is optional for release
 installation; download the signed APK from GitHub Releases in the phone's browser.
 
@@ -33,23 +33,24 @@ build over the phone's real dataset. Use the emulator for automated native tests
 - [ ] First launch and receipt OCR work without internet or model downloads.
 - [ ] Import JPEG/PNG through the actual phone picker. Imported originals stay in
   the gallery/files and may follow the phone's own backups.
-- [ ] From alpha.6, use **Ota kuva** inside the app. Deny camera permission once,
+- [ ] Use **Ota kuva** inside the app. Deny camera permission once,
   retry/allow it, cancel, capture, and try again. Test the rear-camera focus and
   light toggle on the OnePlus; fit the entire receipt in the frame.
 - [ ] Confirm new captures do not appear in the gallery. Check after save, cancel,
   failed recognition, background/resume and app restart. The camera image exists
   only in memory during review; retain the paper if you may need to re-scan it.
 - [ ] Verify branch, date, product rows, quantities, discounts, deposits/returns and
-  printed total; correct problems, approve, save and reopen. Totals alone do not
+  printed total; confirm automatic draft preparation and any uniquely recommended
+  saved branch. Correct problems, approve, save and reopen. Totals alone do not
   prove recognition accuracy. Try a realistic long/crumpled or poorly lit receipt.
-- [ ] For alpha.13, check uppercase/Finnish name cleanup against original OCR,
+- [ ] Check uppercase/Finnish name cleanup against original OCR,
   including foreign accents and package sizes. Verify informational cleanup needs
   no extra approval, and that actual quantity/layout problems remain blocking.
 - [ ] Check the product-specific normal-price/campaign pair: confirm once, save
   and reopen, and verify that the reduction was not subtracted a second time.
 - [ ] Tap quantity, unit price and row total to edit. Compare the live calculation,
-  cancel once, apply a correction, and confirm the affected check reopens. Applying
-  edits must leave the receipt unsaved until final approval.
+  cancel once, apply a correction, and confirm affected validation/problems update.
+  Applying edits must leave the receipt unsaved until final approval.
 - [ ] Use the keyboard, scrolling, zoom and review controls on the physical screen.
   Check text scaling and dense dashboard layouts, including week/month/year/custom
   periods, branch filters, spending comparisons, category shares and product history.
@@ -64,6 +65,10 @@ build over the phone's real dataset. Use the emulator for automated native tests
 - [ ] Export through the native backup picker and rehearse reviewed recovery with
   disposable data/an isolated test installation, preserving the original dataset.
   Do not overwrite the only live copy to test restore.
+- [ ] Follow [manual LAN sync](lan-sync.md) on the real Wi-Fi network: adopt the
+  same dataset through reviewed backup recovery, pair, exchange changes both
+  ways and review conflicts. Check cancellation/retry and the Windows firewall
+  prompt for private networks. Keep independent encrypted backups.
 - [ ] Repeat cancel/retry, background/resume and app close/reopen. Confirm receipt
   originals remain unchanged and follow the planned privacy/temporary-file audit.
 
@@ -91,5 +96,6 @@ actual behavior and whether it repeats. Screenshots and original receipts may
 contain financial, location or loyalty data: keep them private or anonymize them
 before posting in a public issue. Never post a backup, signing key or password.
 
-PC and phone data remain independent until synchronization is implemented. Do not
-edit two copied datasets expecting encrypted backup restore to merge them.
+PC and phone changes transfer only through explicit [manual LAN sync](lan-sync.md).
+Pairing requires the same dataset and distinct writer identities. Do not expect
+restoring a copied backup to merge two independent populated datasets.

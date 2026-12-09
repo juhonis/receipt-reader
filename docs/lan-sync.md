@@ -4,7 +4,6 @@ The app now has an explicit **Synkronointi** entry on the home toolbar. Windows
 listens while this page is open and reception is enabled. Android initiates
 **Synkronoi nyt**, transferring changes in both directions. There is no discovery,
 cloud service, automatic background sync, public endpoint or update checker.
-Release tags/version are unchanged during development.
 
 ## First setup and everyday use
 

@@ -18,9 +18,8 @@ for checks and distribution, rather than appending feature verification here.
 
 Default Android SDK location: `$env:LOCALAPPDATA\Android\Sdk`. Android Studio is
 normally under `C:\Program Files\Android\Android Studio`; its `jbr` provides Java.
-The Flutter SDK directory name on this PC reflects an older download; use
-`(Get-Command flutter).Source` and `flutter --version` to identify the actual SDK.
-Set that SDK in Android Studio's Flutter settings.
+Use `(Get-Command flutter).Source` and `flutter --version` to identify the SDK,
+and select that SDK in Android Studio's Flutter settings.
 
 Keep Flutter `bin` and Android `platform-tools` on the Windows user PATH, and set
 `ANDROID_HOME` to the Android SDK. Restart terminals/editors after environment
@@ -64,17 +63,9 @@ ends the session. Open the repo root in Android Studio and use `lib/main.dart`.
 Use the emulator for debug/integration work and the signed release channel for
 retained phone data. [Native tests](testing.md) require `--no-uninstall` on Android.
 
-Build/package Windows with:
-
-```powershell
-flutter build windows --release
-python tools/licenses/audit.py --windows build/windows/x64/runner/Release
-python tools/windows_ocr/package.py
-```
-
-The development ZIP and evidence are in `build/distribution/`; it includes the OCR
-worker/models and Microsoft runtime. It is not yet a signed public release. Follow
-[the OCR guide](windows-ocr.md) and [clean-machine checklist](windows-ocr-clean-machine.md).
+For Windows bundle preparation and development packaging, follow
+[the OCR guide](windows-ocr.md). Test the complete ZIP using the
+[clean-machine checklist](windows-ocr-clean-machine.md).
 For Android, `flutter build apk --debug` builds the emulator APK. Release builds
 require permanent signing; use the [verified APK wrapper](releases.md#local-apk-build)
 for versioned artifacts and certificate/notice checks.
@@ -82,9 +73,8 @@ for versioned artifacts and certificate/notice checks.
 ## First-build troubleshooting
 
 The initial Android build downloads Gradle/native dependencies. Keep SDK platforms
-35 and 36 available. Flutter uses Android Studio's JDK; plain `java` may still find
-an unrelated Java 8 installation. Set `JAVA_HOME` to the Studio `jbr` when running
-Gradle tooling directly.
+35 and 36 available. Flutter uses Android Studio's JDK; set `JAVA_HOME` to the
+Studio `jbr` when running Gradle tooling directly so it uses the same JDK.
 
 If Gradle cannot download the pinned NDK with the newer Android command-line tools:
 
@@ -112,4 +102,4 @@ relying on Git or sync. See [recovery](backup-recovery.md). To explore the chart
 use the explicitly opted-in [synthetic demo loader](sample-receipts.md).
 
 Keep commits focused on a coherent change with a concise one-line message. Update
-existing docs where possible; keep routine test outcomes in commits/release notes.
+existing docs where possible; retain release-specific evidence with the candidate.

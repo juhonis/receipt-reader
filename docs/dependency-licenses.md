@@ -1,27 +1,26 @@
 # Dependency notices and redistribution audit
 
-Reviewed November 21, 2026 against the pinned development builds. This milestone
-changes notice collection, artifact checks and the information screen. It does
-not change OCR engines, dependency versions, receipt data or database schemas.
+This guide covers the retained dependency inventory, readable notices and checks
+against actual APK/ZIP contents. Current inputs and hashes are recorded in
+[third_party/dependencies.json](../third_party/dependencies.json); reproduce them
+after dependency or build-input changes.
 
-## Findings and changes
+## Notice coverage
 
 | Area | Evidence and handling |
 | --- | --- |
-| Dart/Flutter | 69 package identities in the production dependency closure, including first-party packages, platform alternatives and build-hook dependencies. Notice families and source hashes are recorded. Flutter's engine has an aggregate notice with its own component terms. |
-| Android native dependencies | 73 distinct resolved release artifacts, including bundled ML Kit 16.0.1, its Google/AndroidX dependencies, Flutter's embedding and target ABI artifacts. POM license declarations and embedded AAR/JAR notices are retained. |
-| Supplemental notices | 172 deduplicated text blocks retain complete copyright, conditions, disclaimers, source references and exceptions. Identical text can have several component labels. Only line endings and indentation of literal Flutter separator lines are normalized. The engine aggregate keeps its separate readable entries from Flutter. |
+| Dart/Flutter | Package identities in the production dependency closure, including first-party packages, platform alternatives and build-hook dependencies. Notice families and source hashes are recorded. Flutter's engine has an aggregate notice with its own component terms. |
+| Android native dependencies | Resolved release artifacts, including bundled ML Kit 16.0.1, its Google/AndroidX dependencies, Flutter's embedding and target ABI artifacts. POM license declarations and embedded AAR/JAR notices are retained. |
+| Supplemental notices | Deduplicated text blocks retain complete copyright, conditions, disclaimers, source references and exceptions. Identical text can have several component labels. Only line endings and indentation of literal Flutter separator lines are normalized. The engine aggregate keeps its separate readable entries from Flutter. |
 | Windows OCR | Tesseract 5.5.1 and the pinned Finnish/English tessdata_fast models use Apache-2.0; Leptonica 1.85.0 uses its BSD-2-Clause-style license. Source/model hashes and the original notice files remain pinned in the OCR bundle. No NOTICE file was present in the pinned Tesseract archive. |
 | SQLite | The native binary comes from sqlite3.dart 3.9.1; the observed Windows SQLite engine is 3.54.1. The Windows DLL matches the package's asset hash. Android's stripped binaries match after reproducing AGP's strip transformation on all three verified input assets. SQLite's public-domain status is separate from its MIT-licensed Dart wrapper. |
 | Android native bridge/toolchain | JNI's generated Android header copyright, Dart native API copyright/full SDK license, and NDK 28.2.13676358 sysroot notices are explicitly retained. The JNI library builds as C rather than introducing a separate C++ shared runtime. |
 | Microsoft runtime | The ZIP copies unmodified x64 Microsoft.VC143.CRT redistributable files, never debug_nonredist. BUILD-INFO records their version and individual hashes. Microsoft's redistribution rights depend on its terms and builder entitlement. |
 
-Two concrete gaps were fixed. Flutter's generated notices did not automatically
-cover the native Google SDK's embedded notices. A generated Flutter entry also
-contained a copyright stub referring to a LICENSE file rather than the complete
-license text. Supplemental copies now retain the full simple-package/SDK texts
-alongside Flutter's complete engine aggregate. Artifact checks reject either
-omission instead of merely checking that NOTICES.Z exists.
+Supplemental notices retain complete native Google SDK embedded notices and full
+package/SDK license texts alongside Flutter's engine aggregate. Artifact checks
+reject missing notice bodies or truncated copyright stubs instead of merely
+checking that NOTICES.Z exists.
 
 The app's home-screen information action opens **Tietoja ja lisenssit**. Its
 license screen reads the packaged notices offline. Vendor terms and SDK metrics
@@ -67,11 +66,13 @@ it is not an automatic legal approval of a new dependency.
 
 ## Vendor terms and release decisions
 
-The November 26 camera change uses Android's platform Camera2 API with no new
-third-party camera dependency. CAMERA is requested at runtime for in-app capture;
-the release allowlist now contains CAMERA and the generated signature receiver
-permission. The November 29 [LAN sync review](lan-sync.md#android-permission-and-dependency-review)
-adds INTERNET; ACCESS_NETWORK_STATE and storage/media permissions remain absent. Capture uses only ImageReader/process memory, not files or MediaStore.
+Android camera capture uses platform Camera2 with no third-party camera
+dependency. The current release permission allowlist is **INTERNET, CAMERA and
+fi.juhonis.receipt_reader.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION**. CAMERA is
+requested at runtime for capture; INTERNET supports explicit
+[manual LAN sync](lan-sync.md#android-permission-and-dependency-review).
+ACCESS_NETWORK_STATE and storage/media permissions remain absent. Capture uses
+ImageReader/process memory, not files or MediaStore.
 
 ML Kit's SDK/model terms are not the Apache license printed below its web code
 samples. Its POMs identify the [ML Kit terms](https://developers.google.com/ml-kit/terms),
@@ -89,22 +90,16 @@ This is not a vendor telemetry opt-out claim. Retain the pinned SDK evidence.
 
 Microsoft's [VS 2022 redistribution list](https://learn.microsoft.com/visualstudio/releases/2022/redistribution)
 permits the specified unmodified runtime files subject to its license terms.
-This machine has VS 2022 Build Tools installed. Installation and copied files do
-not prove the owner's licensing entitlement. Before public distribution, confirm
+Installed build tools and copied runtime files do not prove the owner's
+licensing entitlement. Before public distribution, confirm
 that entitlement under the [Microsoft licensing guidance](https://www.microsoft.com/licensing/guidance/Visual-Studio).
 The owner selected the [MIT application license](../LICENSE) on November 25, 2026.
 It does not replace third-party component licenses or vendor terms.
 
-Before publishing, the owner still needs to confirm applicable Google/Microsoft
-conditions and retained source-availability references, and choose
-signing/distribution credentials.
-These are separate from the verified notice coverage. Public-release readiness
-remains false; a development ZIP is not a signed public release.
-The November 21 artifact used development debug signing. The November 25 local
-release configuration requires the permanent certificate; see
-[release signing and verification](releases.md#signing-and-version-identity).
-The inventory refresh records the MIT project-license decision and changed build
-inputs; pinned third-party versions and supplemental notice text are unchanged.
+Before publishing, confirm applicable Google/Microsoft conditions and retained
+source-availability references. Notice coverage is separate from those decisions.
+Android release builds require the permanent certificate; Windows ZIPs remain
+unsigned. See [release signing and verification](releases.md#signing-and-version-identity).
 
 ## Reproduce and update
 
@@ -151,23 +146,17 @@ Windows native-import audit or end-user acceptance.
 - [Pinned model license](https://github.com/tesseract-ocr/tessdata_fast/blob/87416418657359cb625c412a48b6e1d6d41c29bd/LICENSE)
 - [SQLite copyright and redistribution statement](https://sqlite.org/copyright.html)
 
-## Verification for this milestone
+## Native notice verification
 
-- All 150 app tests and app analysis pass; the four Python audit tests pass.
-- The native license screen opens a retained Google SDK notice and its license
-  text on Windows and on the Android emulator in airplane mode. The test binding
-  disables Flutter's automatic registry, so the integration test registers the
-  actual packaged asset explicitly; ordinary startup uses ServicesBinding.
-- Windows Release notices retain all 1,661 source engine notice bodies, full
-  package/SDK license text and the supplemental notices. The Windows SQLite DLL
-  matches the published package asset hash.
-- The release APK carries 15 native libraries across three ABIs. Its packaged
-  notices pass validation, all three SQLite binaries match their verified inputs
-  after reproducing stripping, and aapt2 reports neither INTERNET nor
-  ACCESS_NETWORK_STATE. The sole requested permission is the app's generated
-  DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION.
-- The supplemental notice format resolves all 338 recorded component labels;
-  no expected label is lost or extra label introduced by separator parsing.
-- Audit tools and license-page smoke tests do not open receipts or application databases.
-  The normal Windows Debug/Release and Android Debug entry points are restored
-  after the native tests, and the prior emulator airplane setting is restored.
+Run `integration_test/software_licenses_test.dart` on Windows and the Android
+emulator using the [native test procedure](testing.md#native-integration-workflows).
+The test opens a retained Google SDK notice and its full license text offline.
+Its binding disables Flutter's automatic registry, so the harness explicitly
+registers the actual packaged asset; ordinary startup uses ServicesBinding.
+
+Artifact audits verify complete engine/package/SDK/supplemental notice bodies,
+component-label parsing, Windows SQLite provenance, stripped Android SQLite
+inputs and the current final permission allowlist. Audit tools and license-page
+smokes do not open receipt databases. Restore normal app entry points and the
+emulator's prior airplane setting after native tests as described in
+[testing](testing.md#restore-normal-entry-points-after-integration-tests).

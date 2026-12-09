@@ -1,29 +1,17 @@
 # Releases and updates
 
-Updated December 7, 2026. Alpha.5 passed hosted Checks, both native package jobs
-and draft creation; the owner installed its APK on the OnePlus. Alpha.6 adds
-memory-only Android camera capture. Alpha.7 fixes the release-only ML Kit registrar
-constructor removal and adds optimized-DEX checks. Alpha.8 improves split-price
-layout detection, section-aware findings, branch recommendations and explicit
-catalog/name suggestions. Alpha.9 adds sequential grouped problem review, optional
-comments and progress retained across unrelated edits. Alpha.10 adds duplicate replacement,
-text search, durable conflict review and manual pinned-HTTPS LAN sync. Alpha.11
-adds local row reconstruction, deposit quantities/links and automatic OCR draft
-preparation; Windows preprocessing experiments remain development-only. Alpha.12
-adds linked-product context for deposits and separately labelled quantity/price
-checks with exact calculated totals and differences. Alpha.13 prepares uppercase
-receipt names, bounded Finnish glyph repair, informational OCR cleanup, grouped
-promotion explanations and compact cards with focused value editing. Alpha.14
-adds multipack deposit matching when OCR loses the volume unit, and follows
-gently drifting price columns without dropping earlier rows. Alpha.15 handles small
-bounded local slope oscillations without rejecting unambiguous receipt rows.
-Full phone/laptop acceptance, retained-data upgrades, publication and the updater
-remain open. The
-[roadmap](plan.md) defines the order of work.
-The first distribution channel will be personal-use alpha pre-releases in the
-public GitHub repository, with Android APK and Windows x64 ZIP assets.
+The current candidate is **0.2.0-alpha.15+16** (tag `v0.2.0-alpha.15`).
+Use this guide to build, verify and distribute signed Android APKs and unsigned
+Windows x64 ZIPs through GitHub pre-releases. Candidate changes and compatibility
+notes belong in [release notes](release-notes.md).
 
-## Before making the repository public
+Test the exact artifacts with the [phone checklist](phone-testing.md) and
+[Windows clean-machine checklist](windows-ocr-clean-machine.md). Physical-device
+acceptance, retained-data upgrades and publication are separate from successful
+builds. [Manual PC/phone LAN sync](lan-sync.md) is implemented; the in-app updater
+remains planned.
+
+## Source and distribution review
 
 Public source and published binaries are separate steps. The application uses the
 [MIT license](../LICENSE), approved November 25, 2026. Third-party components retain
@@ -36,31 +24,20 @@ out of commits, workflow logs, caches, artifacts and release assets. Ignoring a 
 does not remove files already committed. Revoke an exposed credential before any
 necessary history cleanup; do not rewrite published history casually.
 
-Preliminary check on November 25, 2026, before this docs change:
+Run the checksum-pinned Gitleaks history scan described by the
+[Checks workflow](../.github/workflows/ci.yml), and review fixture provenance,
+repository settings and published artifacts as well as source files. A clean
+scanner result is scoped evidence, not a guarantee that every sensitive item can
+be detected. Repository visibility changes remain an explicit owner action.
 
-- Scanned 400 tracked files for private-key headers and known GitHub/AWS/Slack
-  credential patterns; no matches. This was not a comprehensive secret scanner.
-- Inspected paths reported by `git rev-list --objects --all` over 134 reachable
-  commits; no sensitive-looking receipt, database, environment or signing paths
-  were reported. This was a path check, not a scan of every historical blob.
-- Reported historical image paths were launcher icons and the three expected
-  synthetic import/receipt fixtures. No private receipt directory was inspected.
-
-The subsequent checksum-pinned Gitleaks 8.30.1 scan (`git --log-opts=--all`, full
-redaction) reported no leaks. Tracked fixture images/OCR exports are synthetic;
-private receipt paths and signing material remain ignored. This is scoped review
-evidence, not a guarantee that every kind of sensitive content can be detected.
-Check repository settings and published artifacts as well as source files.
-Changing visibility remains an explicit owner action.
-
-Native checks now cover backup save/read and image import/cancel on Windows and
-the emulator; synthetic image hashes stayed unchanged. Android uses bounded
-in-memory URI reads without persistent grants/cache images. Windows imports are
-read-only. The release permission audit permits CAMERA for in-app capture and the
-generated signature receiver permission, rejecting unreviewed network/storage permissions.
+Android imports use bounded in-memory URI reads without persistent grants/cache
+images; Windows imports are read-only. The release permission allowlist contains
+**INTERNET, CAMERA and the generated signature receiver permission**; unreviewed
+permissions fail the artifact audit. See the
+[network/SDK review](lan-sync.md#android-permission-and-dependency-review).
 OS cloud-backup/device-transfer exclusions are explicit; manufacturer enforcement
-and source-provider/cloud-storage behavior still require device-specific checks.
-SQLite is unencrypted locally, and receipt deletion retains historical events.
+and source-provider/cloud-storage behavior still need device-specific acceptance.
+SQLite is unencrypted locally, and deletion retains historical receipt events.
 
 ## Signing and version identity
 
@@ -121,8 +98,8 @@ SQLite provenance, packaged MIT/third-party notices and the reviewed LAN-only ne
 It rejects a changed commit or dirty source appearing during a distributable build.
 Outputs under `build/distribution/releases/` are a versioned APK, SHA-256 sidecar
 and sanitized JSON build evidence. Existing artifact names are never overwritten.
-The first local alpha includes arm64 and has minimum API 24, which supports the
-planned Android 14/API 34 phone. Actual phone acceptance remains outstanding.
+The universal APK includes arm64 and has minimum API 24, supporting the
+Android 14/API 34 phone target. Actual-device acceptance remains separate.
 
 `--allow-dirty` is only a local rehearsal: output goes to `build/distribution/rehearsal/`
 and is marked development even if the source happens to be clean. Neither mode
@@ -132,8 +109,11 @@ acceptance. Finish privacy/native-picker and offline/upgrade tests separately.
 Windows keeps the portable ZIP. Build it with `flutter build windows --release`,
 then `python tools/windows_ocr/package.py --tag v0.2.0-alpha.15`. Versioned mode
 produces immutable ZIP/checksum/evidence files alongside the APK. The no-tag mode
-remains the legacy development ZIP. Preserve existing notice/runtime audits
-and settle applicable distribution conditions. Assess Authenticode signing before
+produces the development ZIP described in [Windows OCR](windows-ocr.md). Transfer
+its matching sidecars and verify the destination hash using the
+[clean-machine procedure](windows-ocr-clean-machine.md#transfer-and-identify-the-artifact).
+Preserve notice/runtime audits and settle applicable distribution conditions.
+Assess Authenticode signing before
 broader distribution. A release checksum detects corruption; it does not substitute
 for publisher signing. See [dependency terms and notices](dependency-licenses.md).
 
@@ -181,9 +161,9 @@ for publisher signing. See [dependency terms and notices](dependency-licenses.md
    the APK build. There are no signing caches. Existing releases/drafts are refused.
    The current signing wrapper checks the restored keystore certificate before
    compilation. Failure diagnostics include public fingerprints, never credentials.
-   CI setup and APK verifiers explicitly use Android Build Tools 36.0.0. Do not
-   select the highest installed version: hosted images also contain 37, whose
-   changed signer labels caused the alpha.4 verifier to report a false mismatch.
+   CI setup and APK verifiers explicitly use Android Build Tools 36.0.0. Select
+   this reviewed pin rather than the highest installed version; verifier output
+   parsing must be reviewed before changing build tools.
 5. Test those exact downloads on the phone and second Windows PC: offline startup,
    recognition/save/reopen, backup/recovery and a previous-alpha upgrade. Publish
    explicitly after acceptance. Ordinary commits do not automatically ship updates.
@@ -193,14 +173,12 @@ environment as appropriate. Do not expose secrets to fork PRs or run untrusted
 contributor code in a privileged release context. External contributions do not
 become trusted merely because the repository is public.
 
-## One-time GitHub activation
+## GitHub release configuration
 
-The owner has completed this setup and made the repository public. Alpha.5 passed
-all four hosted jobs and created a draft with verified APK/ZIP assets. The owner
-reported installing its APK; full runtime acceptance and upgrades remain open.
-The procedure below remains the reference for another repository/installation.
+The repository is public. Retain the protected signing environment and permanent
+identity when maintaining or restoring this release setup.
 
-1. Review source/terms, then change repository visibility separately if desired.
+1. Review source/terms and repository access settings.
    Keep default workflow token permissions read-only; the draft job requests its
    limited write permission explicitly.
 2. Create the `release` environment under repository Settings → Environments.
@@ -272,6 +250,8 @@ must use an app compatible with the backup it restores; document the exact recov
 path and warn that restoring an older backup loses later edits. Never test recovery
 by overwriting the only dataset. See [phone testing](phone-testing.md).
 
-Software updates do not transfer receipts between PC and phone. Until sync exists,
-treat the installations as separate datasets. Backup transfer is a reviewed dataset
-replacement, not an automatic merge.
+Software updates do not transfer receipt data. Use the implemented
+[manual LAN sync](lan-sync.md) to exchange changes between paired installations.
+Initial adoption uses a reviewed encrypted backup and a fresh writer identity;
+independent populated datasets are not silently merged. Backup restore remains
+a reviewed dataset replacement, not a sync operation.

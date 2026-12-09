@@ -1,8 +1,8 @@
 # Receipt Reader
 
 A local-first receipt and spending tracker for Android and Windows, with a Finnish
-UI. Personal testing is the current goal. The signed alpha.5 APK/ZIP draft pipeline
-works; full real-phone acceptance and retained-data upgrades remain open.
+UI. Personal testing is the current goal. Signed APK/Windows ZIP draft builds are
+implemented; exact-artifact phone/PC acceptance and retained-data upgrades remain open.
 
 ## What works
 
@@ -11,9 +11,10 @@ works; full real-phone acceptance and retained-data upgrades remain open.
 - Products, aliases, editable categories and explicit cross-store price comparisons.
 - Week/month/year/custom dashboards, spending breakdowns and product price trends.
 - Password-protected backups and reviewed recovery.
+- Manual PC/phone LAN sync with explicit pairing and conflict review.
 
-Device synchronization is not implemented. Windows
-has a development ZIP; Android release builds require the permanent release key.
+Windows has a self-contained ZIP; Android release builds require the permanent
+release key.
 The release workflow prepares a draft alpha APK/ZIP; it never publishes automatically.
 There is no in-app updater yet.
 
