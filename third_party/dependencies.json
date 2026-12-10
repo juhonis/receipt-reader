@@ -3,7 +3,7 @@
   "reviewDate": "2026-11-29",
   "scope": "Conservative supported-target inventory; includes upstream aggregate notices",
   "inputs": {
-    "pubspec.yaml": "cf67c7052a55e5f1667fb629d3753e3096928356a5b8912e509780df5cd8a8e7",
+    "pubspec.yaml": "b536c15575bf315fd234d45d0537795b384614afa24a8155130a8c70e841249e",
     "pubspec.lock": "c3d4d6c00afa6a9a0a2dbd9328e08ff032f250d59e5c8afe8cf5c320b8716ae5",
     "android/app/build.gradle.kts": "c1016b89f4612605a678ffc1e7973b4f75eb2746f172e61c3ae30004cc1cdc81",
     "android/app/proguard-rules.pro": "8718b1c94d0d423a563d42ab49e456f415da282d21142ee2d27455817cfc873a",

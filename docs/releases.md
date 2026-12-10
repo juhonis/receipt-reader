@@ -1,6 +1,6 @@
 # Releases and updates
 
-The current candidate is **0.2.0-alpha.15+16** (tag `v0.2.0-alpha.15`).
+The current candidate is **0.2.0-alpha.16+17** (tag `v0.2.0-alpha.16`).
 Use this guide to build, verify and distribute signed Android APKs and unsigned
 Windows x64 ZIPs through GitHub pre-releases. Candidate changes and compatibility
 notes belong in [release notes](release-notes.md).
@@ -69,8 +69,8 @@ installation. Never solve a signature mismatch by clearing valuable application 
 
 `pubspec.yaml` is the version source. `tools/releases/version.py` generates the
 displayed `lib/app_version.dart`; its check rejects stale metadata or a wrong tag.
-The current candidate is `0.2.0-alpha.15+16`, with expected tag `v0.2.0-alpha.15` and
-Android build 16. Earlier candidates/tags are retained separately. Version checks
+The current candidate is `0.2.0-alpha.16+17`, with expected tag `v0.2.0-alpha.16` and
+Android build 17. Earlier candidates/tags are retained separately. Version checks
 reject tag mismatches and build numbers not greater than previous tagged builds.
 Local builders create no tag/release. Reject asset replacement for published
 versions. Artifacts should identify platform, version and build unambiguously.
@@ -81,7 +81,7 @@ After changing the pubspec version, regenerate and commit the Dart metadata:
 
 ```powershell
 python tools/releases/version.py
-python tools/releases/version.py --check --tag v0.2.0-alpha.15 --check-history
+python tools/releases/version.py --check --tag v0.2.0-alpha.16 --check-history
 python -m unittest discover -s tools/releases -p 'test_*.py'
 ```
 
@@ -89,7 +89,7 @@ Refresh the [notice inventory](dependency-licenses.md#reproduce-and-update) when
 its recorded build inputs change. From a clean, reviewed commit, build with:
 
 ```powershell
-python tools/releases/android.py --tag v0.2.0-alpha.15
+python tools/releases/android.py --tag v0.2.0-alpha.16
 ```
 
 The wrapper checks current notice evidence, builds the signed universal APK and
@@ -107,7 +107,7 @@ publishes, installs on a device, grants public-release approval or proves phone
 acceptance. Finish privacy/native-picker and offline/upgrade tests separately.
 
 Windows keeps the portable ZIP. Build it with `flutter build windows --release`,
-then `python tools/windows_ocr/package.py --tag v0.2.0-alpha.15`. Versioned mode
+then `python tools/windows_ocr/package.py --tag v0.2.0-alpha.16`. Versioned mode
 produces immutable ZIP/checksum/evidence files alongside the APK. The no-tag mode
 produces the development ZIP described in [Windows OCR](windows-ocr.md). Transfer
 its matching sidecars and verify the destination hash using the
@@ -199,7 +199,7 @@ identity when maintaining or restoring this release setup.
 | `ANDROID_KEY_PASSWORD` | `keyPassword` from the private configuration |
 
 4. Push the reviewed main commit and let Checks pass. Then create/push its exact
-   version tag, for example `v0.2.0-alpha.15`. Tags whose commits are not on main,
+   version tag, for example `v0.2.0-alpha.16`. Tags whose commits are not on main,
    stale generated metadata and reused/lower Android build numbers are rejected.
 5. Approve the builders, inspect the draft/assets, and perform the phone/laptop
    checks before explicitly publishing. A failed upload can leave an incomplete

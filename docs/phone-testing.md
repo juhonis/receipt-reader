@@ -1,6 +1,6 @@
 # Testing on a real Android phone
 
-Use the permanently signed **0.2.0-alpha.15+16** APK and successive GitHub
+Use the permanently signed **0.2.0-alpha.16+17** APK and successive GitHub
 pre-releases for retained phone data. Follow [releases](releases.md) for artifact
 identity, signing and distribution; use [development checks](testing.md) for
 emulator/integration harnesses.
@@ -46,8 +46,12 @@ build over the phone's real dataset. Use the emulator for automated native tests
 - [ ] Check uppercase/Finnish name cleanup against original OCR,
   including foreign accents and package sizes. Verify informational cleanup needs
   no extra approval, and that actual quantity/layout problems remain blocking.
-- [ ] Check the product-specific normal-price/campaign pair: confirm once, save
+- [ ] Check normal-price/campaign pairs: supported signed explanations need no
+  extra confirmation; unsigned or ambiguous explanations stay reviewable. Save
   and reopen, and verify that the reduction was not subtracted a second time.
+- [ ] Try a deposit-return receipt and a retail receipt with item codes/footer dates.
+  Check standalone return status and any separate date, quantity or payment-total
+  problems against the image before saving.
 - [ ] Tap quantity, unit price and row total to edit. Compare the live calculation,
   cancel once, apply a correction, and confirm affected validation/problems update.
   Applying edits must leave the receipt unsaved until final approval.

@@ -14,10 +14,10 @@ method. The packager writes sidecars **outside** the ZIP:
 | Development | `receipt-reader-windows-x64-dev.zip` and `windows-ocr-evidence.json` from `build/distribution/` |
 | Tagged alpha | The versioned `.zip`, its `.zip.sha256` and matching `.json` from `build/distribution/releases/` or the same GitHub release |
 
-For alpha.15/build 16, the ZIP is
-`receipt-reader-0.2.0-alpha.15-build16-windows-x64.zip`; the evidence is
-`receipt-reader-0.2.0-alpha.15-build16-windows-x64.json`, and the checksum is
-`receipt-reader-0.2.0-alpha.15-build16-windows-x64.zip.sha256`.
+For alpha.16/build 17, the ZIP is
+`receipt-reader-0.2.0-alpha.16-build17-windows-x64.zip`; the evidence is
+`receipt-reader-0.2.0-alpha.16-build17-windows-x64.json`, and the checksum is
+`receipt-reader-0.2.0-alpha.16-build17-windows-x64.zip.sha256`.
 
 On the destination PC, run `Get-FileHash -Algorithm SHA256 <zip-path>` in
 PowerShell. Compare it with `zipSha256` in the matching JSON; for a tagged alpha,
