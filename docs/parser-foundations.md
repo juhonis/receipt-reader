@@ -65,6 +65,15 @@ older flat captures cannot prove local-correction results. See
 word centers using supported slope evidence, groups within 45% of the smaller word
 height and orders words left-to-right. Original words/boxes stay unchanged.
 
+The Android adapter can intersect a native rectangle with the decoded image when
+it crosses an edge. It retains the original coordinates in `OcrWord.sourceBox`;
+nonfinite, reversed, empty and wholly outside rectangles still fail. Intersected
+lines do not supply slope observations. Clipped header, purchase or total evidence
+blocks automatic layout and remains an image-edge finding in manual parsing.
+Only footer evidence after a unique readable total and a recognized footer marker
+can be excluded from those findings. Strict v1 decoding remains the default for
+other callers; flat private captures retain optional `sourceBox` coordinates.
+
 Global slope estimates need native-line endpoint spans above 10% of image width,
 absolute slope at most 0.15, at least five estimates and median absolute deviation
 at most 0.025; otherwise global slope is zero. Valid nonoverlapping, locally linear
@@ -80,12 +89,22 @@ regressions live in [geometry](../packages/receipt_parser/lib/src/geometry.dart)
 
 ### Conservative layout proposals
 
-`proposeLayout` requires a unique whole-label total before recognized footer markers,
-one amount to its right on the baseline, a unique reconstructed header date and at
-least two earlier posted amounts in a connected column. It follows right edges
-upward from the total; neighboring steps are bounded by the smaller amount height,
+For receipts with a header date, `proposeLayout` requires a unique whole-label total
+before recognized footer markers, one amount to its right on the baseline, a unique
+reconstructed header date and at least two earlier posted amounts in a connected
+column. It follows right edges upward from the total; neighboring steps are
+bounded by the smaller amount height,
 allowing gentle cumulative drift across a long receipt. Competing columns or
 ambiguous baseline grouping cause abstention; amounts/sums never select a layout.
+
+`recoverReceiptAlignment` can recover a failed layout or incomplete draft when native
+text-line slopes miss the offset between description and price columns. It requires
+a unique date/total, at least four geometrically unique row pairs, wide horizontal
+spans, consistent local slopes and complete source coverage. Clipped header,
+purchase or total evidence, competing partners and unresolved geometry abstain;
+the anchored-footer exception above still applies. Original word identities and
+boxes survive, already readable rows remain intact, and a mismatching sum remains
+mismatching.
 
 The item section starts after the complete date baseline so unpriced preceding
 material is not discarded. The price boundary lies left of complete aligned amounts,
@@ -94,6 +113,14 @@ price evidence, not a second posted-charge column. Unknown/damaged labels do not
 receive a general numeric-column exemption. Failed proposals return explicit issues
 and null boundaries. The app prepares usable drafts automatically; manual boundaries
 are an explicit fallback and remain editable in [review](receipt-review.md).
+
+The closed complete deposit label also accepts the OCR spelling `PAMTI`, with an
+intact denomination, currency and container. A total label can have one duplicated
+final diacritic glyph. These structural recognizers preserve the original text;
+competing totals/columns still abstain and no financial digits are substituted.
+The container's final `I` can read as `!` in a complete denomination label. The
+complete bonus footer phrase also tolerates `5ONUSTA` and a doubled adjacent A
+glyph; a bare damaged label never classifies unknown text as footer.
 
 Layout/parsing share monetary-token joining. Nearby `1,` + `25`, `1` + `,25` or
 `1` + `,` + `25` can form one field, but noncurrency gaps cannot exceed the smaller
@@ -112,6 +139,9 @@ moving numeric alignment. Temporary joined boxes never replace source words.
   never across an intervening row. Deposit arithmetic is independent of its product.
   Package text does not become purchased quantity; split independent visual lines
   are not generally joined into quantity evidence.
+  Within this complete grammar only, `E/unit` and a final unit period are supported
+  structural notation with a cleanup diagnostic. Currency letters never repair
+  quantity/rate digits, and mismatching multiplication still requires review.
 - A unique pre-footer `YHTEENSÄ` total, supported whole-label diacritic variants and
   explicit colon/EUR annotations. Competing totals remain ambiguous even if one
   reconciles. Payment/VAT/bonus/member boundaries exclude their money from purchases.
@@ -130,14 +160,61 @@ Header name candidates retain original word identities wholly above the item
 boundary. Phone/tax metadata interrupts joining; nearby aligned name lines can form
 a candidate. Existing branch matching is an app responsibility, never a financial
 or product-identity inference.
+An actual pixel reread can add an O/0 letter alternative in the same header region.
+The original reading stays available; conflicting exact stored matches abstain.
 
 `proposeDepositParents` supplies transient source-backed adjacent beverage/container
 proposals; supported continuation/pack evidence can prefill a parent without
 inventing purchased quantity or numeric package text. Relationships remain editable
 and revalidated. See [deposit review](receipt-review.md#deposit-recommendations).
 `NORM.`/`NORMAALIHINTA`/`KAMPANJA` explanations are nonfinancial evidence. A uniquely
-supported normal/campaign pair may share one contextual confirmation; no reduction
-is deducted twice. Ambiguous offers still require explicit interpretation.
+supported, tightly adjacent signed normal/campaign pair is accounted for as
+diagnostic source evidence when its arithmetic exactly explains the preceding net
+row and no affected source is uncertain. An unsigned campaign magnitude may share
+one explicit contextual check with its normal price; it is never auto-approved or
+converted into a negative posted charge. No reduction is deducted twice.
+
+## Bounded recovery and retail item blocks
+
+### Android rereads
+
+After alignment recovery, Android can make at most three additional readings of
+the same pixels at 2x scale: the full image, an optional unresolved-field crop,
+then an optional horizontal text crop. Each variant is checked against the
+[import pixel/side limits](image-import.md#limits-and-lifetime) independently; an
+oversized full-image variant does not prevent a smaller eligible crop. Retry
+coordinates are mapped back to the original preview. Reads stay in memory, stop
+when eligible source work is resolved, and cancellation waits for native completion.
+
+Quantity/notice recovery must reduce unresolved source work while preserving
+posted amounts, row kinds/positions, known quantities/rates, deposit proposals,
+the total and printed date/time. Only unresolved bands adopt new observations;
+readable words keep their original identities. Unknown product text and price
+explanations must remain accounted for or unresolved. Clocks may become more
+precise only from observed evidence.
+
+A newly observed decimal separator may fill an invalid posted price only when all
+original digits/signs agree. Only that invalid price region is replaced; readable
+names and other financial fields remain intact. Header alternatives follow the
+candidate rules above; conflicting retail dates follow the profile below. Failed
+or unsafe retries retain the existing recognition. Neither receipt sums, expected
+annotations nor stored names supply missing observations.
+
+### Retail item blocks
+
+A separate structural profile supports SKU/name blocks followed by quantity,
+`@`, unit price and posted charge, an item-count marker, displayed total, card
+payment and footer date. It does not match store names or expected amounts.
+A complete parenthesized campaign-saving note is explanatory and is not deducted
+again. Unknown body text remains uncovered. Fused quantity/rate digits remain
+unresolved until a literal reread or an image-backed correction supplies them.
+
+The observed card payment supplies the proposed editable total. If the displayed
+sum differs or is unreadable, a total check retains both observations and requires
+explicit acceptance of the payment amount. This never creates a rounding row.
+The profile requires a second observed footer date: conflicting readings leave
+the date empty and offer the observed alternatives for explicit selection.
+These observations are transient; the existing saved metadata policy is unchanged.
 
 ## Printed dates and Helsinki time
 
@@ -147,14 +224,20 @@ also supports direct parsing of a printed date string. Accepted syntax is
 dots are allowed. Calendar values and times are checked without normalization.
 Two-digit years, OCR letter substitutions, and years outside 1970..2099 are
 rejected rather than guessed. Dot-separated clocks and times on a separate
-baseline are not joined in this iteration.
+baseline are not joined by generic string discovery. The parser can associate
+one complete clock token with a date when their boxes overlap vertically and the
+clock is directly to the right within two word heights. Other words between them,
+clipped evidence, distant clocks or competing clock candidates prevent selection.
+Invalid clocks and Helsinki transition ambiguity retain their existing states.
 
 The stored candidate preserves printed year/month/day, nullable clock fields,
 day/minute/second precision, and `Europe/Helsinki`. Date-only candidates have
 no UTC instant. Header candidates are found only on reconstructed baselines
-wholly above `itemTop`. Footer/payment timestamps never provide a fallback.
-Multiple candidates remain ambiguous; malformed recognized candidates are
-invalid. Missing or unrecognized syntax produces a missing date for review.
+wholly above `itemTop`. Footer/payment timestamps never provide a fallback in
+the header-date profile; the separate retail profile above uses its structurally
+located footer date. Multiple candidates remain ambiguous; malformed recognized
+candidates are invalid. Missing or unrecognized syntax produces a missing date
+for review.
 
 Timed candidates round-trip possible UTC offsets through the bundled IANA
 rules. A spring clock gap is `nonexistent`; an autumn repeated hour is

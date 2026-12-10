@@ -41,6 +41,7 @@ List<ParseFinding> reviewFindingsForDraft(
     for (final word in {
       for (final finding in draft.findings)
         if (finding.geometryKind == GeometryFindingKind.wordOverlap ||
+            finding.geometryKind == GeometryFindingKind.imageEdge ||
             finding.geometryKind == GeometryFindingKind.ambiguousBand)
           ...finding.words,
     })

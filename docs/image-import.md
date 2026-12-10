@@ -18,6 +18,13 @@ decoded pixels follow the same review lifetime. Captures are limited to 12 milli
 pixels and the same 20 MiB input cap. Cancel/backgrounding closes the camera.
 PDF, multiple selection and image-backed persisted drafts remain deferred.
 
+Android can recover supported row alignment and reread unresolved fields from the
+same pixels before preparing the draft. There are at most three additional
+readings, all in memory and within the image limits below. Cancellation waits for
+native completion. The [parser recovery rules](parser-foundations.md#bounded-recovery-and-retail-item-blocks)
+describe which observations can be adopted; unresolved conflicts remain visible
+in review.
+
 ## Limits and lifetime
 
 - Only JPEG/PNG signatures are accepted, followed by actual codec validation.

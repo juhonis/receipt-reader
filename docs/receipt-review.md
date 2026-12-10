@@ -48,6 +48,18 @@ oscillations, contradictory slope observations and intervals that could change
 row assignments still require geometry review. Original words and boxes remain
 unchanged; totals do not guide this correction.
 
+Android OCR rectangles can extend slightly beyond a cropped photo. The adapter
+retains the original rectangle and uses its visible intersection for overlays.
+Clipped purchase/header/total evidence still needs layout review. A clipped payment
+footer after a supported total and footer marker does not reject the entire image.
+
+For supported retail item-block receipts, a conflicting footer-date reread leaves
+the date field empty and offers the observed dates as selectable chips. A displayed
+total that differs from the card payment gets a separate check showing both values.
+The proposed total uses the observed payment; compare both against the image.
+Unreadable quantity/rate text still needs correction and acceptance, even when the
+posted amount and payment already reconcile.
+
 ## Possible duplicate receipts
 
 New OCR and manually entered receipts are checked against live saved receipts
@@ -145,6 +157,9 @@ whose complete name matches a candidate is selected automatically, with a visibl
 reminder to check it. Matching trims/collapses whitespace and ignores case; it
 preserves diacritics and punctuation and does not use substring or fuzzy matching.
 Duplicate names or conflicting header matches require an explicit choice.
+For an O/0 ambiguity, Android may reread the pixels and retain a second observed
+header spelling. Both readings participate in exact matching; stored names never
+provide a replacement character.
 
 Header extraction separates names from explicit inline phone/tax labels and their
 separator punctuation. Other metadata and text crossing the item boundary do not
@@ -200,18 +215,29 @@ OCR engine, schema, saved payload or backup format changed.
 
 Supported decimal-whitespace joining, recognized complete total-label variants
 and successful slope correction appear as information without individual approval.
+The same applies to a tiny overlap between alphabetic description fragments in a
+complete row, and to supported unit notation (`E/KPL`, or a final unit period).
+Overlaps involving item quantities, package values or prices remain blocking.
 Missing digits, distant fragments, competing totals, quantity mismatches and actual
 geometry uncertainty remain blocking. A complete supported leading loyalty notice
 is header information and cannot also become a product-name continuation.
 
-An adjacent normal-price/campaign pair can share one product-specific check when
-its geometry and exact arithmetic uniquely support that association. It shows the
-normal price minus reduction and the product's posted net charge. Confirmation
-records both original explanation decisions; the reduction is never deducted
-again. Contradictory arithmetic, intervening unknown content and competing targets
-remain separate review work. Price/association edits reopen the affected approval.
+A tightly adjacent complete normal-price/campaign pair needs no extra check when
+the printed reduction has a minus sign, its arithmetic explains exactly one net
+row, and its source/quantity geometry is clear. Original explanation text remains
+in the diagnostics and notes; the reduction is never deducted again.
+An unsigned campaign amount can share one product-specific check with the normal
+price when their magnitudes match that row. Confirmation records both original
+explanation decisions, without inventing a negative posted charge. Contradictory
+arithmetic, intervening unknown content and competing targets remain explicit.
+Price/association edits reopen a manually approved explanation.
 
 ## Deposit recommendations
+
+A complete negative `PULLOPANTTI` return with a matching negative piece quantity
+and positive unit rate can preselect standalone status. Section headings are not
+product names. Incompatible edits clear the automatic choice. A rounded cash refund
+remains separate from the posted receipt total; no balancing row is invented.
 
 A supported adjacent beverage/deposit pair now starts with its product relationship
 selected and a visible automatic-selection reminder. The user can change it or
@@ -227,11 +253,19 @@ can/bottle label. Abbreviation boundaries remain intact. The original size/name
 is preserved; no volume unit or missing digit is supplied. Damaged, fractional,
 multiple or mismatching pack counts remain manual.
 
-A readable conflicting denomination/container, quantity mismatch,
-uncertain row geometry, unsupported beverage wording, refund or standalone label
-leaves the relationship for review. Intact continuation evidence may supply a rate
-when duplicated label text is damaged; raw text and financial digits are not
-rewritten.
+With an explicit volume unit, an OCR `O` inside the size does not destroy an intact
+pack multiplier: `4XO,25L TLK` still states four cans. The size text is preserved,
+and neither its digits nor the purchased pack quantity are inferred. Supported
+size text can also omit fractional volume digits (`4X0,L TLK`); the independent
+count and explicit volume/container markers must remain intact. Supported
+beverage wording includes the bounded OCR form `ENERGIAJUONA`; it still requires
+container evidence and consistent independent quantity/rate continuations.
+
+A readable conflicting denomination/container, quantity mismatch, uncertain row
+geometry or unsupported beverage wording prevents automatic product linking.
+Other refunds and standalone deposits require a choice. Intact continuation
+evidence may supply a rate when duplicated label text is damaged; raw text and
+financial digits are not rewritten.
 
 Edits revalidate an inferred relationship: supported name corrections retain it;
 contradictory fields, changed order or source assignments clear it. Unrelated
@@ -259,8 +293,8 @@ separate date/total checkboxes in the normal OCR save workflow.
 Missing/ambiguous dates, missing branches, malformed amounts, mismatched totals,
 invalid quantities/rates and nonnegative discount rows block saving. Supported
 parser findings, source omissions/removals and uncertain relationships still need
-explicit resolution; unsupported cases remain blocked. Deposits require a product
-or an explicit standalone choice; adjustments require a meaningful reason.
+explicit resolution; unsupported cases remain blocked. Deposits require a valid
+product relationship or standalone status; adjustments require a meaningful reason.
 Issue-specific evidence decisions are retained; the optional checklist does not
 resolve them or bypass validation. Ordinary parser notes remain informational.
 

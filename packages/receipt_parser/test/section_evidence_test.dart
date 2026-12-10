@@ -132,6 +132,21 @@ void main() {
     expect(uncertain.issues, contains(ParseIssue.unclassifiedRow));
     expect(receiptAudit(uncertain).automaticReady, isFalse);
   });
+  test(
+    'a split word in the complete leading notice remains header evidence',
+    () {
+      final draft = parse(
+        sectionPage(header: 'ASIAKASOMISTAJAN EDUT ON HUOMI OITU.'),
+      );
+      expect(draft.findings, isEmpty);
+      expect(draft.rows, hasLength(2));
+      expect(draft.evidenceCoverage!.complete, isTrue);
+      final damaged = parse(
+        sectionPage(header: 'ASIAKASOMISTAJAN EDUT ON HOMIOI TU.'),
+      );
+      expect(damaged.issues, contains(ParseIssue.unclassifiedRow));
+    },
+  );
 
   test('a notice-like product with a posted amount is never excluded', () {
     final base = sectionPage();

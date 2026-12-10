@@ -14,9 +14,15 @@ class PixelBox {
 }
 
 class OcrWord {
-  OcrWord(this.text, this.box);
+  OcrWord(this.text, this.box, {this.sourceBox});
   final String text;
   final PixelBox box;
+
+  /// Unclipped bounds in original-preview coordinates when a native rectangle
+  /// crossed the working image. Retries map these along with the visible box;
+  /// clipped purchase/header/total evidence remains reviewable.
+  final ({double left, double top, double right, double bottom})? sourceBox;
+  bool get clippedToImage => sourceBox != null;
 }
 
 /// A geometric slope observation from one native text line. Line membership is
@@ -39,19 +45,39 @@ class OcrPage {
     Iterable<OcrWord> words, {
     this.baselineSlope = 0,
     Iterable<OcrLineSlope> lineSlopes = const [],
+    Iterable<Iterable<OcrWord>> headerReadings = const [],
+    Iterable<Iterable<OcrWord>> alternativeDates = const [],
   }) : words = List.unmodifiable(words),
-       lineSlopes = List.unmodifiable(lineSlopes) {
+       lineSlopes = List.unmodifiable(lineSlopes),
+       alternativeDates = List.unmodifiable(
+         alternativeDates.map((r) => List<OcrWord>.unmodifiable(r)),
+       ),
+       headerReadings = List.unmodifiable(
+         headerReadings.map((r) => List<OcrWord>.unmodifiable(r)),
+       ) {
     if (!baselineSlope.isFinite ||
         baselineSlope.abs() > .15 ||
         width <= 0 ||
         height <= 0 ||
-        this.words.any((w) => w.box.right > width || w.box.bottom > height)) {
+        [
+          ...this.words,
+          ...this.headerReadings.expand((r) => r),
+          ...this.alternativeDates.expand((r) => r),
+        ].any((w) => w.box.right > width || w.box.bottom > height)) {
       throw FormatException('Word outside image');
     }
   }
   final int width, height;
   final List<OcrWord> words;
   final List<OcrLineSlope> lineSlopes;
+
+  /// Additional observed header-name readings from the same pixels, mapped into
+  /// preview coordinates. They never supply financial rows or replace source
+  /// words. Conflicting stored-name matches remain ambiguous.
+  final List<List<OcrWord>> headerReadings;
+
+  /// Conflicting timestamp observations from actual rereads, in preview space.
+  final List<List<OcrWord>> alternativeDates;
 
   /// Robust local text-line estimate, not a receipt-row or price association.
   final double baselineSlope;
@@ -136,8 +162,16 @@ class OcrPage {
       words.any((word) => slopeAt(word).abs() > .005);
 
   /// Reads the spike's v1 contract. Blocks and engine line order are ignored.
-  factory OcrPage.fromJson(Map<String, dynamic> json) {
+  factory OcrPage.fromJson(
+    Map<String, dynamic> json, {
+    bool clipToImage = false,
+  }) {
     final image = json['image'] as Map<String, dynamic>;
+    final imageWidth = image['width'] as int;
+    final imageHeight = image['height'] as int;
+    if (imageWidth <= 0 || imageHeight <= 0) {
+      throw const FormatException('Invalid image dimensions');
+    }
     if (json['schemaVersion'] != 1 || image['orientation'] != 'upright') {
       throw FormatException('Unsupported OCR contract');
     }
@@ -149,21 +183,40 @@ class OcrPage {
         final lineWords = <OcrWord>[];
         for (final word in line['words'] as List) {
           final b = word['box'];
+          final left = (b['left'] as num).toDouble();
+          final top = (b['top'] as num).toDouble();
+          final right = (b['right'] as num).toDouble();
+          final bottom = (b['bottom'] as num).toDouble();
+          if (![left, top, right, bottom].every((n) => n.isFinite) ||
+              right <= left ||
+              bottom <= top) {
+            throw const FormatException('Invalid native word rectangle');
+          }
+          final clipped =
+              clipToImage &&
+              (left < 0 ||
+                  top < 0 ||
+                  right > imageWidth ||
+                  bottom > imageHeight);
           words.add(
             OcrWord(
               word['text'] as String,
               PixelBox(
-                (b['left'] as num).toDouble(),
-                (b['top'] as num).toDouble(),
-                (b['right'] as num).toDouble(),
-                (b['bottom'] as num).toDouble(),
+                clipped ? left.clamp(0, imageWidth).toDouble() : left,
+                clipped ? top.clamp(0, imageHeight).toDouble() : top,
+                clipped ? right.clamp(0, imageWidth).toDouble() : right,
+                clipped ? bottom.clamp(0, imageHeight).toDouble() : bottom,
               ),
+              sourceBox: clipped
+                  ? (left: left, top: top, right: right, bottom: bottom)
+                  : null,
             ),
           );
           lineWords.add(words.last);
         }
         lineWords.sort((a, b) => a.box.left.compareTo(b.box.left));
-        if (lineWords.length >= 2) {
+        if (lineWords.length >= 2 &&
+            !lineWords.any((word) => word.clippedToImage)) {
           final first = lineWords.first.box;
           final last = lineWords.last.box;
           final span = (last.left + last.right - first.left - first.right) / 2;

@@ -366,6 +366,7 @@ class OcrEvidenceAudit {
       final supportsGeometry =
           (finding.issue == ParseIssue.ambiguousGeometry &&
               (kind == GeometryFindingKind.wordOverlap ||
+                  kind == GeometryFindingKind.imageEdge ||
                   kind == GeometryFindingKind.ambiguousBand ||
                   (policy == OcrReviewPolicy.receipt &&
                       (kind == GeometryFindingKind.sectionBoundary ||

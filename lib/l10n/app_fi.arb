@@ -815,5 +815,17 @@
         "type": "int"
       }
     }
-  }
+  },
+  "ocrObservedPaymentTotals": "Kuitin näyttämä summa: {displayed} €. Korttimaksu: {payment} €. Loppusummaksi on ehdotettu korttimaksua. Vertaa molemmat kuittiin.",
+  "@ocrObservedPaymentTotals": {
+    "placeholders": {
+      "displayed": {
+        "type": "String"
+      },
+      "payment": {
+        "type": "String"
+      }
+    }
+  },
+  "ocrChooseObservedDate": "Valitse kuvassa näkyvä päivämäärä."
 }

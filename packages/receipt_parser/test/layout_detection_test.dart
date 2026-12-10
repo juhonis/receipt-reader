@@ -108,6 +108,29 @@ ReceiptDraft proposedDraft(OcrPage input) {
 }
 
 void main() {
+  test(
+    'one duplicated final total glyph preserves anchors and competing totals',
+    () {
+      final source = page();
+      OcrPage changed(String label) => OcrPage(source.width, source.height, [
+        for (final w in source.words)
+          OcrWord(w.text == 'YHTEENSÄ' ? label : w.text, w.box),
+      ]);
+      final input = changed('YHTEENSAĂ');
+      expect(proposedDraft(input).printedTotal, BigInt.from(300));
+      expect(proposedDraft(input).rows.map((r) => r.cents.toInt()), [100, 200]);
+      expect(proposeLayout(changed('YHTEENSAAA')).available, isFalse);
+      final duplicate = OcrPage(input.width, input.height, [
+        ...input.words,
+        OcrWord('YHTEENSA', PixelBox(20, 175, 120, 187)),
+        OcrWord('3,00', PixelBox(400, 175, 440, 187)),
+      ]);
+      expect(
+        proposeLayout(duplicate).issues,
+        contains(LayoutIssue.ambiguousTotal),
+      );
+    },
+  );
   test('a gradually drifting price column retains the earlier full amounts and quantities', () {
     final input = driftingPriceReceipt();
     final layout = proposeLayout(input);

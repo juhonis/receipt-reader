@@ -1,9 +1,121 @@
 import 'package:receipt_parser/receipt_parser.dart';
+import 'package:receipt_parser/src/receipt_syntax.dart'
+    show receiptDepositDenomination;
 import 'package:test/test.dart';
 
 import 'fixtures/deposit_receipt.dart';
 
 void main() {
+  test('an intact pack count is independent of OCR letters in its volume', () {
+    for (final name in [
+      'TEST COLA 4XO,25L TLK',
+      'TEST COLA 4X0,O5L TLK',
+      'TEST COLA 4X0,L TLK',
+    ]) {
+      final draft = depositDraft(
+        depositReceipt(product: name, productQuantity: ''),
+      );
+      expect(
+        proposeDepositParents(draft).map((p) => p.depositIndex),
+        contains(1),
+      );
+      expect(draft.rows.first.name, name);
+      expect(draft.rows.first.quantity, isNull);
+      expect(draft.rows.first.cents, BigInt.from(160));
+    }
+    for (final name in [
+      'TEST COLA OXO,25L TLK',
+      'TEST COLA 1OXO,25L TLK',
+      'TEST COLA 4XO,25. TLK',
+      'TEST COLA 4XO,25G TLK',
+      'TEST COLA 4X0,25L OXO,25L TLK',
+    ]) {
+      final draft = depositDraft(
+        depositReceipt(product: name, productQuantity: ''),
+      );
+      expect(
+        proposeDepositParents(draft).map((p) => p.depositIndex),
+        isNot(contains(1)),
+      );
+    }
+  });
+  test(
+    'a complete deposit-label OCR variant retains classification and source',
+    () {
+      final draft = depositDraft(
+        depositReceipt(deposit: 'PAMTI 0,20 EUR TOLKKI'),
+      );
+      expect(draft.rows[1].kind, LineKind.deposit);
+      expect(draft.rows[1].name, 'PAMTI 0,20 EUR TOLKKI');
+      expect(
+        proposeDepositParents(draft).map((p) => p.depositIndex),
+        contains(1),
+      );
+      for (final label in [
+        'PAMTI',
+        'PAMTI 0,20',
+        'PAMTI 0,2O EUR TOLKKI',
+        'PAMTI 0,20 EUR FOOD',
+      ]) {
+        final other = depositDraft(depositReceipt(deposit: label));
+        expect(other.rows[1].kind, LineKind.product);
+        expect(
+          proposeDepositParents(other).map((p) => p.depositIndex),
+          isNot(contains(1)),
+        );
+      }
+    },
+  );
+  test(
+    'a final container glyph alias retains strict denomination digits and type',
+    () {
+      final d = depositDraft(depositReceipt(deposit: 'PANTTI 0,20 EUR TÖLKK!'));
+      expect(proposeDepositParents(d).map((p) => p.depositIndex), contains(1));
+      final bad = depositDraft(
+        depositReceipt(deposit: 'PANTTI 0,2O EUR TÖLKK!'),
+      );
+      expect(receiptDepositDenomination(bad.rows[1].name), isNull);
+    },
+  );
+  test('bounded energy-drink spelling still requires container and matching counts', () {
+    final draft = depositDraft(
+      depositReceipt(product: 'TEST ENERGIAJUONA 0,25L TLK'),
+    );
+    expect(
+      proposeDepositParents(draft).map((p) => p.depositIndex),
+      contains(1),
+    );
+    final contradictory = depositDraft(
+      depositReceipt(deposit: 'PAMTI 0,30 EUR TOLKKI'),
+    );
+    expect(contradictory.rows[1].kind, LineKind.deposit);
+    expect(
+      proposeDepositParents(contradictory).map((p) => p.depositIndex),
+      isNot(contains(1)),
+    );
+    expect(draft.rows.first.name, 'TEST ENERGIAJUONA 0,25L TLK');
+    for (final name in [
+      'TEST ENERGIAJUONA 0,25L',
+      'TEST ENERGIAJUONALAATIKKO 0,25L TLK',
+    ]) {
+      expect(
+        proposeDepositParents(depositDraft(depositReceipt(product: name)))
+            .map((p) => p.depositIndex),
+        isNot(contains(1)),
+      );
+    }
+    expect(
+      proposeDepositParents(
+        depositDraft(
+          depositReceipt(
+            product: 'TEST ENERGIAJUONA 0,25L TLK',
+            productQuantity: '3 KPL 0,40 EUR/KPL',
+          ),
+        ),
+      ).map((p) => p.depositIndex),
+      isNot(contains(1)),
+    );
+  });
   test(
     'retaining a proposal requires valid current fields and matching counts',
     () {
