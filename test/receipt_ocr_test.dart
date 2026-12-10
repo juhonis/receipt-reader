@@ -22,6 +22,41 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  test(
+    'Android adapter retains native edge bounds without rejecting the image',
+    () async {
+      final evidence = await ReceiptEvidence.decode(
+        await File('test/fixtures/rotated.jpg').readAsBytes(),
+      );
+      addTearDown(evidence.dispose);
+      messenger.setMockMethodCallHandler(
+        channel,
+        (_) async => jsonEncode({
+          'schemaVersion': 1,
+          'image': {'width': 8, 'height': 12, 'orientation': 'upright'},
+          'blocks': [
+            {
+              'lines': [
+                {
+                  'words': [
+                    {
+                      'text': 'EDGE',
+                      'box': {'left': 1, 'top': 10, 'right': 7, 'bottom': 14},
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+      );
+      final page = await recognizeReceipt(evidence);
+      expect(page.words.single.box.bottom, 12);
+      expect(page.words.single.sourceBox!.bottom, 14);
+      expect(page.words.single.text, 'EDGE');
+      expect(evidence.isDisposed, isFalse);
+    },
+  );
 
   test(
     'adapter validates dimensions and preserves upright image lifetime',

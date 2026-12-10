@@ -48,6 +48,11 @@ oscillations, contradictory slope observations and intervals that could change
 row assignments still require geometry review. Original words and boxes remain
 unchanged; totals do not guide this correction.
 
+Android OCR rectangles can extend slightly beyond a cropped photo. The adapter
+retains the original rectangle and uses its visible intersection for overlays.
+Clipped purchase/header/total evidence still needs layout review. A clipped payment
+footer after a supported total and footer marker does not reject the entire image.
+
 ## Possible duplicate receipts
 
 New OCR and manually entered receipts are checked against live saved receipts
@@ -226,6 +231,12 @@ the volume unit, provided the numeric size is immediately followed by a recogniz
 can/bottle label. Abbreviation boundaries remain intact. The original size/name
 is preserved; no volume unit or missing digit is supplied. Damaged, fractional,
 multiple or mismatching pack counts remain manual.
+
+With an explicit volume unit, an OCR `O` inside the size does not destroy an intact
+pack multiplier: `4XO,25L TLK` still states four cans. The size text is preserved,
+and neither its digits nor the purchased pack quantity are inferred. Supported
+beverage wording includes the bounded OCR form `ENERGIAJUONA`; it still requires
+container evidence and consistent independent quantity/rate continuations.
 
 A readable conflicting denomination/container, quantity mismatch,
 uncertain row geometry, unsupported beverage wording, refund or standalone label

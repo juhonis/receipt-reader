@@ -65,6 +65,15 @@ older flat captures cannot prove local-correction results. See
 word centers using supported slope evidence, groups within 45% of the smaller word
 height and orders words left-to-right. Original words/boxes stay unchanged.
 
+The Android adapter can intersect a native rectangle with the decoded image when
+it crosses an edge. It retains the original coordinates in `OcrWord.sourceBox`;
+nonfinite, reversed, empty and wholly outside rectangles still fail. Intersected
+lines do not supply slope observations. Clipped header, purchase or total evidence
+blocks automatic layout and remains an image-edge finding in manual parsing.
+Only footer evidence after a unique readable total and a recognized footer marker
+can be excluded from those findings. Strict v1 decoding remains the default for
+other callers; flat private captures retain optional `sourceBox` coordinates.
+
 Global slope estimates need native-line endpoint spans above 10% of image width,
 absolute slope at most 0.15, at least five estimates and median absolute deviation
 at most 0.025; otherwise global slope is zero. Valid nonoverlapping, locally linear
@@ -94,6 +103,11 @@ price evidence, not a second posted-charge column. Unknown/damaged labels do not
 receive a general numeric-column exemption. Failed proposals return explicit issues
 and null boundaries. The app prepares usable drafts automatically; manual boundaries
 are an explicit fallback and remain editable in [review](receipt-review.md).
+
+The closed complete deposit label also accepts the OCR spelling `PAMTI`, with an
+intact denomination, currency and container. A total label can have one duplicated
+final diacritic glyph. These structural recognizers preserve the original text;
+competing totals/columns still abstain and no financial digits are substituted.
 
 Layout/parsing share monetary-token joining. Nearby `1,` + `25`, `1` + `,25` or
 `1` + `,` + `25` can form one field, but noncurrency gaps cannot exceed the smaller

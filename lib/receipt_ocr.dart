@@ -64,7 +64,10 @@ final class ReceiptRecognition {
       final json = await const MethodChannel('receipt_reader/ocr')
           .invokeMethod<String>('recognize', input);
       if (_cancelled) throw const FormatException('Recognition cancelled');
-      final page = OcrPage.fromJson(jsonDecode(json!) as Map<String, dynamic>);
+      final page = OcrPage.fromJson(
+        jsonDecode(json!) as Map<String, dynamic>,
+        clipToImage: true,
+      );
       if (page.width != image.width || page.height != image.height) {
         throw const FormatException('OCR image dimensions differ');
       }

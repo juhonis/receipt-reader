@@ -44,6 +44,7 @@ enum GeometryFindingKind {
   priceBoundary,
   ambiguousBand,
   wordOverlap,
+  imageEdge,
   skew,
 }
 
@@ -193,6 +194,13 @@ ReceiptDraft parseReceipt(
       informational: true,
     );
   }
+  for (final word in page.words.where((word) => word.clippedToImage)) {
+    activeWords = [word];
+    report(
+      ParseIssue.ambiguousGeometry,
+      geometryKind: GeometryFindingKind.imageEdge,
+    );
+  }
   for (final kind in [
     GeometryFindingKind.sectionBoundary,
     GeometryFindingKind.priceBoundary,
@@ -306,8 +314,7 @@ ReceiptDraft parseReceipt(
       : candidates.single
             .map((word) => page.baselineY(word) + word.box.height / 2)
             .reduce((a, b) => a > b ? a : b);
-  final nonFinancial = <OcrWord>{
-    ...headerNotices.expand((band) => band),
+  final footerWords = <OcrWord>{
     if (footer >= 0 && totalBottom != null)
       ...bands
           .skip(footer)
@@ -316,12 +323,20 @@ ReceiptDraft parseReceipt(
             (word) => page.baselineY(word) - word.box.height / 2 > totalBottom,
           ),
   };
+  final nonFinancial = <OcrWord>{
+    ...headerNotices.expand((band) => band),
+    ...footerWords,
+  };
   findings.removeWhere(
     (finding) =>
         finding.issue == ParseIssue.ambiguousGeometry &&
         finding.geometryKind != GeometryFindingKind.sectionBoundary &&
         finding.words.isNotEmpty &&
-        finding.words.every(nonFinancial.contains),
+        finding.words.every(
+          finding.geometryKind == GeometryFindingKind.imageEdge
+              ? footerWords.contains
+              : nonFinancial.contains,
+        ),
   );
   issues
     ..clear()
@@ -438,7 +453,9 @@ ReceiptDraft parseReceipt(
         pendingDescription = band;
       continue;
     }
-    final kind = RegExp(r'^PANTTI(?:\s|$)').hasMatch(upper)
+    final kind =
+        (RegExp(r'^PANTTI(?:\s|$)').hasMatch(upper) ||
+            receiptDepositDenomination(upper) != null)
         ? LineKind.deposit
         : RegExp(r'^(ALENNUS|ALE)(?:\s|$)').hasMatch(upper)
         ? LineKind.discount

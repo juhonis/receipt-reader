@@ -77,7 +77,7 @@ Map<String, Object?> compareCapture(
     throw const FormatException('Capture and expectation source differ');
   }
   final page = capture['blocks'] != null
-      ? OcrPage.fromJson(capture)
+      ? OcrPage.fromJson(capture, clipToImage: capture['platform'] == 'android')
       : OcrPage(
           capture['imageWidth'] as int,
           capture['imageHeight'] as int,
@@ -91,6 +91,14 @@ Map<String, Object?> compareCapture(
                   (word['right'] as num).toDouble(),
                   (word['bottom'] as num).toDouble(),
                 ),
+                sourceBox: word['sourceBox'] == null
+                    ? null
+                    : (
+                        left: (word['sourceBox']['left'] as num).toDouble(),
+                        top: (word['sourceBox']['top'] as num).toDouble(),
+                        right: (word['sourceBox']['right'] as num).toDouble(),
+                        bottom: (word['sourceBox']['bottom'] as num).toDouble(),
+                      ),
               ),
           ],
           baselineSlope: (capture['baselineSlope'] as num?)?.toDouble() ?? 0,

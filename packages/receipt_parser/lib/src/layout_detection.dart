@@ -42,6 +42,14 @@ LayoutProposal proposeLayout(OcrPage page) {
   if (totals.isEmpty) return fail(LayoutIssue.missingTotal);
   if (totals.length != 1) return fail(LayoutIssue.ambiguousTotal);
   final label = totals.single;
+  if (page.words.any(
+    (word) =>
+        word.clippedToImage &&
+        page.baselineY(word) - word.box.height / 2 <=
+            page.baselineY(label) + label.box.height / 2,
+  )) {
+    return fail(LayoutIssue.ambiguousColumn);
+  }
   final totalAmounts = amountCandidates(
     page.words.where((w) => sameLine(label, w)).toList(),
   ).where((w) => w.box.left > label.box.right).toList();

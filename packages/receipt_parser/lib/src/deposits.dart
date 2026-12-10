@@ -93,20 +93,22 @@ Set<String> _containers(String name) {
 /// still describe a pack when OCR drops that unit ("4X0,25. TLK"). Require the
 /// container immediately after the size in that case; never repair the name,
 /// invent a volume unit or take a count from the deposit/receipt total.
+/// With an explicit volume unit, a size-shaped token may contain an OCR O. Its
+/// numeric volume is never parsed or repaired; only the independent count is used.
 BigInt? _containersPerUnit(String name) {
   final prefixes = RegExp(
     r'(?<![A-Z0-9.,])([0-9]+(?:\s*[,.]\s*[0-9]+)?)\s*[X×]',
   ).allMatches(name).toList();
   // A damaged/extra count must not quietly become a single-container purchase
   // or disappear beside another intact multipack.
-  final markers = RegExp(r'[X×](?=\s*[0-9])').allMatches(name).length;
+  final markers = RegExp(r'[X×](?=\s*[0-9O])').allMatches(name).length;
   if (markers != prefixes.length) return null;
   if (prefixes.isEmpty) return BigInt.one;
   if (prefixes.length != 1) return null;
   final prefix = prefixes.single;
   if (!RegExp(r'^[1-9][0-9]*$').hasMatch(prefix[1]!)) return null;
   final size = RegExp(
-    r'^\s*[0-9]+(?:[,.][0-9]+)?(?:\s*(?:ML|CL|L)(?![A-Z])|\.?\s+(?=(?:TLK|TÖLKKI|TOLKKI|PULLO)(?:\s|$)))',
+    r'^\s*(?:[0-9O]+(?:[,.][0-9O]+)?\s*(?:ML|CL|L)(?![A-Z])|[0-9]+(?:[,.][0-9]+)?\.?\s+(?=(?:TLK|TÖLKKI|TOLKKI|PULLO)(?:\s|$)))',
   ).firstMatch(normalizedOcrAmountLiteral(name.substring(prefix.end)));
   return size == null ? null : BigInt.parse(prefix[1]!);
 }
@@ -155,10 +157,11 @@ bool _supportedPair(FinancialRow product, FinancialRow deposit) {
   // whitespace cleanup to the full name would incorrectly join it to the count.
   final productName = product.name.toUpperCase();
   final depositName = normalizedOcrAmountLiteral(deposit.name.toUpperCase());
-  if (!RegExp(r'^PANTTI(?:\s|$)').hasMatch(depositName) ||
+  if ((!RegExp(r'^PANTTI(?:\s|$)').hasMatch(depositName) &&
+          receiptDepositDenomination(depositName) == null) ||
       RegExp(r'PALAUTUS|ERILLINEN').hasMatch(depositName) ||
       !RegExp(
-        r'JUOM|(?:^|[\s-])(?:COLA|DRINK|WATER|SODA|BEER|OLUT|SIIDERI|MEHU|LIMU|VESI|TONIC)(?:$|[\s-])',
+        r'JUOM|(?:^|[\s-])(?:ENERGIAJUONA|COLA|DRINK|WATER|SODA|BEER|OLUT|SIIDERI|MEHU|LIMU|VESI|TONIC)(?:$|[\s-])',
       ).hasMatch(productName))
     return false;
   final containers = _containers(productName);
@@ -170,7 +173,7 @@ bool _supportedPair(FinancialRow product, FinancialRow deposit) {
   // duplicate denomination in the label. Never repair its letters into digits;
   // a readable contradictory denomination prevents automatic association.
   final denomination = RegExp(
-    r'^PANTTI\s+([0-9]+[,.][0-9]{1,6})\s+(?:EUR|€)(?:\s|$)',
+    r'^(?:PANTTI|PAMTI)\s+([0-9]+[,.][0-9]{1,6})\s+(?:EUR|€)(?:\s|$)',
   ).firstMatch(depositName)?.group(1);
   if (denomination != null &&
       parseFixed(denomination, 6) != deposit.rateMicros) {
