@@ -71,7 +71,7 @@ void main() {
   testWidgets(
     'cancel and unchanged apply preserve promotion approval; a price edit reopens it',
     (t) async {
-      final store = await open(t, 'net_price_explanations');
+      final store = await open(t, 'unsigned_price_explanations');
       await tap(t, 'problem-accept');
       await tap(t, 'edit-review-amount');
       await t.enterText(find.byKey(const Key('value-editor-amount')), '1,50');
@@ -105,7 +105,7 @@ void main() {
   testWidgets(
     'short context crops stay bounded and raw text is available on demand',
     (t) async {
-      await open(t, 'net_price_explanations');
+      await open(t, 'unsigned_price_explanations');
       await reveal(t, 'problem-progress');
       final panel = t.widget<FindingReviewPanel>(
         find.byType(FindingReviewPanel),

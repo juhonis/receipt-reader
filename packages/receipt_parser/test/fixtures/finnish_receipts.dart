@@ -335,6 +335,22 @@ const finnishReceiptFixtures = [
       ExpectedReceiptRow('JOGURTTI', 149),
       ExpectedReceiptRow('MEHU', 200),
     ],
+    total: 349,
+  ),
+  FinnishReceiptFixture(
+    id: 'unsigned_price_explanations',
+    purpose: 'An unsigned campaign amount stays explicit; no missing sign is inferred.',
+    lines: [
+      ReceiptLineFixture('JOGURTTI', '1,49'),
+      ReceiptLineFixture('NORM.', '1,99'),
+      ReceiptLineFixture('KAMPANJA', '0,50'),
+      ReceiptLineFixture('MEHU', '2,00'),
+      ReceiptLineFixture('YHTEENSÄ', '3,49'),
+    ],
+    rows: [
+      ExpectedReceiptRow('JOGURTTI', 149),
+      ExpectedReceiptRow('MEHU', 200),
+    ],
     findings: [
       ExpectedReceiptFinding(
         ParseIssue.discountNeedsReview,

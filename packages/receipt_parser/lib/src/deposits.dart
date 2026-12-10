@@ -82,7 +82,7 @@ BigInt? _pieces(Quantity? quantity) {
 }
 
 Set<String> _containers(String name) {
-  final matches = RegExp(r'(?:^|\s)(TLK|TÖLKKI|TOLKKI|PULLO)(?=\s|$)')
+  final matches = RegExp(r'(?:^|\s)(TLK|TÖLKK[I!]|TOLKK[I!]|PULLO)(?=\s|$)')
       .allMatches(name)
       .map((m) => m[1] == 'PULLO' ? 'bottle' : 'can')
       .toSet();
@@ -95,6 +95,7 @@ Set<String> _containers(String name) {
 /// invent a volume unit or take a count from the deposit/receipt total.
 /// With an explicit volume unit, a size-shaped token may contain an OCR O. Its
 /// numeric volume is never parsed or repaired; only the independent count is used.
+/// Missing fractional volume digits likewise do not supply or change that count.
 BigInt? _containersPerUnit(String name) {
   final prefixes = RegExp(
     r'(?<![A-Z0-9.,])([0-9]+(?:\s*[,.]\s*[0-9]+)?)\s*[X×]',
@@ -108,7 +109,7 @@ BigInt? _containersPerUnit(String name) {
   final prefix = prefixes.single;
   if (!RegExp(r'^[1-9][0-9]*$').hasMatch(prefix[1]!)) return null;
   final size = RegExp(
-    r'^\s*(?:[0-9O]+(?:[,.][0-9O]+)?\s*(?:ML|CL|L)(?![A-Z])|[0-9]+(?:[,.][0-9]+)?\.?\s+(?=(?:TLK|TÖLKKI|TOLKKI|PULLO)(?:\s|$)))',
+    r'^\s*(?:[0-9O]+(?:[,.][0-9O]*)?\s*(?:ML|CL|L)(?![A-Z])|[0-9]+(?:[,.][0-9]+)?\.?\s+(?=(?:TLK|TÖLKKI|TOLKKI|PULLO)(?:\s|$)))',
   ).firstMatch(normalizedOcrAmountLiteral(name.substring(prefix.end)));
   return size == null ? null : BigInt.parse(prefix[1]!);
 }

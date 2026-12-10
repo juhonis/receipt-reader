@@ -20,7 +20,12 @@ class PromotionProposal {
 
 /// A complete adjacent explanation of one preceding product's posted net price.
 /// No receipt sum, missing digit or inferred financial contribution is used.
-List<PromotionProposal> proposePromotions(ReceiptDraft draft) {
+/// [includeUnsigned] is for explicit review grouping only; the observed campaign
+/// literal stays positive and cannot qualify for automatic cleanup.
+List<PromotionProposal> proposePromotions(
+  ReceiptDraft draft, {
+  bool includeUnsigned = false,
+}) {
   final context = draft.parseContext;
   if (context == null) return const [];
   if (draft.findings
@@ -65,7 +70,10 @@ List<PromotionProposal> proposePromotions(ReceiptDraft draft) {
     if (reductions.length != 1) continue;
     final reduction = reductions.single;
     final discount = amount(reduction, false);
-    if (discount == null || !discount.isNegative) continue;
+    if (discount == null ||
+        discount == BigInt.zero ||
+        (!discount.isNegative && !includeUnsigned))
+      continue;
     final targets = <int>[
       for (var i = 0; i < draft.rows.length; i++)
         if (draft.rows[i].kind == LineKind.product &&
@@ -77,7 +85,7 @@ List<PromotionProposal> proposePromotions(ReceiptDraft draft) {
     ];
     if (targets.length != 1) continue;
     final target = targets.single;
-    if (value + discount != draft.rows[target].cents) continue;
+    if (value - discount.abs() != draft.rows[target].cents) continue;
     result.add(
       PromotionProposal(
         normal,
@@ -90,4 +98,42 @@ List<PromotionProposal> proposePromotions(ReceiptDraft draft) {
     );
   }
   return List.unmodifiable(result);
+}
+
+/// Complete, tightly adjacent printed explanations can be accounted for without
+/// a user decision. A missing sign, intervening source or uncertain geometry is
+/// still a review finding. No posted amount or quantity is changed.
+Set<ParseFinding> automaticPromotionFindings(ReceiptDraft draft) {
+  final page = draft.parseContext?.page;
+  if (page == null) return const {};
+  final result = <ParseFinding>{};
+  for (final p in proposePromotions(draft)) {
+    final product = draft.rowEvidence[p.productIndex];
+    final evidence = {...product, ...p.normal.words, ...p.reduction.words};
+    if (evidence.any((w) => w.clippedToImage) ||
+        draft.findings.any(
+          (f) =>
+              !identical(f, p.normal) &&
+              !identical(f, p.reduction) &&
+              f.words.any(evidence.contains),
+        ))
+      continue;
+    bool adjacent(List<OcrWord> before, List<OcrWord> after) {
+      final height = [
+        ...before,
+        ...after,
+      ].map((w) => w.box.height).reduce((a, b) => a < b ? a : b);
+      final previous = before
+          .map(page.baselineY)
+          .reduce((a, b) => a > b ? a : b);
+      final next = after.map(page.baselineY).reduce((a, b) => a < b ? a : b);
+      return next > previous && next - previous <= height * 2;
+    }
+
+    if (adjacent(product, p.normal.words) &&
+        adjacent(p.normal.words, p.reduction.words)) {
+      result.addAll([p.normal, p.reduction]);
+    }
+  }
+  return Set.unmodifiable(result);
 }

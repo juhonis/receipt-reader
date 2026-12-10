@@ -62,9 +62,10 @@ final class ReceiptRecognition {
         if (_cancelled) task.cancel();
         return await task.result;
       }
-      final page = await _androidPage(input, image.width, image.height);
-      // Retry only already located receipts with incomplete quantity/boilerplate
-      // evidence. Preserve the first reading on failure or conflicting facts.
+      final original = await _androidPage(input, image.width, image.height);
+      final page = recoverReceiptAlignment(original) ?? original;
+      // Retry located receipts with incomplete quantities/boilerplate or an
+      // ambiguous header glyph. Preserve financial fields on conflicting reads.
       if (!needsReceiptRecognitionRetry(page) ||
           image.width * 2 > 12000 ||
           image.height * 2 > 12000 ||

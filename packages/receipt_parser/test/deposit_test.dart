@@ -1,11 +1,17 @@
 import 'package:receipt_parser/receipt_parser.dart';
+import 'package:receipt_parser/src/receipt_syntax.dart'
+    show receiptDepositDenomination;
 import 'package:test/test.dart';
 
 import 'fixtures/deposit_receipt.dart';
 
 void main() {
   test('an intact pack count is independent of OCR letters in its volume', () {
-    for (final name in ['TEST COLA 4XO,25L TLK', 'TEST COLA 4X0,O5L TLK']) {
+    for (final name in [
+      'TEST COLA 4XO,25L TLK',
+      'TEST COLA 4X0,O5L TLK',
+      'TEST COLA 4X0,L TLK',
+    ]) {
       final draft = depositDraft(
         depositReceipt(product: name, productQuantity: ''),
       );
@@ -58,6 +64,17 @@ void main() {
           isNot(contains(1)),
         );
       }
+    },
+  );
+  test(
+    'a final container glyph alias retains strict denomination digits and type',
+    () {
+      final d = depositDraft(depositReceipt(deposit: 'PANTTI 0,20 EUR TÖLKK!'));
+      expect(proposeDepositParents(d).map((p) => p.depositIndex), contains(1));
+      final bad = depositDraft(
+        depositReceipt(deposit: 'PANTTI 0,2O EUR TÖLKK!'),
+      );
+      expect(receiptDepositDenomination(bad.rows[1].name), isNull);
     },
   );
   test('bounded energy-drink spelling still requires container and matching counts', () {

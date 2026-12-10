@@ -27,9 +27,12 @@ String? receiptTotalLabel(String text) =>
         .firstMatch(text.trim().toUpperCase())
         ?.group(1);
 
-bool receiptFooterLabel(String text) => RegExp(
-  r'^(ALV|VEROTON|VISA|MASTERCARD|KÄTEINEN|MAKSETTU|PANKKIKORTTI|VAIHTORAHA|BONUSTA|JÄSENNUMERO|TID)(?:\s|:|$)',
-).hasMatch(text.trim().toUpperCase());
+bool receiptFooterLabel(String text) =>
+    RegExp(
+      r'^(ALV|VEROTON|VISA|MASTERCARD|KÄTEINEN|MAKSETTU|PANKKIKORTTI|VAIHTORAHA|BONUSTA|JÄSENNUMERO|TID)(?:\s|:|$)',
+    ).hasMatch(text.trim().toUpperCase()) ||
+    RegExp(r'^5ONUSTA\s+KERRYTT[ÄA]{1,2}V[ÄA]T\s+OSTOT(?:\s|$)')
+        .hasMatch(text.trim().toUpperCase());
 
 /// A complete printed boilerplate notice, not a fuzzy product-name classifier.
 /// The parser additionally requires a leading position after a printed date.
@@ -40,6 +43,6 @@ bool receiptHeaderNotice(String text) =>
 /// A denomination in a complete deposit label, never a second posted charge.
 /// Only decimal whitespace is normalized; letters cannot supply missing digits.
 String? receiptDepositDenomination(String text) => RegExp(
-  r'^(?:PANTTI|PAMTI)\s+([0-9]+[,.][0-9]{2})\s+(?:EUR|€)\s+(?:TÖLKKI|TOLKKI|PULLO)$',
+  r'^(?:PANTTI|PAMTI)\s+([0-9]+[,.][0-9]{2})\s+(?:EUR|€)\s+(?:TÖLKK[I!]|TOLKK[I!]|PULLO)$',
   caseSensitive: false,
 ).firstMatch(normalizedOcrAmountLiteral(text.trim()))?.group(1);

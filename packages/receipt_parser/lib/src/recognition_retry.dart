@@ -6,6 +6,7 @@ import 'layout_detection.dart';
 import 'parser.dart';
 import 'receipt_date.dart';
 import 'receipt_syntax.dart';
+import 'receipt_branch.dart';
 
 String _text(Iterable<OcrWord> words) =>
     words.map((w) => w.text).join(' ').toUpperCase();
@@ -23,6 +24,10 @@ bool _retryable(ParseFinding f) =>
         f.rowIndex == 0 &&
         _notice(_text(f.words)));
 
+bool _suspectBranch(ReceiptBranchCandidate b) =>
+    RegExp(r'[A-ZÀ-ÖØ-Þ]0(?=[A-ZÀ-ÖØ-Þ,;:]|\s|$)')
+        .hasMatch(b.name.toUpperCase());
+
 ReceiptDraft? _draft(OcrPage page) {
   final layout = proposeLayout(page);
   return layout.available
@@ -34,13 +39,14 @@ ReceiptDraft? _draft(OcrPage page) {
       : null;
 }
 
-/// Retry only incomplete quantity/known-boilerplate readings. Unknown products,
+/// Retry incomplete quantities/known boilerplate or an O/0 header reading.
+/// Unknown products,
 /// unreadable posted amounts and clipped financial evidence cannot be discarded
 /// by a second reading. No references, totals reconciliation or catalog are used.
 bool needsReceiptRecognitionRetry(OcrPage page) {
   final d = _draft(page);
   return d != null &&
-      d.findings.any(_retryable) &&
+      (d.findings.any(_retryable) || d.branchCandidates.any(_suspectBranch)) &&
       !d.findings.any(
         (f) =>
             f.issue == ParseIssue.invalidAmount ||
@@ -164,13 +170,14 @@ bool receiptRecognitionImproves(OcrPage original, OcrPage candidate) {
     if (!_near(ax, bx)) return false;
     if (!_sameNameRegion(a, b, i, ax, bx)) return false;
   }
-  final explanations = b.findings
+  final explanations = [...b.findings, ...b.diagnostics]
       .where((f) => f.issue == ParseIssue.discountNeedsReview)
       .map(_explanation)
       .toList();
-  for (final f in a.findings.where(
-    (f) => f.issue == ParseIssue.discountNeedsReview,
-  )) {
+  for (final f in [
+    ...a.findings,
+    ...a.diagnostics,
+  ].where((f) => f.issue == ParseIssue.discountNeedsReview)) {
     if (!explanations.remove(_explanation(f))) return false;
   }
   final bands = ReceiptBands(candidate).bands;
@@ -241,14 +248,65 @@ OcrPage? recoverReceiptRecognition(OcrPage original, OcrPage alternate) {
       original.height != alternate.height ||
       !needsReceiptRecognitionRetry(original))
     return null;
-  final a = _draft(original)!, b = _draft(alternate);
+  final a = _draft(original)!;
+  // Keep both observed spellings. Only an actual second pixel reading can add
+  // the letter alternative; no stored branch or edit-distance lookup supplies it.
+  final headerBands = ReceiptBands(alternate).bands
+      .where(
+        (band) => band.every(
+          (w) => !w.clippedToImage && w.box.bottom <= a.parseContext!.itemTop,
+        ),
+      )
+      .toList();
+  final names = receiptBranchCandidates(headerBands);
+  final extraHeaders = <List<OcrWord>>[];
+  bool sameHeaderRegion(List<OcrWord> x, List<OcrWord> y) {
+    if (!_near(x, y)) return false;
+    final h = [
+      ...x,
+      ...y,
+    ].map((w) => w.box.height).reduce((a, b) => a < b ? a : b);
+    double left(List<OcrWord> words) =>
+        words.map((w) => w.box.left).reduce((a, b) => a < b ? a : b);
+    double right(List<OcrWord> words) =>
+        words.map((w) => w.box.right).reduce((a, b) => a > b ? a : b);
+    return (left(x) - left(y)).abs() <= h * 2 &&
+        (right(x) - right(y)).abs() <= h * 2;
+  }
+
+  for (final old in a.branchCandidates.where(_suspectBranch)) {
+    for (final observed in names) {
+      if (observed.name.toUpperCase() != old.name.toUpperCase() &&
+          observed.name.toUpperCase() ==
+              old.name.toUpperCase().replaceAll('0', 'O') &&
+          sameHeaderRegion(old.words, observed.words)) {
+        // Keep inline phone/tax metadata too: it establishes why a trailing
+        // comma separates fields rather than belonging to the printed name.
+        final sourceBands = headerBands
+            .where((b) => observed.words.every(b.contains))
+            .toList();
+        if (sourceBands.length == 1) extraHeaders.add(sourceBands.single);
+      }
+    }
+  }
+  OcrPage? headerOnly() => extraHeaders.isEmpty
+      ? null
+      : OcrPage(
+          original.width,
+          original.height,
+          original.words,
+          baselineSlope: original.baselineSlope,
+          lineSlopes: original.lineSlopes,
+          headerReadings: [...original.headerReadings, ...extraHeaders],
+        );
+  final b = _draft(alternate);
   if (b == null ||
       a.rows.length != b.rows.length ||
       a.printedTotal != b.printedTotal)
-    return null;
+    return headerOnly();
   for (var i = 0; i < a.rows.length; i++) {
     if (a.rows[i].cents != b.rows[i].cents || a.rows[i].kind != b.rows[i].kind)
-      return null;
+      return headerOnly();
   }
   final bands = ReceiptBands(alternate).bands;
   final removed = <OcrWord>{}, added = <OcrWord>{};
@@ -282,13 +340,16 @@ OcrPage? recoverReceiptRecognition(OcrPage original, OcrPage alternate) {
     removed.addAll(finding.words);
     added.addAll(options.single);
   }
-  if (removed.isEmpty) return null;
+  if (removed.isEmpty) return headerOnly();
   final recovered = OcrPage(
     original.width,
     original.height,
     [...original.words.where((w) => !removed.contains(w)), ...added],
     baselineSlope: original.baselineSlope,
     lineSlopes: original.lineSlopes,
+    headerReadings: [...original.headerReadings, ...extraHeaders],
   );
-  return receiptRecognitionImproves(original, recovered) ? recovered : null;
+  return receiptRecognitionImproves(original, recovered)
+      ? recovered
+      : headerOnly();
 }

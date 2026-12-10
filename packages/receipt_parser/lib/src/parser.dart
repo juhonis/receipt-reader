@@ -4,6 +4,7 @@ import 'geometry.dart';
 import 'receipt_date.dart';
 import 'receipt_branch.dart';
 import 'receipt_syntax.dart';
+import 'promotions.dart';
 
 enum ParseIssue {
   missingTotal,
@@ -268,9 +269,15 @@ ReceiptDraft parseReceipt(
   final date = findReceiptHeaderDate(
     bands.where((b) => b.every((w) => w.box.bottom <= itemTop)).toList(),
   );
-  final branchCandidates = receiptBranchCandidates(
-    bands.where((b) => b.every((w) => w.box.bottom <= itemTop)),
-  );
+  final branchCandidates = [
+    ...receiptBranchCandidates(
+      bands.where((b) => b.every((w) => w.box.bottom <= itemTop)),
+    ),
+    for (final reading in page.headerReadings)
+      if (reading.isNotEmpty &&
+          reading.every((w) => !w.clippedToImage && w.box.bottom <= itemTop))
+        ...receiptBranchCandidates([reading]),
+  ];
   bands.removeWhere((b) => b.any((w) => w.box.top < itemTop));
   final totals = bands
       .where((b) => receiptTotalLabel(label(b)) != null)
@@ -351,7 +358,7 @@ ReceiptDraft parseReceipt(
   List<OcrWord>? pendingDescription;
   var canAttachQuantity = false;
   final quantityPattern = RegExp(
-    r'^([-\u2212]?[0-9]+(?:[,.][0-9]+)?)\s+(kg|kpl|l)\s+(?:[x×]\s*)?([0-9]+(?:[,.][0-9]+)?)\s+(?:€|EUR)?/?(kg|kpl|l)$',
+    r'^([-\u2212]?[0-9]+(?:[,.][0-9]+)?)\s+(kg|kpl|l)\s+(?:[x×]\s*)?([0-9]+(?:[,.][0-9]+)?)\s+(?:€|EUR|E(?=/))?/?(kg|kpl|l)\.?$',
     caseSensitive: false,
   );
   for (final band in bands.take(end)) {
@@ -414,7 +421,12 @@ ReceiptDraft parseReceipt(
         rowEvidence.last.addAll(band);
         activeRow = rows.length - 1;
         activeWords = rowEvidence.last;
-        if (quantityText != fullText)
+        if (quantityText != fullText ||
+            RegExp(
+              r'\sE/(?:KG|KPL|L)\.?$',
+              caseSensitive: false,
+            ).hasMatch(quantityText) ||
+            quantityText.endsWith('.'))
           report(ParseIssue.normalizedOcrAmount, informational: true);
         if (rows.last.quantityMatches == false)
           report(ParseIssue.quantityMismatch);
@@ -481,7 +493,41 @@ ReceiptDraft parseReceipt(
     }
     canAttachQuantity = kind == LineKind.product || kind == LineKind.deposit;
   }
-  return ReceiptDraft(
+  // A tiny overlap between alphabetic fragments of one complete description
+  // cannot change the price assignment. Numeric/unit overlaps remain uncertain.
+  for (final finding in findings.toList()) {
+    if (finding.geometryKind != GeometryFindingKind.wordOverlap ||
+        finding.words.any((w) => w.clippedToImage) ||
+        reconstructed.ambiguous.any((b) => b.any(finding.words.contains)))
+      continue;
+    final owners = [
+      for (var i = 0; i < rowEvidence.length; i++)
+        if (finding.words.every(rowEvidence[i].contains)) i,
+    ];
+    if (owners.length != 1 ||
+        amountCandidates(finding.words).length != 1 ||
+        price(finding.words).isEmpty)
+      continue;
+    final words = finding.words;
+    var harmless = true;
+    for (var i = 1; i < words.length; i++) {
+      final a = words[i - 1], b = words[i];
+      final overlap = a.box.right - b.box.left;
+      if (overlap <= 0) continue;
+      final height = a.box.height < b.box.height ? a.box.height : b.box.height;
+      if (a.box.right >= priceColumnLeft ||
+          b.box.right >= priceColumnLeft ||
+          !RegExp(r'^[A-Za-zÀ-ÖØ-öø-ÿ]+$').hasMatch(a.text) ||
+          !RegExp(r'^[A-Za-zÀ-ÖØ-öø-ÿ]+$').hasMatch(b.text) ||
+          overlap > height * .15)
+        harmless = false;
+    }
+    if (harmless) {
+      findings.remove(finding);
+      diagnostics.add(finding);
+    }
+  }
+  ReceiptDraft buildDraft() => ReceiptDraft(
     rows,
     total,
     issues,
@@ -502,7 +548,7 @@ ReceiptDraft parseReceipt(
       rows: rowEvidence.expand((words) => words),
       // Geometry evidence locates a problem; it does not classify its words.
       // Whole-page skew evidence must not conceal section omissions.
-      findings: findings
+      findings: [...findings, ...diagnostics]
           .where(
             (finding) =>
                 finding.issue != ParseIssue.ambiguousGeometry &&
@@ -515,4 +561,11 @@ ReceiptDraft parseReceipt(
           : bands.skip(footer).expand((words) => words),
     ),
   );
+  final explained = automaticPromotionFindings(buildDraft());
+  findings.removeWhere(explained.contains);
+  diagnostics.addAll(explained);
+  issues
+    ..clear()
+    ..addAll(findings.map((f) => f.issue));
+  return buildDraft();
 }

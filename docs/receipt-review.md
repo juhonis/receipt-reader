@@ -150,6 +150,9 @@ whose complete name matches a candidate is selected automatically, with a visibl
 reminder to check it. Matching trims/collapses whitespace and ignores case; it
 preserves diacritics and punctuation and does not use substring or fuzzy matching.
 Duplicate names or conflicting header matches require an explicit choice.
+For an O/0 ambiguity, Android may reread the pixels and retain a second observed
+header spelling. Both readings participate in exact matching; stored names never
+provide a replacement character.
 
 Header extraction separates names from explicit inline phone/tax labels and their
 separator punctuation. Other metadata and text crossing the item boundary do not
@@ -205,16 +208,22 @@ OCR engine, schema, saved payload or backup format changed.
 
 Supported decimal-whitespace joining, recognized complete total-label variants
 and successful slope correction appear as information without individual approval.
+The same applies to a tiny overlap between alphabetic description fragments in a
+complete row, and to supported unit notation (`E/KPL`, or a final unit period).
+Numeric/package/price overlaps remain blocking.
 Missing digits, distant fragments, competing totals, quantity mismatches and actual
 geometry uncertainty remain blocking. A complete supported leading loyalty notice
 is header information and cannot also become a product-name continuation.
 
-An adjacent normal-price/campaign pair can share one product-specific check when
-its geometry and exact arithmetic uniquely support that association. It shows the
-normal price minus reduction and the product's posted net charge. Confirmation
-records both original explanation decisions; the reduction is never deducted
-again. Contradictory arithmetic, intervening unknown content and competing targets
-remain separate review work. Price/association edits reopen the affected approval.
+A tightly adjacent complete normal-price/campaign pair needs no extra check when
+the printed reduction has a minus sign, its arithmetic explains exactly one net
+row, and its source/quantity geometry is clear. Original explanation text remains
+in the diagnostics and notes; the reduction is never deducted again.
+An unsigned campaign amount can share one product-specific check with the normal
+price when their magnitudes match that row. Confirmation records both original
+explanation decisions, without inventing a negative posted charge. Contradictory
+arithmetic, intervening unknown content and competing targets remain explicit.
+Price/association edits reopen a manually approved explanation.
 
 ## Deposit recommendations
 
@@ -235,6 +244,8 @@ multiple or mismatching pack counts remain manual.
 With an explicit volume unit, an OCR `O` inside the size does not destroy an intact
 pack multiplier: `4XO,25L TLK` still states four cans. The size text is preserved,
 and neither its digits nor the purchased pack quantity are inferred. Supported
+size text can also omit fractional volume digits (`4X0,L TLK`); the independent
+count and explicit volume/container markers must remain intact. Supported
 beverage wording includes the bounded OCR form `ENERGIAJUONA`; it still requires
 container evidence and consistent independent quantity/rate continuations.
 

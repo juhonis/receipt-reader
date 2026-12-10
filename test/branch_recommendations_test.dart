@@ -91,6 +91,31 @@ String? _choice(WidgetTester tester) => tester
     .value;
 
 void main() {
+  test('exact observed alternatives match stored names while competing identities remain explicit', () {
+    final source = _draft(name: 'TEST MARKET N0RTH').parseContext!.page;
+    final page = OcrPage(
+      source.width,
+      source.height,
+      source.words,
+      headerReadings: [
+        [OcrWord('TEST MARKET NORTH', PixelBox(20, 20, 400, 36))],
+      ],
+    );
+    final d = parseReceipt(page, itemTop: 120, priceColumnLeft: 600);
+    final letter = _branch('TEST MARKET NORTH'),
+        digit = _branch('TEST MARKET N0RTH');
+    expect(recommendedBranches(d.branchCandidates, [letter]), [letter]);
+    expect(recommendedBranches(d.branchCandidates, [digit, letter]), [
+      digit,
+      letter,
+    ]);
+    expect(
+      recommendedBranches(_draft(name: 'TEST MARKET N0RTH').branchCandidates, [
+        letter,
+      ]),
+      isEmpty,
+    );
+  });
   test('matching preserves punctuation, diacritics and full-name identity', () {
     final exact = _branch('test   märket, north');
     final duplicate = _branch('TEST MÄRKET, NORTH');

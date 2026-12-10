@@ -3,7 +3,7 @@ import 'package:receipt_parser/receipt_parser.dart';
 // Invented source coordinates, names and values. Alternatives represent another
 // actual OCR reading of the same pixels, not inferred financial replacements.
 OcrPage reading({
-  String? quantity = '2 KPL 0,60 E/KPL',
+  String? quantity = '2 KPL 0,60 C/KPL',
   String known = '1 KPL 1,40 EUR/KPL',
   String price = '1,20',
   String total = '2,60',

@@ -10,6 +10,8 @@ import 'package:receipt_reader/receipt_ocr.dart';
 
 import '../packages/receipt_parser/test/fixtures/recognition_retry.dart'
     show reading;
+import '../packages/receipt_parser/test/fixtures/curved_receipt.dart'
+    show curvedReceipt;
 
 Future<ReceiptEvidence> pixels(int width, int height) async {
   final recorder = ui.PictureRecorder();
@@ -68,6 +70,26 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  test('missing cross-column alignment recovers before requesting another native read', () async {
+    final evidence = await pixels(800, 600);
+    addTearDown(evidence.dispose);
+    var calls = 0;
+    messenger.setMockMethodCallHandler(channel, (_) async {
+      calls++;
+      return native(curvedReceipt());
+    });
+    final page = await recognizeReceipt(evidence);
+    expect(calls, 1);
+    final l = proposeLayout(page);
+    expect(l.available, isTrue);
+    final d = parseReceipt(
+      page,
+      itemTop: l.itemTop!,
+      priceColumnLeft: l.priceColumnLeft!,
+    );
+    expect(d.rows, hasLength(6));
+    expect(d.findings, isEmpty);
+  });
   test('an enlarged pixel reading supplies missing quantity at original coordinates', () async {
     final evidence = await pixels(600, 600);
     addTearDown(evidence.dispose);
@@ -78,7 +100,7 @@ void main() {
       expect(bytes.getUint32(16), calls == 1 ? 600 : 1200);
       expect(bytes.getUint32(20), calls == 1 ? 600 : 1200);
       return native(
-        reading(quantity: calls == 1 ? 'KPL 0,60 E/KPL' : '2 KPL 0,60 EUR/KPL'),
+        reading(quantity: calls == 1 ? 'KPL 0,60 C/KPL' : '2 KPL 0,60 EUR/KPL'),
         scale: calls == 1 ? 1 : 2,
       );
     });
@@ -115,7 +137,7 @@ void main() {
       });
       final page = await recognizeReceipt(evidence);
       expect(calls, 2);
-      expect(page.words.any((w) => w.text == '2 KPL 0,60 E/KPL'), isTrue);
+      expect(page.words.any((w) => w.text == '2 KPL 0,60 C/KPL'), isTrue);
     });
   }
   test(

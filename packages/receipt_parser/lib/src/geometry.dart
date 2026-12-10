@@ -45,19 +45,31 @@ class OcrPage {
     Iterable<OcrWord> words, {
     this.baselineSlope = 0,
     Iterable<OcrLineSlope> lineSlopes = const [],
+    Iterable<Iterable<OcrWord>> headerReadings = const [],
   }) : words = List.unmodifiable(words),
-       lineSlopes = List.unmodifiable(lineSlopes) {
+       lineSlopes = List.unmodifiable(lineSlopes),
+       headerReadings = List.unmodifiable(
+         headerReadings.map((r) => List<OcrWord>.unmodifiable(r)),
+       ) {
     if (!baselineSlope.isFinite ||
         baselineSlope.abs() > .15 ||
         width <= 0 ||
         height <= 0 ||
-        this.words.any((w) => w.box.right > width || w.box.bottom > height)) {
+        [
+          ...this.words,
+          ...this.headerReadings.expand((r) => r),
+        ].any((w) => w.box.right > width || w.box.bottom > height)) {
       throw FormatException('Word outside image');
     }
   }
   final int width, height;
   final List<OcrWord> words;
   final List<OcrLineSlope> lineSlopes;
+
+  /// Additional observed header-name readings from the same pixels, mapped into
+  /// preview coordinates. They never supply financial rows or replace source
+  /// words. Conflicting stored-name matches remain ambiguous.
+  final List<List<OcrWord>> headerReadings;
 
   /// Robust local text-line estimate, not a receipt-row or price association.
   final double baselineSlope;

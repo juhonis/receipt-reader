@@ -96,6 +96,13 @@ upward from the total; neighboring steps are bounded by the smaller amount heigh
 allowing gentle cumulative drift across a long receipt. Competing columns or
 ambiguous baseline grouping cause abstention; amounts/sums never select a layout.
 
+`recoverReceiptAlignment` offers a separate bounded fallback when native text-line
+slopes miss the offset between description and price columns. It requires a unique
+date/total, at least four geometrically unique row pairs, wide horizontal spans,
+consistent local slopes and a complete result without unexplained source words.
+Clipping, competing partners and unresolved geometry abstain. Original word
+identities and boxes survive; a mismatching sum remains mismatching.
+
 The item section starts after the complete date baseline so unpriced preceding
 material is not discarded. The price boundary lies left of complete aligned amounts,
 including the total. A complete supported `PANTTI` denomination is descriptive unit
@@ -108,6 +115,9 @@ The closed complete deposit label also accepts the OCR spelling `PAMTI`, with an
 intact denomination, currency and container. A total label can have one duplicated
 final diacritic glyph. These structural recognizers preserve the original text;
 competing totals/columns still abstain and no financial digits are substituted.
+The container's final `I` can read as `!` in a complete denomination label. The
+complete bonus footer phrase also tolerates `5ONUSTA` and a doubled adjacent A
+glyph; a bare damaged label never classifies unknown text as footer.
 
 Layout/parsing share monetary-token joining. Nearby `1,` + `25`, `1` + `,25` or
 `1` + `,` + `25` can form one field, but noncurrency gaps cannot exceed the smaller
@@ -126,6 +136,9 @@ moving numeric alignment. Temporary joined boxes never replace source words.
   never across an intervening row. Deposit arithmetic is independent of its product.
   Package text does not become purchased quantity; split independent visual lines
   are not generally joined into quantity evidence.
+  Within this complete grammar only, `E/unit` and a final unit period are supported
+  structural notation with a cleanup diagnostic. Currency letters never repair
+  quantity/rate digits, and mismatching multiplication still requires review.
 - A unique pre-footer `YHTEENSÄ` total, supported whole-label diacritic variants and
   explicit colon/EUR annotations. Competing totals remain ambiguous even if one
   reconciles. Payment/VAT/bonus/member boundaries exclude their money from purchases.
@@ -144,14 +157,19 @@ Header name candidates retain original word identities wholly above the item
 boundary. Phone/tax metadata interrupts joining; nearby aligned name lines can form
 a candidate. Existing branch matching is an app responsibility, never a financial
 or product-identity inference.
+An actual pixel reread can add an O/0 letter alternative in the same header region.
+The original reading stays available; conflicting exact stored matches abstain.
 
 `proposeDepositParents` supplies transient source-backed adjacent beverage/container
 proposals; supported continuation/pack evidence can prefill a parent without
 inventing purchased quantity or numeric package text. Relationships remain editable
 and revalidated. See [deposit review](receipt-review.md#deposit-recommendations).
 `NORM.`/`NORMAALIHINTA`/`KAMPANJA` explanations are nonfinancial evidence. A uniquely
-supported normal/campaign pair may share one contextual confirmation; no reduction
-is deducted twice. Ambiguous offers still require explicit interpretation.
+supported, tightly adjacent signed normal/campaign pair is accounted for as
+diagnostic source evidence when its arithmetic exactly explains the preceding net
+row and no affected source is uncertain. An unsigned campaign magnitude may share
+one explicit contextual check with its normal price; it is never auto-approved or
+converted into a negative posted charge. No reduction is deducted twice.
 
 ## Printed dates and Helsinki time
 

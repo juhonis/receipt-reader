@@ -5,6 +5,7 @@ export 'src/geometry.dart';
 export 'src/parser.dart';
 export 'src/receipt_date.dart';
 export 'src/recognition_retry.dart';
+export 'src/layout_recovery.dart';
 export 'src/receipt_branch.dart' show ReceiptBranchCandidate;
 export 'src/receipt_name.dart';
 export 'src/promotions.dart';

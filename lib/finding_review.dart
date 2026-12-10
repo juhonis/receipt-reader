@@ -24,7 +24,7 @@ List<FindingReviewGroup> groupReviewFindings(
   final groups = <List<int>>[];
   final pairs = <int, (int, PromotionProposal)>{};
   if (draft != null) {
-    for (final proposal in proposePromotions(draft)) {
+    for (final proposal in proposePromotions(draft, includeUnsigned: true)) {
       final first = findings.indexOf(proposal.normal),
           second = findings.indexOf(proposal.reduction);
       if (first >= 0 && second >= 0) pairs[first] = (second, proposal);
