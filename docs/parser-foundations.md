@@ -89,19 +89,22 @@ regressions live in [geometry](../packages/receipt_parser/lib/src/geometry.dart)
 
 ### Conservative layout proposals
 
-`proposeLayout` requires a unique whole-label total before recognized footer markers,
-one amount to its right on the baseline, a unique reconstructed header date and at
-least two earlier posted amounts in a connected column. It follows right edges
-upward from the total; neighboring steps are bounded by the smaller amount height,
+For receipts with a header date, `proposeLayout` requires a unique whole-label total
+before recognized footer markers, one amount to its right on the baseline, a unique
+reconstructed header date and at least two earlier posted amounts in a connected
+column. It follows right edges upward from the total; neighboring steps are
+bounded by the smaller amount height,
 allowing gentle cumulative drift across a long receipt. Competing columns or
 ambiguous baseline grouping cause abstention; amounts/sums never select a layout.
 
-`recoverReceiptAlignment` offers a separate bounded fallback when native text-line
-slopes miss the offset between description and price columns. It requires a unique
-date/total, at least four geometrically unique row pairs, wide horizontal spans,
-consistent local slopes and a complete result without unexplained source words.
-Clipping, competing partners and unresolved geometry abstain. Original word
-identities and boxes survive; a mismatching sum remains mismatching.
+`recoverReceiptAlignment` can recover a failed layout or incomplete draft when native
+text-line slopes miss the offset between description and price columns. It requires
+a unique date/total, at least four geometrically unique row pairs, wide horizontal
+spans, consistent local slopes and complete source coverage. Clipped header,
+purchase or total evidence, competing partners and unresolved geometry abstain;
+the anchored-footer exception above still applies. Original word identities and
+boxes survive, already readable rows remain intact, and a mismatching sum remains
+mismatching.
 
 The item section starts after the complete date baseline so unpriced preceding
 material is not discarded. The price boundary lies left of complete aligned amounts,
@@ -173,13 +176,31 @@ converted into a negative posted charge. No reduction is deducted twice.
 
 ## Bounded recovery and retail item blocks
 
-Android may reread the same pixels at 2x scale, a small unresolved-field crop,
-and a bounded text crop (at most three additional reads). A newly observed decimal
-separator may fill an invalid posted price only when all original digits/signs
-agree. Price and alignment recovery retain already readable names, prices, kinds,
-quantities, rates, date and total. Cross-column alignment recovery needs at least
-four unique source pairs, bounded slopes and complete coverage; receipt sums
-never select it.
+### Android rereads
+
+After alignment recovery, Android can make at most three additional readings of
+the same pixels at 2x scale: the full image, an optional unresolved-field crop,
+then an optional horizontal text crop. Each variant is checked against the
+[import pixel/side limits](image-import.md#limits-and-lifetime) independently; an
+oversized full-image variant does not prevent a smaller eligible crop. Retry
+coordinates are mapped back to the original preview. Reads stay in memory, stop
+when eligible source work is resolved, and cancellation waits for native completion.
+
+Quantity/notice recovery must reduce unresolved source work while preserving
+posted amounts, row kinds/positions, known quantities/rates, deposit proposals,
+the total and printed date/time. Only unresolved bands adopt new observations;
+readable words keep their original identities. Unknown product text and price
+explanations must remain accounted for or unresolved. Clocks may become more
+precise only from observed evidence.
+
+A newly observed decimal separator may fill an invalid posted price only when all
+original digits/signs agree. Only that invalid price region is replaced; readable
+names and other financial fields remain intact. Header alternatives follow the
+candidate rules above; conflicting retail dates follow the profile below. Failed
+or unsafe retries retain the existing recognition. Neither receipt sums, expected
+annotations nor stored names supply missing observations.
+
+### Retail item blocks
 
 A separate structural profile supports SKU/name blocks followed by quantity,
 `@`, unit price and posted charge, an item-count marker, displayed total, card
@@ -214,8 +235,9 @@ day/minute/second precision, and `Europe/Helsinki`. Date-only candidates have
 no UTC instant. Header candidates are found only on reconstructed baselines
 wholly above `itemTop`. Footer/payment timestamps never provide a fallback in
 the header-date profile; the separate retail profile above uses its structurally
-located footer date. Multiple candidates remain ambiguous; malformed recognized candidates are
-invalid. Missing or unrecognized syntax produces a missing date for review.
+located footer date. Multiple candidates remain ambiguous; malformed recognized
+candidates are invalid. Missing or unrecognized syntax produces a missing date
+for review.
 
 Timed candidates round-trip possible UTC offsets through the bundled IANA
 rules. A spring clock gap is `nonexistent`; an autumn repeated hour is

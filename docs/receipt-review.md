@@ -217,7 +217,7 @@ Supported decimal-whitespace joining, recognized complete total-label variants
 and successful slope correction appear as information without individual approval.
 The same applies to a tiny overlap between alphabetic description fragments in a
 complete row, and to supported unit notation (`E/KPL`, or a final unit period).
-Numeric/package/price overlaps remain blocking.
+Overlaps involving item quantities, package values or prices remain blocking.
 Missing digits, distant fragments, competing totals, quantity mismatches and actual
 geometry uncertainty remain blocking. A complete supported leading loyalty notice
 is header information and cannot also become a product-name continuation.
@@ -261,11 +261,11 @@ count and explicit volume/container markers must remain intact. Supported
 beverage wording includes the bounded OCR form `ENERGIAJUONA`; it still requires
 container evidence and consistent independent quantity/rate continuations.
 
-A readable conflicting denomination/container, quantity mismatch,
-uncertain row geometry, unsupported beverage wording, refund or standalone label
-leaves the relationship for review. Intact continuation evidence may supply a rate
-when duplicated label text is damaged; raw text and financial digits are not
-rewritten.
+A readable conflicting denomination/container, quantity mismatch, uncertain row
+geometry or unsupported beverage wording prevents automatic product linking.
+Other refunds and standalone deposits require a choice. Intact continuation
+evidence may supply a rate when duplicated label text is damaged; raw text and
+financial digits are not rewritten.
 
 Edits revalidate an inferred relationship: supported name corrections retain it;
 contradictory fields, changed order or source assignments clear it. Unrelated
@@ -293,8 +293,8 @@ separate date/total checkboxes in the normal OCR save workflow.
 Missing/ambiguous dates, missing branches, malformed amounts, mismatched totals,
 invalid quantities/rates and nonnegative discount rows block saving. Supported
 parser findings, source omissions/removals and uncertain relationships still need
-explicit resolution; unsupported cases remain blocked. Deposits require a product
-or an explicit standalone choice; adjustments require a meaningful reason.
+explicit resolution; unsupported cases remain blocked. Deposits require a valid
+product relationship or standalone status; adjustments require a meaningful reason.
 Issue-specific evidence decisions are retained; the optional checklist does not
 resolve them or bypass validation. Ordinary parser notes remain informational.
 
