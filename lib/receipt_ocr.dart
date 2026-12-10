@@ -63,13 +63,12 @@ final class ReceiptRecognition {
         return await task.result;
       }
       final original = await _androidPage(input, image.width, image.height);
-      final page = recoverReceiptAlignment(original) ?? original;
-      // Retry located receipts with incomplete quantities/boilerplate or an
-      // ambiguous header glyph. Preserve financial fields on conflicting reads.
-      if (!needsReceiptRecognitionRetry(page) ||
-          image.width * 2 > 12000 ||
-          image.height * 2 > 12000 ||
-          image.width * image.height * 4 > 24000000) {
+      var page = recoverReceiptAlignment(original) ?? original;
+      // Reread unresolved source fields and metadata. Adopted changes must
+      // preserve already readable financial observations on conflicting reads.
+      bool needsRead() =>
+          needsReceiptRecognitionRetry(page) || needsReceiptFieldRetry(page);
+      if (!needsRead()) {
         return page;
       }
       final heights = page.words.map((w) => w.box.height).toList()..sort();
@@ -82,14 +81,34 @@ final class ReceiptRecognition {
         page.width,
         (page.words.map((w) => w.box.right).reduce(math.max) + margin).ceil(),
       );
+      final field = receiptFieldRegion(page);
       for (final bounds in [
-        (0, image.width),
-        if (right - left < image.width * .9) (left, right),
+        (left: 0, top: 0, right: image.width, bottom: image.height),
+        ?field,
+        if (right - left < image.width * .9)
+          (left: left, top: 0, right: right, bottom: image.height),
       ]) {
+        if ((bounds.right - bounds.left) * 2 > 12000 ||
+            (bounds.bottom - bounds.top) * 2 > 12000 ||
+            (bounds.right - bounds.left) * (bounds.bottom - bounds.top) * 4 >
+                ReceiptEvidence.maxPixels) {
+          continue;
+        }
         try {
-          final candidate = await _enlargedReading(image, bounds.$1, bounds.$2);
-          final recovered = recoverReceiptRecognition(page, candidate);
-          if (recovered != null) return recovered;
+          final candidate = await _enlargedReading(
+            image,
+            bounds.left,
+            bounds.right,
+            top: bounds.top,
+            bottom: bounds.bottom,
+          );
+          final recovered =
+              recoverReceiptFields(page, candidate) ??
+              recoverReceiptRecognition(page, candidate);
+          if (recovered != null) {
+            page = recoverReceiptAlignment(recovered) ?? recovered;
+          }
+          if (!needsRead()) return page;
         } on Exception {
           if (_cancelled) rethrow;
           // A failed retry must not discard the valid original recognition.
@@ -115,24 +134,31 @@ final class ReceiptRecognition {
     return page;
   }
 
-  Future<OcrPage> _enlargedReading(ui.Image source, int left, int right) async {
+  Future<OcrPage> _enlargedReading(
+    ui.Image source,
+    int left,
+    int right, {
+    int top = 0,
+    int? bottom,
+  }) async {
     if (_cancelled) throw const FormatException('Recognition cancelled');
     final recorder = ui.PictureRecorder();
+    final edge = bottom ?? source.height;
     ui.Canvas(recorder).drawImageRect(
       source,
       ui.Rect.fromLTRB(
         left.toDouble(),
-        0,
+        top.toDouble(),
         right.toDouble(),
-        source.height.toDouble(),
+        edge.toDouble(),
       ),
-      ui.Rect.fromLTWH(0, 0, (right - left) * 2.0, source.height * 2.0),
+      ui.Rect.fromLTWH(0, 0, (right - left) * 2.0, (edge - top) * 2.0),
       ui.Paint()..filterQuality = ui.FilterQuality.high,
     );
     final picture = recorder.endRecording();
     ui.Image? enlarged;
     try {
-      enlarged = await picture.toImage((right - left) * 2, source.height * 2);
+      enlarged = await picture.toImage((right - left) * 2, (edge - top) * 2);
       if (_cancelled) throw const FormatException('Recognition cancelled');
       final bytes = await enlarged.toByteData(format: ui.ImageByteFormat.png);
       if (bytes == null) throw const FormatException('Recognition unavailable');
@@ -153,24 +179,28 @@ final class ReceiptRecognition {
               w.text,
               PixelBox(
                 left + w.box.left / 2,
-                w.box.top / 2,
+                top + w.box.top / 2,
                 left + w.box.right / 2,
-                w.box.bottom / 2,
+                top + w.box.bottom / 2,
               ),
               sourceBox: w.sourceBox == null
                   ? null
                   : (
                       left: left + w.sourceBox!.left / 2,
-                      top: w.sourceBox!.top / 2,
+                      top: top + w.sourceBox!.top / 2,
                       right: left + w.sourceBox!.right / 2,
-                      bottom: w.sourceBox!.bottom / 2,
+                      bottom: top + w.sourceBox!.bottom / 2,
                     ),
             ),
         ],
         baselineSlope: page.baselineSlope,
         lineSlopes: [
           for (final s in page.lineSlopes)
-            OcrLineSlope(s.y / 2 - s.slope * offset, s.height / 2, s.slope),
+            OcrLineSlope(
+              top + s.y / 2 - s.slope * offset,
+              s.height / 2,
+              s.slope,
+            ),
         ],
       );
     } finally {

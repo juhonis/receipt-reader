@@ -60,7 +60,7 @@ List<ReceiptBranchCandidate> receiptBranchCandidates(
 }
 
 final _suffixMetadata = RegExp(
-  r'^(?:Y-?TUNNUS(?::|$)|Y[-:]?\d|(?:PUH(?:ELIN)?|TEL)(?::|$))',
+  r'^(?:Y-?TUNNUS(?::|$)|Y[-:]?\d|(?:P[UÜ]H(?:ELIN)?|TEL)(?::|$))',
   caseSensitive: false,
 );
 

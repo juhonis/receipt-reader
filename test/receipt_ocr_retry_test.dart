@@ -12,6 +12,7 @@ import '../packages/receipt_parser/test/fixtures/recognition_retry.dart'
     show reading;
 import '../packages/receipt_parser/test/fixtures/curved_receipt.dart'
     show curvedReceipt;
+import '../packages/receipt_parser/test/fixtures/field_reading.dart' as fields;
 
 Future<ReceiptEvidence> pixels(int width, int height) async {
   final recorder = ui.PictureRecorder();
@@ -33,6 +34,7 @@ String native(
   OcrPage page, {
   int scale = 1,
   int left = 0,
+  int top = 0,
   int? width,
   int? height,
 }) => jsonEncode({
@@ -52,9 +54,9 @@ String native(
                 'text': w.text,
                 'box': {
                   'left': (w.box.left - left) * scale,
-                  'top': w.box.top * scale,
+                  'top': (w.box.top - top) * scale,
                   'right': (w.box.right - left) * scale,
-                  'bottom': w.box.bottom * scale,
+                  'bottom': (w.box.bottom - top) * scale,
                 },
               },
             ],
@@ -70,6 +72,43 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  test(
+    'field crop maps both offsets and keeps unrelated financial observations',
+    () async {
+      final evidence = await pixels(600, 600);
+      addTearDown(evidence.dispose);
+      final original = fields.reading();
+      final region = receiptFieldRegion(original)!;
+      var calls = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls++;
+        if (calls == 1) return native(original);
+        if (calls == 2) return native(original, scale: 2);
+        final bytes = ByteData.sublistView(call.arguments as Uint8List);
+        expect(bytes.getUint32(16), (region.right - region.left) * 2);
+        expect(bytes.getUint32(20), (region.bottom - region.top) * 2);
+        final crop = OcrPage(600, 600, [
+          OcrWord('8.18', PixelBox(470, 100, 530, 120)),
+        ]);
+        return native(
+          crop,
+          scale: 2,
+          left: region.left,
+          top: region.top,
+          width: (region.right - region.left) * 2,
+          height: (region.bottom - region.top) * 2,
+        );
+      });
+      final page = await recognizeReceipt(evidence);
+      expect(calls, 3);
+      final draft = fields.draft(page);
+      expect(draft.rows, hasLength(3));
+      expect(draft.findings, isEmpty);
+      expect(draft.rows.first.cents, BigInt.from(818));
+      expect(draft.rows[1].cents, BigInt.from(140));
+      expect(page.words.singleWhere((w) => w.text == '8.18').box.top, 100);
+    },
+  );
   test('missing cross-column alignment recovers before requesting another native read', () async {
     final evidence = await pixels(800, 600);
     addTearDown(evidence.dispose);

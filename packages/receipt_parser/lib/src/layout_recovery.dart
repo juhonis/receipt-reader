@@ -9,9 +9,86 @@ import 'receipt_syntax.dart';
 /// descriptions and prices. Values and receipt sums never select an alignment.
 /// All original words/bounds survive; only the geometric slope observations vary.
 OcrPage? recoverReceiptAlignment(OcrPage original) {
-  if (proposeLayout(original).available ||
-      original.words.any((w) => w.clippedToImage))
+  final beforeLayout = proposeLayout(original);
+  final before = beforeLayout.available
+      ? parseReceipt(
+          original,
+          itemTop: beforeLayout.itemTop!,
+          priceColumnLeft: beforeLayout.priceColumnLeft!,
+        )
+      : null;
+  if (before != null &&
+      !before.findings.any(
+        (f) => {
+          ParseIssue.invalidAmount,
+          ParseIssue.unclassifiedRow,
+          ParseIssue.wrappedNameNeedsReview,
+          ParseIssue.ambiguousGeometry,
+        }.contains(f.issue),
+      ))
     return null;
+  for (final basis in [
+    original,
+    OcrPage(
+      original.width,
+      original.height,
+      original.words,
+      baselineSlope: original.baselineSlope,
+      headerReadings: original.headerReadings,
+      alternativeDates: original.alternativeDates,
+    ),
+  ]) {
+    final candidate = _fitAlignment(basis);
+    if (candidate == null) continue;
+    final layout = proposeLayout(candidate);
+    final after = parseReceipt(
+      candidate,
+      itemTop: layout.itemTop!,
+      priceColumnLeft: layout.priceColumnLeft!,
+    );
+    if (before != null && !retainsReceiptRows(before, after)) continue;
+    return candidate;
+  }
+  return null;
+}
+
+/// Verify already readable rows by original price-word identities, including
+/// their names, kinds, quantities and rates. New rows may fill unresolved gaps.
+bool retainsReceiptRows(ReceiptDraft before, ReceiptDraft after) {
+  final x = before.date.printed, y = after.date.printed;
+  if (x != null &&
+      (y == null ||
+          x.year != y.year ||
+          x.month != y.month ||
+          x.day != y.day ||
+          (x.hour != null && x.hour != y.hour) ||
+          (x.minute != null && x.minute != y.minute)))
+    return false;
+  if (before.printedTotal != after.printedTotal) return false;
+  for (var i = 0; i < before.rows.length; i++) {
+    final price = before.rowEvidence[i]
+        .where((w) => w.box.left >= before.parseContext!.priceColumnLeft)
+        .toList();
+    final owners = [
+      for (var j = 0; j < after.rows.length; j++)
+        if (price.isNotEmpty && price.every(after.rowEvidence[j].contains)) j,
+    ];
+    if (owners.length != 1) return false;
+    final a = before.rows[i], b = after.rows[owners.single];
+    if (a.cents != b.cents || a.kind != b.kind || a.name != b.name)
+      return false;
+    if (a.quantity != null &&
+        (b.quantity == null ||
+            a.quantity!.value != b.quantity!.value ||
+            a.quantity!.scale != b.quantity!.scale ||
+            a.quantity!.unit != b.quantity!.unit ||
+            a.rateMicros != b.rateMicros))
+      return false;
+  }
+  return true;
+}
+
+OcrPage? _fitAlignment(OcrPage original) {
   final bands = ReceiptBands(original).bands;
   final footer = original.words.where((w) => receiptFooterLabel(w.text));
   final footerY = footer.isEmpty
@@ -26,6 +103,13 @@ OcrPage? recoverReceiptAlignment(OcrPage original) {
       .toList();
   if (labels.length != 1) return null;
   final label = labels.single;
+  if (original.words.any(
+    (w) =>
+        w.clippedToImage &&
+        original.baselineY(w) - w.box.height / 2 <=
+            original.baselineY(label) + label.box.height / 2,
+  ))
+    return null;
   final totals = amountCandidates(
     original.words
         .where((w) => ReceiptBands.sameLine(original, label, w))
@@ -126,6 +210,7 @@ OcrPage? recoverReceiptAlignment(OcrPage original) {
     baselineSlope: original.baselineSlope,
     lineSlopes: samples,
     headerReadings: original.headerReadings,
+    alternativeDates: original.alternativeDates,
   );
   final layout = proposeLayout(candidate);
   if (!layout.available) return null;

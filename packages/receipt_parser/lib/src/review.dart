@@ -14,7 +14,9 @@ bool canResolveFinding(
     case ParseIssue.missingTotal:
     case ParseIssue.ambiguousTotal:
     case ParseIssue.totalLabelNeedsReview:
-      return parseCents(total) != null;
+      return finding.totalEvidence == null
+          ? parseCents(total) != null
+          : parseCents(total) == finding.totalEvidence!.paymentCents;
     case ParseIssue.invalidAmount:
       return finding.scope == FindingScope.total && parseCents(total) != null;
     case ParseIssue.quantityMismatch:

@@ -80,6 +80,7 @@ class _RowFields {
   final reason = TextEditingController();
   Object? depositParent;
   Object? automaticDepositBasis;
+  bool automaticStandaloneReturn = false;
   ReceiptProductLink? product;
   String? productName;
   bool standaloneDeposit = false;
@@ -1478,6 +1479,10 @@ class _ReviewPageState extends State<ReviewPage> {
       deposit.depositParent = product;
       deposit.automaticDepositBasis = _depositBasis(deposit, product);
     }
+    for (final index in proposeStandaloneDepositReturns(draft)) {
+      _rows[index].standaloneDeposit = true;
+      _rows[index].automaticStandaloneReturn = true;
+    }
     _recommendBranch();
   }
 
@@ -1517,6 +1522,11 @@ class _ReviewPageState extends State<ReviewPage> {
     }
     _savePreparationFailed = false;
     for (final row in _rows) {
+      if (row.automaticStandaloneReturn &&
+          !canRetainStandaloneReturn(row.input)) {
+        row.automaticStandaloneReturn = false;
+        row.standaloneDeposit = false;
+      }
       if (row.automaticDepositBasis != null &&
           (row.depositParent is! _RowFields ||
               !_rows.contains(row.depositParent) ||
@@ -1663,8 +1673,12 @@ class _ReviewPageState extends State<ReviewPage> {
       ParseIssue.discountNeedsReview => s.ocrDiscountIssue,
       _ => s.ocrRowIssue,
     };
-    String findingText(ParseFinding finding) =>
-        finding.scope == FindingScope.total
+    String findingText(ParseFinding finding) => finding.totalEvidence != null
+        ? s.ocrObservedPaymentTotals(
+            finding.totalEvidence!.displayedText,
+            formatCents(finding.totalEvidence!.paymentCents),
+          )
+        : finding.scope == FindingScope.total
         ? s.ocrTotalIssue
         : issueText(finding.issue);
     final wide = MediaQuery.sizeOf(context).width >= 1000;
@@ -2164,6 +2178,25 @@ class _ReviewPageState extends State<ReviewPage> {
                           onChanged: _edit,
                         ),
                       ),
+                      if (_draft?.date.state == ReceiptDateState.ambiguous) ...[
+                        Text(s.ocrChooseObservedDate),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            for (final text in _draft!.date.sourceText)
+                              if (parseReceiptDate(text).state ==
+                                  ReceiptDateState.valid)
+                                ActionChip(
+                                  key: ValueKey('ocr-observed-date-$text'),
+                                  label: Text(text),
+                                  onPressed: () {
+                                    _date.text = text;
+                                    _edit();
+                                  },
+                                ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       KeyedSubtree(
                         key: _totalAnchor,
@@ -2528,6 +2561,8 @@ class _ReviewPageState extends State<ReviewPage> {
                                     ],
                                     onChanged: (value) {
                                       _rows[i].automaticDepositBasis = null;
+                                      _rows[i].automaticStandaloneReturn =
+                                          false;
                                       _rows[i].standaloneDeposit =
                                           value == 'standalone';
                                       _rows[i].depositParent =

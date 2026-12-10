@@ -4,6 +4,33 @@ import 'parser.dart';
 import 'receipt_syntax.dart';
 import 'review.dart';
 
+/// A complete negative deposit-return continuation names a standalone return.
+/// Neither a quantity nor a relationship is supplied from a receipt total.
+List<int> proposeStandaloneDepositReturns(ReceiptDraft draft) => [
+  for (var i = 0; i < draft.rows.length; i++)
+    if (draft.rows[i].kind == LineKind.deposit &&
+        draft.rows[i].cents.isNegative &&
+        receiptDepositReturnLabel(draft.rows[i].name) &&
+        draft.rows[i].quantityMatches == true &&
+        draft.rows[i].quantity!.unit == QuantityUnit.piece &&
+        draft.rows[i].quantity!.value.isNegative &&
+        draft.rows[i].rateMicros! > BigInt.zero &&
+        !draft.findings.any(
+          (f) => f.words.any(draft.rowEvidence[i].contains),
+        ) &&
+        !draft.rowEvidence[i].any((w) => w.clippedToImage))
+      i,
+];
+
+bool canRetainStandaloneReturn(ReviewRowInput row) =>
+    row.kind == LineKind.deposit &&
+    receiptDepositReturnLabel(row.name) &&
+    (parseCents(row.amount)?.isNegative ?? false) &&
+    row.quantityState == QuantityReviewState.matched &&
+    row.unit == QuantityUnit.piece &&
+    (parseFixed(row.quantity, 6)?.isNegative ?? false) &&
+    (parseFixed(row.rate, 6) ?? BigInt.zero) > BigInt.zero;
+
 /// A transient, source-backed proposal. It changes no financial row or identity.
 class DepositParentProposal {
   DepositParentProposal(
@@ -82,10 +109,9 @@ BigInt? _pieces(Quantity? quantity) {
 }
 
 Set<String> _containers(String name) {
-  final matches = RegExp(r'(?:^|\s)(TLK|TÖLKK[I!]|TOLKK[I!]|PULLO)(?=\s|$)')
-      .allMatches(name)
-      .map((m) => m[1] == 'PULLO' ? 'bottle' : 'can')
-      .toSet();
+  final matches = RegExp(
+    r'(?:^|\s)(TLK|TÖL\s*KK[I!]|TOL\s*KK[I!]|PULLO)(?=\s|$)',
+  ).allMatches(name).map((m) => m[1] == 'PULLO' ? 'bottle' : 'can').toSet();
   return matches;
 }
 

@@ -2,6 +2,7 @@ import 'amount_geometry.dart';
 import 'geometry.dart';
 import 'receipt_date.dart';
 import 'receipt_syntax.dart';
+import 'retail_blocks.dart';
 
 enum LayoutIssue {
   missingHeaderDate,
@@ -27,6 +28,9 @@ class LayoutProposal {
 /// Conservative single-column proposal. Never chooses boundaries by arithmetic.
 /// Requires a header date, one pre-footer total and two aligned posted amounts.
 LayoutProposal proposeLayout(OcrPage page) {
+  final retail = detectRetailBlocks(page);
+  if (retail != null)
+    return LayoutProposal(retail.itemTop, retail.priceLeft, []);
   LayoutProposal fail(LayoutIssue issue) => LayoutProposal(null, null, [issue]);
   bool sameLine(OcrWord a, OcrWord b) => ReceiptBands.sameLine(page, a, b);
   final reconstructed = ReceiptBands(page);

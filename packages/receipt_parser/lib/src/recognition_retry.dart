@@ -11,9 +11,9 @@ import 'receipt_branch.dart';
 String _text(Iterable<OcrWord> words) =>
     words.map((w) => w.text).join(' ').toUpperCase();
 bool _notice(String text) =>
-    RegExp(r'^ASIAKASOMISTAJAN(?:\s|$)').hasMatch(text);
+    RegExp(r'^AS[I1LT]AKASOMISTAJAN(?:\s|$)').hasMatch(text);
 final _quantityPrefix = RegExp(
-  r'^(?:([-\u2212]?[0-9]+(?:[,.][0-9]+)?)\s+)?(KPL|KG|L)\s+(?:[X×]\s*)?([0-9]+(?:[,.][0-9]+)?)(?:\s|$)',
+  r'^(?:([-\u2212]?[0-9]+(?:[,.][0-9]+)?)\s+)?(KPL|KG|L)\.?\s+(?:[X×]\s*)?([0-9]+(?:[,.][0-9]+)?)(?:\s|$)',
 );
 RegExpMatch? _partialQuantity(Iterable<OcrWord> words) =>
     _quantityPrefix.firstMatch(normalizedOcrAmountLiteral(_text(words)));
@@ -45,8 +45,19 @@ ReceiptDraft? _draft(OcrPage page) {
 /// by a second reading. No references, totals reconciliation or catalog are used.
 bool needsReceiptRecognitionRetry(OcrPage page) {
   final d = _draft(page);
+  if (d != null &&
+      d.branchCandidates.any(
+        (b) =>
+            _suspectBranch(b) &&
+            !d.branchCandidates.any(
+              (other) =>
+                  other.name.toUpperCase() ==
+                  b.name.toUpperCase().replaceAll('0', 'O'),
+            ),
+      ))
+    return true;
   return d != null &&
-      (d.findings.any(_retryable) || d.branchCandidates.any(_suspectBranch)) &&
+      d.findings.any(_retryable) &&
       !d.findings.any(
         (f) =>
             f.issue == ParseIssue.invalidAmount ||
@@ -298,6 +309,7 @@ OcrPage? recoverReceiptRecognition(OcrPage original, OcrPage alternate) {
           baselineSlope: original.baselineSlope,
           lineSlopes: original.lineSlopes,
           headerReadings: [...original.headerReadings, ...extraHeaders],
+          alternativeDates: original.alternativeDates,
         );
   final b = _draft(alternate);
   if (b == null ||
@@ -348,6 +360,7 @@ OcrPage? recoverReceiptRecognition(OcrPage original, OcrPage alternate) {
     baselineSlope: original.baselineSlope,
     lineSlopes: original.lineSlopes,
     headerReadings: [...original.headerReadings, ...extraHeaders],
+    alternativeDates: original.alternativeDates,
   );
   return receiptRecognitionImproves(original, recovered)
       ? recovered

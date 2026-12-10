@@ -171,6 +171,30 @@ row and no affected source is uncertain. An unsigned campaign magnitude may shar
 one explicit contextual check with its normal price; it is never auto-approved or
 converted into a negative posted charge. No reduction is deducted twice.
 
+## Bounded recovery and retail item blocks
+
+Android may reread the same pixels at 2x scale, a small unresolved-field crop,
+and a bounded text crop (at most three additional reads). A newly observed decimal
+separator may fill an invalid posted price only when all original digits/signs
+agree. Price and alignment recovery retain already readable names, prices, kinds,
+quantities, rates, date and total. Cross-column alignment recovery needs at least
+four unique source pairs, bounded slopes and complete coverage; receipt sums
+never select it.
+
+A separate structural profile supports SKU/name blocks followed by quantity,
+`@`, unit price and posted charge, an item-count marker, displayed total, card
+payment and footer date. It does not match store names or expected amounts.
+A complete parenthesized campaign-saving note is explanatory and is not deducted
+again. Unknown body text remains uncovered. Fused quantity/rate digits remain
+unresolved until a literal reread or an image-backed correction supplies them.
+
+The observed card payment supplies the proposed editable total. If the displayed
+sum differs or is unreadable, a total check retains both observations and requires
+explicit acceptance of the payment amount. This never creates a rounding row.
+The profile requires a second observed footer date: conflicting readings leave
+the date empty and offer the observed alternatives for explicit selection.
+These observations are transient; the existing saved metadata policy is unchanged.
+
 ## Printed dates and Helsinki time
 
 `draft.date` is independent of financial reconciliation. `parseReceiptDate`
@@ -188,8 +212,9 @@ Invalid clocks and Helsinki transition ambiguity retain their existing states.
 The stored candidate preserves printed year/month/day, nullable clock fields,
 day/minute/second precision, and `Europe/Helsinki`. Date-only candidates have
 no UTC instant. Header candidates are found only on reconstructed baselines
-wholly above `itemTop`. Footer/payment timestamps never provide a fallback.
-Multiple candidates remain ambiguous; malformed recognized candidates are
+wholly above `itemTop`. Footer/payment timestamps never provide a fallback in
+the header-date profile; the separate retail profile above uses its structurally
+located footer date. Multiple candidates remain ambiguous; malformed recognized candidates are
 invalid. Missing or unrecognized syntax produces a missing date for review.
 
 Timed candidates round-trip possible UTC offsets through the bundled IANA

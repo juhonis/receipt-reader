@@ -46,8 +46,12 @@ class OcrPage {
     this.baselineSlope = 0,
     Iterable<OcrLineSlope> lineSlopes = const [],
     Iterable<Iterable<OcrWord>> headerReadings = const [],
+    Iterable<Iterable<OcrWord>> alternativeDates = const [],
   }) : words = List.unmodifiable(words),
        lineSlopes = List.unmodifiable(lineSlopes),
+       alternativeDates = List.unmodifiable(
+         alternativeDates.map((r) => List<OcrWord>.unmodifiable(r)),
+       ),
        headerReadings = List.unmodifiable(
          headerReadings.map((r) => List<OcrWord>.unmodifiable(r)),
        ) {
@@ -58,6 +62,7 @@ class OcrPage {
         [
           ...this.words,
           ...this.headerReadings.expand((r) => r),
+          ...this.alternativeDates.expand((r) => r),
         ].any((w) => w.box.right > width || w.box.bottom > height)) {
       throw FormatException('Word outside image');
     }
@@ -70,6 +75,9 @@ class OcrPage {
   /// preview coordinates. They never supply financial rows or replace source
   /// words. Conflicting stored-name matches remain ambiguous.
   final List<List<OcrWord>> headerReadings;
+
+  /// Conflicting timestamp observations from actual rereads, in preview space.
+  final List<List<OcrWord>> alternativeDates;
 
   /// Robust local text-line estimate, not a receipt-row or price association.
   final double baselineSlope;

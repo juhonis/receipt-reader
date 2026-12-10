@@ -53,6 +53,13 @@ retains the original rectangle and uses its visible intersection for overlays.
 Clipped purchase/header/total evidence still needs layout review. A clipped payment
 footer after a supported total and footer marker does not reject the entire image.
 
+For supported retail item-block receipts, a conflicting footer-date reread leaves
+the date field empty and offers the observed dates as selectable chips. A displayed
+total that differs from the card payment gets a separate check showing both values.
+The proposed total uses the observed payment; compare both against the image.
+Unreadable quantity/rate text still needs correction and acceptance, even when the
+posted amount and payment already reconcile.
+
 ## Possible duplicate receipts
 
 New OCR and manually entered receipts are checked against live saved receipts
@@ -226,6 +233,11 @@ arithmetic, intervening unknown content and competing targets remain explicit.
 Price/association edits reopen a manually approved explanation.
 
 ## Deposit recommendations
+
+A complete negative `PULLOPANTTI` return with a matching negative piece quantity
+and positive unit rate can preselect standalone status. Section headings are not
+product names. Incompatible edits clear the automatic choice. A rounded cash refund
+remains separate from the posted receipt total; no balancing row is invented.
 
 A supported adjacent beverage/deposit pair now starts with its product relationship
 selected and a visible automatic-selection reminder. The user can change it or

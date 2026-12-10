@@ -125,6 +125,21 @@ Map<String, Object?> compareCapture(
                   ),
               ],
           ],
+          alternativeDates: [
+            for (final reading in capture['alternativeDates'] as List? ?? [])
+              [
+                for (final word in reading as List)
+                  OcrWord(
+                    word['text'] as String,
+                    PixelBox(
+                      (word['left'] as num).toDouble(),
+                      (word['top'] as num).toDouble(),
+                      (word['right'] as num).toDouble(),
+                      (word['bottom'] as num).toDouble(),
+                    ),
+                  ),
+              ],
+          ],
         );
   final proposal = proposeLayout(page);
   final manual = itemTop != null;
