@@ -4,6 +4,7 @@ export 'src/finance.dart';
 export 'src/geometry.dart';
 export 'src/parser.dart';
 export 'src/receipt_date.dart';
+export 'src/recognition_retry.dart';
 export 'src/receipt_branch.dart' show ReceiptBranchCandidate;
 export 'src/receipt_name.dart';
 export 'src/promotions.dart';

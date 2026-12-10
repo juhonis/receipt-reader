@@ -161,7 +161,11 @@ also supports direct parsing of a printed date string. Accepted syntax is
 dots are allowed. Calendar values and times are checked without normalization.
 Two-digit years, OCR letter substitutions, and years outside 1970..2099 are
 rejected rather than guessed. Dot-separated clocks and times on a separate
-baseline are not joined in this iteration.
+baseline are not joined by generic string discovery. The parser can associate
+one complete clock token with a date when their boxes overlap vertically and the
+clock is directly to the right within two word heights. Other words between them,
+clipped evidence, distant clocks or competing clock candidates prevent selection.
+Invalid clocks and Helsinki transition ambiguity retain their existing states.
 
 The stored candidate preserves printed year/month/day, nullable clock fields,
 day/minute/second precision, and `Europe/Helsinki`. Date-only candidates have

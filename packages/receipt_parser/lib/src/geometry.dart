@@ -18,8 +18,9 @@ class OcrWord {
   final String text;
   final PixelBox box;
 
-  /// Unmodified native coordinates when the visible box was intersected with
-  /// the image. Clipped purchase/header/total evidence remains reviewable.
+  /// Unclipped bounds in original-preview coordinates when a native rectangle
+  /// crossed the working image. Retries map these along with the visible box;
+  /// clipped purchase/header/total evidence remains reviewable.
   final ({double left, double top, double right, double bottom})? sourceBox;
   bool get clippedToImage => sourceBox != null;
 }

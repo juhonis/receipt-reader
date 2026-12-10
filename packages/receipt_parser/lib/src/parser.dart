@@ -265,10 +265,8 @@ ReceiptDraft parseReceipt(
     return parsed;
   }
 
-  final date = findReceiptDate(
-    bands
-        .where((b) => b.every((w) => w.box.bottom <= itemTop))
-        .map((b) => b.map((w) => w.text).join(' ')),
+  final date = findReceiptHeaderDate(
+    bands.where((b) => b.every((w) => w.box.bottom <= itemTop)).toList(),
   );
   final branchCandidates = receiptBranchCandidates(
     bands.where((b) => b.every((w) => w.box.bottom <= itemTop)),

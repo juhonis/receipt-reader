@@ -18,6 +18,26 @@ decoded pixels follow the same review lifetime. Captures are limited to 12 milli
 pixels and the same 20 MiB input cap. Cancel/backgrounding closes the camera.
 PDF, multiple selection and image-backed persisted drafts remain deferred.
 
+For an automatically located Android receipt with incomplete quantity or known
+loyalty-notice evidence, recognition can retry the pixels at twice their size.
+It first enlarges the complete image, then, if necessary, a horizontal text crop
+with two word heights of padding; the full vertical image is retained. Images
+whose enlargement exceeds the existing pixel/side limits are not retried. There
+are at most two retries, in memory, and cancellation waits for native completion.
+
+A retry is selected only when it reduces unresolved source work while preserving
+posted amounts, row kinds/positions, the total, known quantities/rates, existing
+deposit proposals and printed date/time fields. It cannot discard an unpriced
+unknown product or an unresolved price explanation. Every original problem region
+must still have a complete source reading or an unresolved finding.
+Clocks may become more precise only from source evidence. Candidate geometry
+warnings remain blocking. No receipt sum or expected annotation chooses a reading;
+errors/conflicts keep the original result.
+Only unresolved quantity/notice bands adopt the retry's word observations;
+readable names, prices, quantities and header words keep their original identities.
+The original preview and its slope profile remain in use. Names can still contain
+OCR errors; a reread cannot silently replace a correctly read package value.
+
 ## Limits and lifetime
 
 - Only JPEG/PNG signatures are accepted, followed by actual codec validation.

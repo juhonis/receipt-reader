@@ -2,6 +2,72 @@ import 'package:receipt_parser/receipt_parser.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test(
+    'a unique clock next to an overlapping printed date can join geometrically',
+    () {
+      OcrWord w(String t, double x, double y) =>
+          OcrWord(t, PixelBox(x, y, x + 100, y + 20));
+      final date = w('20.11.2026', 100, 30), clock = w('10:15', 210, 18);
+      for (final header in [
+        [
+          [date],
+          [clock],
+        ],
+        [
+          [date],
+          [w('K014', 0, 18), clock],
+        ],
+      ]) {
+        final result = findReceiptHeaderDate(header);
+        expect(result.printed!.hour, 10);
+        expect(result.printed!.minute, 15);
+        expect(result.state, ReceiptDateState.valid);
+      }
+      for (final clock in [
+        w('10:15', 210, 70),
+        w('10:15', 400, 18),
+        w('10:15', 0, 18),
+      ]) {
+        expect(
+          findReceiptHeaderDate([
+            [date],
+            [clock],
+          ]).printed!.precision,
+          DatePrecision.day,
+        );
+      }
+      expect(
+        findReceiptHeaderDate([
+          [date],
+          [clock],
+          [w('11:15', 212, 20)],
+        ]).state,
+        ReceiptDateState.ambiguous,
+      );
+      expect(
+        findReceiptHeaderDate([
+          [date],
+          [w('25:00', 210, 18)],
+        ]).state,
+        ReceiptDateState.invalid,
+      );
+      expect(
+        findReceiptHeaderDate([
+          [date],
+          [clock],
+          [clock],
+        ]).state,
+        ReceiptDateState.ambiguous,
+      );
+      expect(
+        findReceiptHeaderDate([
+          [date],
+          [w('TRANSACTION', 205, 18), clock],
+        ]).printed!.precision,
+        DatePrecision.day,
+      );
+    },
+  );
   test('today follows Helsinki winter/summer midnight independently of host timezone', () {
     final winter = helsinkiCalendarDate(DateTime.utc(2026, 11, 21, 22, 30));
     final summer = helsinkiCalendarDate(DateTime.utc(2026, 6, 21, 21, 30));

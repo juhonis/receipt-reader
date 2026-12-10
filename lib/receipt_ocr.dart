@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -61,19 +62,119 @@ final class ReceiptRecognition {
         if (_cancelled) task.cancel();
         return await task.result;
       }
-      final json = await const MethodChannel('receipt_reader/ocr')
-          .invokeMethod<String>('recognize', input);
-      if (_cancelled) throw const FormatException('Recognition cancelled');
-      final page = OcrPage.fromJson(
-        jsonDecode(json!) as Map<String, dynamic>,
-        clipToImage: true,
+      final page = await _androidPage(input, image.width, image.height);
+      // Retry only already located receipts with incomplete quantity/boilerplate
+      // evidence. Preserve the first reading on failure or conflicting facts.
+      if (!needsReceiptRecognitionRetry(page) ||
+          image.width * 2 > 12000 ||
+          image.height * 2 > 12000 ||
+          image.width * image.height * 4 > 24000000) {
+        return page;
+      }
+      final heights = page.words.map((w) => w.box.height).toList()..sort();
+      final margin = heights[heights.length ~/ 2] * 2;
+      final left = math.max(
+        0,
+        (page.words.map((w) => w.box.left).reduce(math.min) - margin).floor(),
       );
-      if (page.width != image.width || page.height != image.height) {
-        throw const FormatException('OCR image dimensions differ');
+      final right = math.min(
+        page.width,
+        (page.words.map((w) => w.box.right).reduce(math.max) + margin).ceil(),
+      );
+      for (final bounds in [
+        (0, image.width),
+        if (right - left < image.width * .9) (left, right),
+      ]) {
+        try {
+          final candidate = await _enlargedReading(image, bounds.$1, bounds.$2);
+          final recovered = recoverReceiptRecognition(page, candidate);
+          if (recovered != null) return recovered;
+        } on Exception {
+          if (_cancelled) rethrow;
+          // A failed retry must not discard the valid original recognition.
+        }
       }
       return page;
     } finally {
       image.dispose();
+    }
+  }
+
+  Future<OcrPage> _androidPage(Uint8List input, int width, int height) async {
+    final json = await const MethodChannel('receipt_reader/ocr')
+        .invokeMethod<String>('recognize', input);
+    if (_cancelled) throw const FormatException('Recognition cancelled');
+    final page = OcrPage.fromJson(
+      jsonDecode(json!) as Map<String, dynamic>,
+      clipToImage: true,
+    );
+    if (page.width != width || page.height != height) {
+      throw const FormatException('OCR image dimensions differ');
+    }
+    return page;
+  }
+
+  Future<OcrPage> _enlargedReading(ui.Image source, int left, int right) async {
+    if (_cancelled) throw const FormatException('Recognition cancelled');
+    final recorder = ui.PictureRecorder();
+    ui.Canvas(recorder).drawImageRect(
+      source,
+      ui.Rect.fromLTRB(
+        left.toDouble(),
+        0,
+        right.toDouble(),
+        source.height.toDouble(),
+      ),
+      ui.Rect.fromLTWH(0, 0, (right - left) * 2.0, source.height * 2.0),
+      ui.Paint()..filterQuality = ui.FilterQuality.high,
+    );
+    final picture = recorder.endRecording();
+    ui.Image? enlarged;
+    try {
+      enlarged = await picture.toImage((right - left) * 2, source.height * 2);
+      if (_cancelled) throw const FormatException('Recognition cancelled');
+      final bytes = await enlarged.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes == null) throw const FormatException('Recognition unavailable');
+      final page = await _androidPage(
+        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+        enlarged.width,
+        enlarged.height,
+      );
+      // Uniform scaling preserves slope. Local samples use the image centre as
+      // their horizontal origin, so translating a crop also shifts that origin.
+      final offset = left + page.width / 4 - source.width / 2;
+      return OcrPage(
+        source.width,
+        source.height,
+        [
+          for (final w in page.words)
+            OcrWord(
+              w.text,
+              PixelBox(
+                left + w.box.left / 2,
+                w.box.top / 2,
+                left + w.box.right / 2,
+                w.box.bottom / 2,
+              ),
+              sourceBox: w.sourceBox == null
+                  ? null
+                  : (
+                      left: left + w.sourceBox!.left / 2,
+                      top: w.sourceBox!.top / 2,
+                      right: left + w.sourceBox!.right / 2,
+                      bottom: w.sourceBox!.bottom / 2,
+                    ),
+            ),
+        ],
+        baselineSlope: page.baselineSlope,
+        lineSlopes: [
+          for (final s in page.lineSlopes)
+            OcrLineSlope(s.y / 2 - s.slope * offset, s.height / 2, s.slope),
+        ],
+      );
+    } finally {
+      enlarged?.dispose();
+      picture.dispose();
     }
   }
 }
