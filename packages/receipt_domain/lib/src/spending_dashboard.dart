@@ -338,6 +338,8 @@ final class SpendingDashboardBuilder {
 final class ShoppingSummary {
   const ShoppingSummary({
     required this.days,
+    required this.daySpan,
+    required this.weekdays,
     required this.largest,
     required this.largestDay,
     required this.median,
@@ -350,6 +352,8 @@ final class ShoppingSummary {
   });
 
   final int days;
+  final int daySpan;
+  final Map<int, BigInt> weekdays;
   final BigInt? largest, median;
   final int? largestDay;
   final BigInt itemDiscounts,
@@ -362,6 +366,7 @@ final class ShoppingSummary {
 
 final class _ShoppingBuilder {
   final _days = <int>{};
+  final _weekdays = <int, BigInt>{};
   final _previous = <int, BigInt>{};
   Map<BigInt, int>? _prices = {};
   BigInt? _largest;
@@ -379,6 +384,8 @@ final class _ShoppingBuilder {
   void add(ReceiptSnapshot receipt, int day) {
     _days.add(day);
     final total = receipt.totalCents;
+    final weekday = (day + 3) % 7 + 1;
+    _weekdays[weekday] = (_weekdays[weekday] ?? BigInt.zero) + total;
     if (_largest == null ||
         total > _largest! ||
         (total == _largest && day < _largestDay!)) {
@@ -429,6 +436,8 @@ final class _ShoppingBuilder {
 
   ShoppingSummary build() => ShoppingSummary(
     days: _days.length,
+    daySpan: _days.isEmpty ? 0 : _days.reduce(max) - _days.reduce(min),
+    weekdays: Map.unmodifiable(_weekdays),
     largest: _largest,
     largestDay: _largestDay,
     median: _median(),

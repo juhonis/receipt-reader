@@ -23,6 +23,7 @@ import 'spending_breakdown_view.dart';
 import 'dashboard_summary_card.dart';
 import 'dashboard_help.dart';
 import 'mobile_spending_chart.dart';
+import 'shopping_insights.dart';
 
 class SpendingDashboardPage extends StatefulWidget {
   const SpendingDashboardPage({
@@ -548,6 +549,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
                 ),
                 if (_phone && totals.receiptCount > 0)
                   MobileSpendingChart(data: data, onPeriod: _receipts),
+                SpendingChanges(data: data, onPeriod: _receipts),
                 SpendingBreakdownView(
                   data: data,
                   onUnlinked: () => _receipts(period, unlinkedOnly: true),
@@ -661,6 +663,11 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
                       ),
                     ],
                   ),
+                ShoppingDetails(
+                  data: data,
+                  onDay: _receipts,
+                  onBranch: (branch) => _receipts(period, forBranch: branch),
+                ),
                 ExpansionTile(
                   key: const Key('dashboard-period-details'),
                   title: Text(s.dashboardExactPeriods),

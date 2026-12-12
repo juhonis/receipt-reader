@@ -6,6 +6,29 @@ import 'product_rankings_test.dart' show open, tap;
 import 'support/ranking_store.dart';
 
 void main() {
+  testWidgets(
+    'shopping comparisons use matched dates and details include recorded returns',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = RankingStore();
+      await store.seed([(null, 1000)], date: '1.11.2026');
+      await store.seed([(null, -250)], date: '2.11.2026');
+      await store.seed([(null, 200)], date: '2.10.2026');
+      await store.seed([(null, 500)], date: '22.10.2026');
+      await open(tester, store);
+      expect(find.textContaining('Kuitteja: 1 → 2'), findsOneWidget);
+      await tap(tester, 'shopping-details');
+      expect(find.text('3,75 €'), findsWidgets);
+      expect(find.text('1,0'), findsOneWidget);
+      await tap(tester, 'shopping-components');
+      expect(find.text('-2,50 €'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('phone starts with store bars and opens missing product links', (
     tester,
   ) async {
