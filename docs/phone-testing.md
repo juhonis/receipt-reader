@@ -1,6 +1,6 @@
 # Testing on a real Android phone
 
-Use the permanently signed **0.2.0-alpha.16+17** APK and successive GitHub
+Use the permanently signed **0.2.0-alpha.17+18** APK and successive GitHub
 pre-releases for retained phone data. Follow [releases](releases.md) for artifact
 identity, signing and distribution; use [development checks](testing.md) for
 emulator/integration harnesses.

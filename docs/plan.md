@@ -1,6 +1,6 @@
 # Project plan
 
-Updated December 10, 2026. The goal is a dependable personal-use alpha on a real
+Updated December 12, 2026. The goal is a dependable personal-use alpha on a real
 Android phone and Windows, distributed through versioned GitHub Releases.
 [Documentation](README.md) · [Architecture](architecture.md) · [Release procedure](releases.md)
 
@@ -14,7 +14,7 @@ Android phone and Windows, distributed through versioned GitHub Releases.
 
 ## Current baseline
 
-The checkout prepares alpha.16 (`0.2.0-alpha.16+17`); [release notes](release-notes.md)
+The checkout prepares alpha.17 (`0.2.0-alpha.17+18`); [release notes](release-notes.md)
 describe that candidate and its recorded validation. This is not a claim that its
 exact artifacts have passed phone/second-PC acceptance or been publicly published.
 
@@ -36,7 +36,7 @@ or successful shared-parser replay do not establish native recognition accuracy.
 
 ## Next: exact-artifact phone and PC acceptance
 
-1. Test alpha.16 on the OnePlus Nord 2T, including an upgrade from the prior alpha
+1. Test alpha.17 on the OnePlus Nord 2T, including an upgrade from the prior alpha
    without losing receipts/catalog data. Exercise automatic receipt preparation,
    deposit returns, retail item blocks, fresh photos, source comparison, save/reopen,
    correction and readable charts.

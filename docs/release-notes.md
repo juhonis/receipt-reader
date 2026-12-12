@@ -1,39 +1,31 @@
-# v0.2.0-alpha.16
+# v0.2.0-alpha.17
 
-Improves automatic receipt preparation and removes avoidable review steps. This is
-Android build **17**, using the existing permanent signing identity.
+This update improves camera capture, receipt review and spending analysis on
+phones. Android build **18** uses the existing permanent signing identity.
 Keep an independent encrypted backup before upgrading a retained installation.
 
-- Recover supported row alignment on incomplete or previously unsupported photos.
-  Android can make bounded in-memory rereads to recover unresolved fields while
-  preserving already readable amounts, quantities and source evidence.
-- Recognize additional complete receipt-label and unit-notation variants, and
-  handle supported signed promotion explanations without another confirmation.
-  Unsigned or ambiguous promotions still require review; savings are not deducted
-  twice.
-- Recognize complete negative deposit returns and preselect standalone status when
-  their printed quantity and rate agree. Incompatible edits clear that choice.
-- Support retail receipts with item-code/quantity blocks, footer dates and separate
-  card-payment totals. Conflicting date readings offer explicit choices. Unreadable
-  quantities and differing displayed/payment totals remain separate review work;
-  missing values and balancing rows are never invented.
+- Capture in portrait with framing guides, tap to focus on supported devices
+  and retake photos when the app flags possible quality issues.
+- Recover more layouts automatically, including single-item receipts and split
+  dates or totals. If manual boundaries are needed, zoom and tap to place them.
+- Compare potential duplicates before finishing review. Expand rows to inspect
+  details and use the persistent check/save action. The final duplicate check
+  still runs when saving.
+- Explore spending in Seuranta with pinned controls, an interactive timeline,
+  cumulative comparisons and ranked breakdowns. Review shopping habits,
+  discounts, deposits and returns. Open Kulutus from Seuranta for the full range.
 
-Recorded local validation passes 363 app, 211 parser, 130 domain and 285 storage
-tests, with clean analysis. All 26 unchanged private photos were freshly recognized
-offline in an optimized Android build and replayed through the shared review UI.
-All produce drafts; 24 are ready for final approval without corrections. The other
-two require an unsigned-promotion confirmation or retail date/quantity/total
-review. All 25 S-market financial/date/quantity/deposit references match; retail
-observations are checked separately. Originals and retained app data were preserved.
-Save readiness does not promise character-perfect product names or package text.
+All 30 private test photos produced drafts during development. Check names,
+quantities and totals against the original before saving. Physical phone capture
+and upgrades with the exact release artifacts still need verification.
 
 Recognition engines, dependency pins, SQLite schema **10**, sync protocol **2** and
 inner backups up to **7** are unchanged. Retain a compatible app for recovery;
 sync does not replace a backup. See the
-[sync setup guide](https://github.com/juhonis/receipt-reader/blob/v0.2.0-alpha.16/docs/lan-sync.md).
+[sync setup guide](https://github.com/juhonis/receipt-reader/blob/v0.2.0-alpha.17/docs/lan-sync.md).
 PDF/multi-image import and in-app update checking remain unavailable.
 
-Test the exact signed APK as an upgrade from alpha.15: check existing data, then
+Test the exact signed APK as an upgrade from alpha.16: check existing data, then
 capture/import, compare source values, approve, save and reopen. Phone acceptance
 of this candidate remains pending. Difficult Windows photos can still lose digits
 or fail layout recognition. Windows executables remain unsigned; extract the
