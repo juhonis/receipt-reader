@@ -20,6 +20,7 @@ class SpendingBreakdownView extends StatelessWidget {
     required this.onBranch,
     this.onAllProducts,
     this.onCategory,
+    this.onUnlinked,
   });
   final SpendingDashboard data;
   final SpendingBreakdownMode mode;
@@ -27,6 +28,7 @@ class SpendingBreakdownView extends StatelessWidget {
   final ValueChanged<ProductSpending>? onProduct;
   final ValueChanged<ReceiptBranch> onBranch;
   final VoidCallback? onAllProducts;
+  final VoidCallback? onUnlinked;
   final ValueChanged<ReceiptCategory>? onCategory;
   @override
   Widget build(BuildContext context) {
@@ -246,6 +248,20 @@ class SpendingBreakdownView extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
+            if (byProduct && data.products.productRows > 0) ...[
+              Text(
+                s.dashboardLinks(
+                  data.products.linkedRows,
+                  data.products.productRows,
+                ),
+              ),
+              if (data.products.linkedRows < data.products.productRows)
+                TextButton(
+                  key: const Key('dashboard-unlinked'),
+                  onPressed: onUnlinked,
+                  child: Text(s.dashboardUnlinkedReceipts),
+                ),
+            ],
             if (limited)
               Text(
                 s.productRankingLimit,

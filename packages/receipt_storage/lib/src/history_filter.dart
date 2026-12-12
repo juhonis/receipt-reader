@@ -10,6 +10,7 @@ final class HistoryFilter {
     this.minTotalCents,
     this.maxTotalCents,
     this.category,
+    this.unlinkedOnly = false,
     this.query = '',
   }) {
     for (final date in [fromDate, throughDate]) {
@@ -36,6 +37,7 @@ final class HistoryFilter {
   final StoredReceiptDate? fromDate, throughDate;
   final BigInt? minTotalCents, maxTotalCents;
   final ReceiptCategory? category;
+  final bool unlinkedOnly;
   final String query;
 
   HistoryFilter withQuery(String value) => HistoryFilter(
@@ -45,6 +47,7 @@ final class HistoryFilter {
     minTotalCents: minTotalCents,
     maxTotalCents: maxTotalCents,
     category: category,
+    unlinkedOnly: unlinkedOnly,
     query: value,
   );
 
@@ -55,6 +58,7 @@ final class HistoryFilter {
       minTotalCents == null &&
       maxTotalCents == null &&
       category == null &&
+      !unlinkedOnly &&
       query.trim().isEmpty;
 
   static int _day(StoredReceiptDate date) =>

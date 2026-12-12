@@ -187,13 +187,14 @@ final class ReceiptRepository {
         ? ''
         : 'WHERE ${conditions.join(' AND ')} ';
     final query = TextSearchQuery(filter?.query ?? '');
-    if (filter?.category != null || !query.isEmpty) {
+    if (filter?.category != null || filter?.unlinkedOnly == true || !query.isEmpty) {
       return _guard(
         () => _db.transaction(
           () => _filteredHistory(
             where,
             args,
             filter?.category,
+            filter?.unlinkedOnly ?? false,
             query,
             limit,
             offset,

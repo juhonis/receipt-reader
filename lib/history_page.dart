@@ -103,6 +103,7 @@ class _HistoryPageState extends State<HistoryPage> {
   String _filterSummary(AppLocalizations s) {
     final filter = _selection!.filter;
     return [
+      if (filter.unlinkedOnly) s.dashboardUnlinkedReceipts,
       if (filter.category != null)
         '${s.productCategory}: ${categoryLabel(s, filter.category!)}',
       if (filter.branchId != null)

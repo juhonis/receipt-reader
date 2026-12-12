@@ -190,6 +190,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
     SpendingPeriod period, {
     ReceiptBranch? forBranch,
     ReceiptCategory? category,
+    bool unlinkedOnly = false,
   }) async {
     final selectedBranch = forBranch ?? _branch;
     await Navigator.of(context).push<void>(
@@ -200,6 +201,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
             HistoryFilter(
               branchId: selectedBranch?.id,
               category: category,
+              unlinkedOnly: unlinkedOnly,
               fromDate: purchaseCalendarDate(period.firstDay),
               throughDate: purchaseCalendarDate(period.lastDay),
             ),
@@ -524,6 +526,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
                   MobileSpendingChart(data: data, onPeriod: _receipts),
                 SpendingBreakdownView(
                   data: data,
+                  onUnlinked: () => _receipts(period, unlinkedOnly: true),
                   mode: _breakdown,
                   onMode: (value) => setState(() => _breakdown = value),
                   onProduct:
@@ -638,6 +641,9 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
                       ),
                     ),
                     ListTile(
+                      onTap: totals.unlinkedReceipts > 0
+                          ? () => _receipts(period, unlinkedOnly: true)
+                          : null,
                       title: Text(
                         '${s.spendingUnlinked}: ${totals.unlinkedReceipts}',
                       ),
