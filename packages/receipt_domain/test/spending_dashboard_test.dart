@@ -40,6 +40,23 @@ ReceiptSnapshot receipt(String date, int cents, {ReceiptBranch? branch}) =>
     );
 
 void main() {
+  test('shopping stats count distinct days and keep previous month gaps', () {
+    final builder = SpendingDashboardBuilder(query('1.11.2026'))
+      ..add(receipt('1.11.2026', -101))
+      ..add(receipt('1.11.2026', 100))
+      ..add(receipt('2.11.2026', 201))
+      ..add(receipt('3.11.2026', 501))
+      ..add(receipt('2.10.2026', 100))
+      ..add(receipt('2.10.2026', -100))
+      ..add(receipt('30.10.2026', 900));
+    final stats = builder.build().shopping;
+    expect(stats.days, 3);
+    expect(stats.median, BigInt.from(151));
+    expect(stats.largest, BigInt.from(501));
+    expect(stats.largestDay, purchaseCalendarDay(day('3.11.2026')));
+    expect(stats.returns, BigInt.from(-101));
+    expect(stats.previousMonth, {1: BigInt.zero});
+  });
   test('Monday weeks cross year and DST boundaries without UTC shifts', () {
     final year = query('1.1.2026', unit: SpendingPeriodUnit.week);
     expect(range(year.selected), ('29.12.2025', '4.1.2026'));
