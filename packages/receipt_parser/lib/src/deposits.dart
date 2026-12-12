@@ -188,7 +188,7 @@ bool _supportedPair(FinancialRow product, FinancialRow deposit) {
           receiptDepositDenomination(depositName) == null) ||
       RegExp(r'PALAUTUS|ERILLINEN').hasMatch(depositName) ||
       !RegExp(
-        r'JUOM|(?:^|[\s-])(?:ENERGIAJUONA|COLA|DRINK|WATER|SODA|BEER|OLUT|SIIDERI|MEHU|LIMU|VESI|TONIC)(?:$|[\s-])',
+        r'JUOM|(?:^|[\s-])(?:ENERGIAJUO[NH]A|COLA|DRINK|WATER|SODA|BEER|OLUT|SIIDERI|MEHU|LIMU|VESI|TONIC)(?:$|[\s-])',
       ).hasMatch(productName))
     return false;
   final containers = _containers(productName);

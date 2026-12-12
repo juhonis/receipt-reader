@@ -94,7 +94,16 @@ void main() {
       isNot(contains(1)),
     );
     expect(draft.rows.first.name, 'TEST ENERGIAJUONA 0,25L TLK');
+    final alternate = depositDraft(
+      depositReceipt(product: 'TEST ENERGIAJUOHA 0,25L TLK'),
+    );
+    expect(
+      proposeDepositParents(alternate).map((pair) => pair.depositIndex),
+      contains(1),
+    );
     for (final name in [
+      'TEST ENERGIAJUOHA 0,25L',
+      'TEST ENERGIAJUOHALAATIKKO 0,25L TLK',
       'TEST ENERGIAJUONA 0,25L',
       'TEST ENERGIAJUONALAATIKKO 0,25L TLK',
     ]) {

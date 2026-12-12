@@ -12,7 +12,7 @@ import '../packages/receipt_parser/test/fixtures/deposit_receipt.dart';
 import '../packages/receipt_parser/test/fixtures/drifting_prices.dart';
 import 'support/fake_store.dart';
 import 'support/legacy_review_draft.dart';
-import 'ocr_review_guidance_test.dart' show reveal;
+import 'ocr_review_guidance_test.dart' show reveal, tap;
 
 Future<FakeStore> _open(
   WidgetTester tester, {
@@ -86,6 +86,9 @@ Finder _deposit(int index) => find.byWidgetPredicate(
 );
 
 Future<Object?> _parent(WidgetTester tester, int index) async {
+  if (tester.view.physicalSize.width / tester.view.devicePixelRatio < 600) {
+    await tap(tester, 'expand-row-$index');
+  }
   await reveal(tester, 'quantity-panel-$index');
   await tester.ensureVisible(_deposit(index));
   await tester.pumpAndSettle();
@@ -205,6 +208,7 @@ void main() {
       await tester.pumpAndSettle();
       await reveal(tester, 'problem-progress');
       expect(find.text('Käsitelty 1/1'), findsOneWidget);
+      await tap(tester, 'expand-row-4');
       await reveal(tester, 'row-name-4');
       await tester.enterText(
         find.byKey(const Key('row-name-4')),

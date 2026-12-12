@@ -1,5 +1,6 @@
 import 'amount_geometry.dart';
 import 'geometry.dart';
+import 'receipt_anchors.dart';
 import 'receipt_date.dart';
 import 'receipt_syntax.dart';
 import 'retail_blocks.dart';
@@ -26,14 +27,14 @@ class LayoutProposal {
 }
 
 /// Conservative single-column proposal. Never chooses boundaries by arithmetic.
-/// Requires a header date, one pre-footer total and two aligned posted amounts.
+/// A complete customer notice can anchor the item section without supplying a date.
 LayoutProposal proposeLayout(OcrPage page) {
   final retail = detectRetailBlocks(page);
   if (retail != null)
     return LayoutProposal(retail.itemTop, retail.priceLeft, []);
   LayoutProposal fail(LayoutIssue issue) => LayoutProposal(null, null, [issue]);
   bool sameLine(OcrWord a, OcrWord b) => ReceiptBands.sameLine(page, a, b);
-  final reconstructed = ReceiptBands(page);
+  final reconstructed = receiptAnchorBands(page);
   final footers = page.words.where((w) => receiptFooterLabel(w.text)).toList();
   final footerY = footers.isEmpty
       ? double.infinity
@@ -54,15 +55,16 @@ LayoutProposal proposeLayout(OcrPage page) {
   )) {
     return fail(LayoutIssue.ambiguousColumn);
   }
-  final totalAmounts = amountCandidates(
-    page.words.where((w) => sameLine(label, w)).toList(),
-  ).where((w) => w.box.left > label.box.right).toList();
+  final totalLine = reconstructed.bands.singleWhere(
+    (line) => line.contains(label),
+  );
+  final totalAmounts = amountCandidates(totalLine)
+      .where((w) => w.box.left > label.box.right)
+      .toList();
   if (totalAmounts.length != 1) return fail(LayoutIssue.ambiguousTotal);
   final totalAmount = totalAmounts.single;
   final labelWords =
-      page.words
-          .where((w) => sameLine(label, w) && w.box.left < totalAmount.box.left)
-          .toList()
+      totalLine.where((w) => w.box.left < totalAmount.box.left).toList()
         ..sort((a, b) => a.box.left.compareTo(b.box.left));
   if (receiptTotalLabel(labelWords.map((w) => w.text).join(' ')) == null) {
     return fail(LayoutIssue.ambiguousTotal);
@@ -84,8 +86,22 @@ LayoutProposal proposeLayout(OcrPage page) {
             null,
       )
       .toList();
-  if (dates.length != 1) return fail(LayoutIssue.missingHeaderDate);
-  final date = dates.single.first;
+  final anchors = dates.isNotEmpty
+      ? dates
+      : headerLines
+            .where(
+              (line) =>
+                  receiptHeaderNotice(line.map((word) => word.text).join(' ')),
+            )
+            .toList();
+  if (anchors.length != 1) return fail(LayoutIssue.missingHeaderDate);
+  final anchor = anchors.single.first;
+  if (dates.isEmpty &&
+      headerLines
+          .takeWhile((line) => line != anchors.single)
+          .any((line) => amountCandidates(line).isNotEmpty)) {
+    return fail(LayoutIssue.missingHeaderDate);
+  }
   final tolerance = totalAmount.box.height;
   final lineAmounts = headerLines.map(amountCandidates).toList();
   final amounts = lineAmounts.expand((line) => line).toList();
@@ -99,7 +115,7 @@ LayoutProposal proposeLayout(OcrPage page) {
       final edgeTolerance = word.box.height < rightAnchor.box.height
           ? word.box.height
           : rightAnchor.box.height;
-      return page.baselineY(word) > page.baselineY(date) &&
+      return page.baselineY(word) > page.baselineY(anchor) &&
           page.baselineY(word) < page.baselineY(label) &&
           (word.box.right - rightAnchor.box.right).abs() <= edgeTolerance;
     }).toList();
@@ -109,7 +125,23 @@ LayoutProposal proposeLayout(OcrPage page) {
     rightAnchor = aligned.single;
   }
   candidates.sort((a, b) => page.baselineY(a).compareTo(page.baselineY(b)));
-  if (candidates.length < 2) return fail(LayoutIssue.insufficientRows);
+  if (candidates.isEmpty ||
+      (candidates.length == 1 &&
+          (dates.isEmpty ||
+              amounts.length != 1 ||
+              headerLines
+                      .where(
+                        (line) =>
+                            page.baselineY(line.first) >
+                                page.baselineY(anchor) &&
+                            !receiptHeaderNotice(
+                              line.map((word) => word.text).join(' '),
+                            ),
+                      )
+                      .length !=
+                  1))) {
+    return fail(LayoutIssue.insufficientRows);
+  }
   for (var i = 1; i < candidates.length; i++) {
     if (sameLine(candidates[i - 1], candidates[i]))
       return fail(LayoutIssue.ambiguousColumn);
@@ -154,9 +186,11 @@ LayoutProposal proposeLayout(OcrPage page) {
   // Preserve unpriced lines before the first recognized price for review.
   final top =
       page.words
-          .where((w) => sameLine(w, date))
-          .map((w) => w.box.bottom)
-          .reduce((a, b) => a > b ? a : b) +
+          .where(
+            (word) => anchors.single.contains(word) || sameLine(word, anchor),
+          )
+          .map((word) => word.box.bottom)
+          .reduce((first, second) => first > second ? first : second) +
       1;
   if (firstLine.any((w) => w.box.top <= top))
     return fail(LayoutIssue.ambiguousColumn);

@@ -31,13 +31,13 @@ bool receiptFooterLabel(String text) =>
     RegExp(
       r'^(ALV|VEROTON|VISA|MASTERCARD|KÄTEINEN|MAKSETTU|PANKKIKORTTI|VAIHTORAHA|BONUSTA|JÄSENNUMERO|TID)(?:\s|:|$)',
     ).hasMatch(text.trim().toUpperCase()) ||
-    RegExp(r'^5ONUSTA\s+KERRYTT[ÄA]{1,2}V[ÄA]T\s+OSTOT(?:\s|$)')
+    RegExp(r'^[5S]ONUSTA\s+KERRYTT[ÄA]{1,2}V[ÄA]T\s+OSTOT(?:\s|$)')
         .hasMatch(text.trim().toUpperCase());
 
 /// A complete printed boilerplate notice, not a fuzzy product-name classifier.
 /// The parser additionally requires a leading position after a printed date.
 bool receiptHeaderNotice(String text) =>
-    RegExp(r'^AS[I1LT]AKASOM[I1L]STAJANEDUTONHUOMIO[I1L]TU\.?$')
+    RegExp(r'^AS[I1LT]AKASOM[I1L]STAJANEDUTONHUO[MN]IO[I1L]TU\.?$')
         .hasMatch(text.trim().toUpperCase().replaceAll(RegExp(r'\s+'), ''));
 
 /// A denomination in a complete deposit label, never a second posted charge.

@@ -83,7 +83,6 @@ void main() {
       messenger.setMockMethodCallHandler(channel, (call) async {
         calls++;
         if (calls == 1) return native(original);
-        if (calls == 2) return native(original, scale: 2);
         final bytes = ByteData.sublistView(call.arguments as Uint8List);
         expect(bytes.getUint32(16), (region.right - region.left) * 2);
         expect(bytes.getUint32(20), (region.bottom - region.top) * 2);
@@ -100,7 +99,7 @@ void main() {
         );
       });
       final page = await recognizeReceipt(evidence);
-      expect(calls, 3);
+      expect(calls, 2);
       final draft = fields.draft(page);
       expect(draft.rows, hasLength(3));
       expect(draft.findings, isEmpty);

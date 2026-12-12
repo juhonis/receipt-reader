@@ -6,7 +6,9 @@ String receiptItemName(String text) =>
 /// Bounded glyph repair for complete, known Finnish words. This is not accent
 /// folding, an encoding conversion, a product matcher or numeric correction.
 String cleanOcrReceiptName(String text) {
-  final name = receiptItemName(text);
+  final name = receiptItemName(text)
+      .replaceAll(RegExp(r'\bRUOKASO0DA\b'), 'RUOKASOODA')
+      .replaceAll(RegExp(r'\bVAKIVIINAETIKKA\b'), 'VÄKIVIINAETIKKA');
   const words = {
     'NENÄLIINA',
     'SILKINPEHMEÄ',

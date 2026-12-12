@@ -1,6 +1,7 @@
 import 'finance.dart';
 import 'amount_geometry.dart';
 import 'geometry.dart';
+import 'receipt_anchors.dart';
 import 'receipt_date.dart';
 import 'receipt_branch.dart';
 import 'receipt_syntax.dart';
@@ -239,7 +240,7 @@ ReceiptDraft parseReceipt(
       report(ParseIssue.ambiguousGeometry, geometryKind: kind);
     }
   }
-  final reconstructed = ReceiptBands(page);
+  final reconstructed = receiptAnchorBands(page);
   final bands = reconstructed.bands;
   for (final words in reconstructed.ambiguous) {
     activeWords = words;
@@ -443,7 +444,14 @@ ReceiptDraft parseReceipt(
               .replaceAll(RegExp(r'(?<=[,.])\s+(?=[0-9])'), '')
               .replaceAll(RegExp(r'(?<=[0-9])\s+(?=[,.])'), '')
         : unitText;
-    final quantity = quantityPattern.firstMatch(quantityText);
+    final pieceText =
+        RegExp(
+          r'^\d+\s+KPL\s+\d+[,.]\d+\s+(?:€/XPL|CKPL)$',
+          caseSensitive: false,
+        ).hasMatch(quantityText)
+        ? quantityText.replaceFirst(RegExp(r'\S+$'), '€/KPL')
+        : quantityText;
+    final quantity = quantityPattern.firstMatch(pieceText);
     if (quantity != null) {
       final value = parseFixed(quantity[1]!, 6);
       final rate = parseFixed(quantity[3]!, 6);
@@ -474,7 +482,7 @@ ReceiptDraft parseReceipt(
         rowEvidence.last.addAll(band);
         activeRow = rows.length - 1;
         activeWords = rowEvidence.last;
-        if (quantityText != fullText ||
+        if (pieceText != fullText ||
             RegExp(
               r'\sE/(?:KG|KPL|L)\.?$',
               caseSensitive: false,

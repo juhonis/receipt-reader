@@ -68,6 +68,51 @@ OcrPage _copy(
   alternativeDates: dates ?? p.alternativeDates,
 );
 
+bool needsLayoutRetry(OcrPage page) {
+  if (page.words.isEmpty || page.words.any((word) => word.clippedToImage))
+    return false;
+  final issues = proposeLayout(page).issues;
+  return issues.contains(LayoutIssue.ambiguousTotal) ||
+      issues.contains(LayoutIssue.missingHeaderDate) ||
+      issues.contains(LayoutIssue.insufficientRows);
+}
+
+OcrPage? recoverLayoutReading(OcrPage original, OcrPage alternate) {
+  if (original.width != alternate.width ||
+      original.height != alternate.height ||
+      !needsLayoutRetry(original))
+    return null;
+  final observed = _draft(alternate);
+  if (observed == null) return null;
+  final candidate = OcrPage(
+    original.width,
+    original.height,
+    original.words,
+    baselineSlope: alternate.baselineSlope,
+    lineSlopes: alternate.lineSlopes,
+    headerReadings: original.headerReadings,
+    alternativeDates: original.alternativeDates,
+  );
+  final draft = _draft(candidate);
+  if (draft == null ||
+      draft.evidenceCoverage?.complete != true ||
+      draft.findings.any(
+        (finding) => finding.issue == ParseIssue.ambiguousGeometry,
+      ))
+    return null;
+  if (draft.printedTotal == null ||
+      draft.printedTotal != observed.printedTotal ||
+      draft.rows.length != observed.rows.length)
+    return null;
+  for (final (index, row) in draft.rows.indexed) {
+    if (row.cents != observed.rows[index].cents ||
+        row.kind != observed.rows[index].kind ||
+        !_near(draft.rowEvidence[index], observed.rowEvidence[index]))
+      return null;
+  }
+  return candidate;
+}
+
 bool needsReceiptFieldRetry(OcrPage page) {
   final retail = detectRetailBlocks(page);
   final d = _draft(page);

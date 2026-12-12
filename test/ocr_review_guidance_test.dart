@@ -132,6 +132,41 @@ Future<void> guidedReview(WidgetTester t) async {
 
 void main() {
   testWidgets(
+    'phone jumps to a blocker, expands products and saves from the bottom',
+    (tester) async {
+      final store = FreshStore();
+      await open(tester, store);
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('ocr-mobile-summary')), findsOneWidget);
+      expect(find.byKey(const Key('receipt-evidence')), findsNothing);
+      await tester.tap(find.byKey(const Key('ocr-next-check')));
+      await tester.pumpAndSettle();
+      await reveal(tester, 'branch');
+      await tester.enterText(find.byKey(const Key('branch')), 'TEST STORE');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('ocr-save')).hitTestable(), findsOneWidget);
+      await reveal(tester, 'total');
+      await tester.ensureVisible(find.text('MILK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('MILK'));
+      await tester.pumpAndSettle();
+      await reveal(tester, 'row-amount-0');
+      await tester.enterText(find.byKey(const Key('row-amount-0')), '2,01');
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('ocr-next-check')).hitTestable(),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byKey(const Key('row-amount-0')), '2,00');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('ocr-save')));
+      await tester.pumpAndSettle();
+      expect(store.saved.single.document.snapshot.totalCents, BigInt.from(500));
+    },
+  );
+
+  testWidgets(
     'fresh installation saves exact shipped sample with one final action',
     (t) async {
       final store = FreshStore();

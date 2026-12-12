@@ -11,7 +11,7 @@ import 'package:receipt_reader/product_picker.dart';
 import 'package:receipt_reader/receipt_import.dart';
 import 'package:receipt_reader/review_page.dart';
 
-import 'ocr_review_guidance_test.dart' show reveal;
+import 'ocr_review_guidance_test.dart' show reveal, tap;
 import 'support/fake_catalog_store.dart';
 
 const _rawName = 'TEST COCONVT DRINK 1L';
@@ -273,6 +273,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpAndSettle();
+    await tap(tester, 'expand-row-0');
     await _suggest(tester);
     expect(tester.takeException(), isNull);
     await tester.ensureVisible(find.text('Käytä nimeä'));
