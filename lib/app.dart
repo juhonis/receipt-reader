@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'review_page.dart';
 import 'receipt_import.dart';
+import 'capture_review.dart';
 import 'local_store.dart';
 import 'sync_service.dart';
 import 'sync_page.dart';
@@ -154,9 +155,9 @@ class _HomePageState extends State<_HomePage> {
       _failure = null;
     });
     try {
-      final evidence = await (camera
-          ? widget.cameraCapture
-          : widget.imagePicker)();
+      final evidence = camera
+          ? await captureWithReview(context, widget.cameraCapture)
+          : await widget.imagePicker();
       if (!mounted) {
         evidence?.dispose();
         return;

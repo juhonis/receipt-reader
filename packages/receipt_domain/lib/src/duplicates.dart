@@ -8,22 +8,38 @@ enum ReceiptDuplicateReason { sameMinute, sameDayBranchTotal }
 ReceiptDuplicateReason? receiptDuplicateReason(
   ReceiptSnapshot a,
   ReceiptSnapshot b,
-) {
-  if (a.id == b.id ||
-      a.date.year != b.date.year ||
-      a.date.month != b.date.month ||
-      a.date.day != b.date.day)
+) => a.id == b.id
+    ? null
+    : duplicateHeaderReason(
+        date: a.date,
+        branchId: a.branch.id,
+        branchName: a.branch.name,
+        totalCents: a.totalCents,
+        saved: b,
+      );
+
+ReceiptDuplicateReason? duplicateHeaderReason({
+  required StoredReceiptDate date,
+  required DurableId? branchId,
+  required String branchName,
+  required BigInt? totalCents,
+  required ReceiptSnapshot saved,
+}) {
+  if (date.year != saved.date.year ||
+      date.month != saved.date.month ||
+      date.day != saved.date.day)
     return null;
-  if (a.date.hour != null && b.date.hour != null) {
-    return a.date.hour == b.date.hour && a.date.minute == b.date.minute
+  if (date.hour != null && saved.date.hour != null) {
+    return date.hour == saved.date.hour && date.minute == saved.date.minute
         ? ReceiptDuplicateReason.sameMinute
         : null;
   }
   final sameBranch =
-      a.branch.id == b.branch.id ||
-      normalizeReceiptNameV1(a.branch.name) ==
-          normalizeReceiptNameV1(b.branch.name);
-  return sameBranch && a.totalCents == b.totalCents
+      branchId == saved.branch.id ||
+      (branchName.trim().isNotEmpty &&
+          normalizeReceiptNameV1(branchName) ==
+              normalizeReceiptNameV1(saved.branch.name));
+  return sameBranch && totalCents == saved.totalCents
       ? ReceiptDuplicateReason.sameDayBranchTotal
       : null;
 }

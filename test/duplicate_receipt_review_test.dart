@@ -115,6 +115,43 @@ Future<void> tryDuplicateSave(WidgetTester t) async {
 }
 
 void main() {
+  testWidgets('compare and discard an OCR draft before checking products', (
+    tester,
+  ) async {
+    final store = FakeStore();
+    await seedDuplicate(store);
+    await openDuplicateOcr(tester, store);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    await duplicateTap(tester, 'early-duplicate');
+    expect(find.text('Aiemmin tallennettu kuitti'), findsOneWidget);
+    expect(find.byKey(const Key('duplicate-keep-both')), findsNothing);
+    await duplicateTap(tester, 'early-discard');
+    expect(find.byType(ReviewPage), findsNothing);
+    expect(store.documents, hasLength(1));
+    expect(store.saved, isEmpty);
+    expect(store.deletions, isEmpty);
+  });
+
+  testWidgets('changing a manual total clears and rechecks the early warning', (
+    tester,
+  ) async {
+    final store = FakeStore();
+    await seedDuplicate(store, date: '16.11.2026');
+    await manual.start(tester, store);
+    final notice = find.byKey(const Key('early-duplicate'));
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(notice, findsOneWidget);
+    await manual.enter(tester, 'manual-total', '3,00');
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(notice, findsNothing);
+    await manual.enter(tester, 'manual-total', '2,00');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(notice, findsOneWidget);
+  });
+
   test('duplicate lookup includes later pages on the same day', () async {
     final store = FakeStore();
     final unrelated = await seedDuplicate(store, date: '19.11.2026 12:00');

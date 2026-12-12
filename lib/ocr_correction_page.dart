@@ -6,6 +6,7 @@ import 'l10n/generated/app_localizations.dart';
 import 'local_store.dart';
 import 'receipt_format.dart';
 import 'receipt_import.dart';
+import 'capture_review.dart';
 import 'review_page.dart';
 
 /// Acquires fresh route-owned pixels; saved assertions never authorize a review.
@@ -43,7 +44,9 @@ class _OcrCorrectionPageState extends State<OcrCorrectionPage> {
     });
     ReceiptEvidence? evidence;
     try {
-      evidence = await (camera ? widget.cameraCapture : widget.imagePicker)();
+      evidence = camera
+          ? await captureWithReview(context, widget.cameraCapture)
+          : await widget.imagePicker();
       if (!mounted || evidence == null) return;
       final changed = await Navigator.push<bool>(
         context,

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' show pi;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -57,6 +58,20 @@ class ReceiptEvidence {
   ReceiptEvidence clone() {
     if (_disposed) throw StateError('Receipt evidence already disposed');
     return ReceiptEvidence._(image.clone());
+  }
+
+  ReceiptEvidence rotatedClockwise() {
+    final recorder = ui.PictureRecorder();
+    ui.Canvas(recorder)
+      ..translate(image.height.toDouble(), 0)
+      ..rotate(pi / 2)
+      ..drawImage(image, ui.Offset.zero, ui.Paint());
+    final picture = recorder.endRecording();
+    try {
+      return ReceiptEvidence._(picture.toImageSync(image.height, image.width));
+    } finally {
+      picture.dispose();
+    }
   }
 
   void dispose() {

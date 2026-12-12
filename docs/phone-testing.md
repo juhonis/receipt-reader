@@ -36,6 +36,13 @@ build over the phone's real dataset. Use the emulator for automated native tests
 - [ ] Use **Ota kuva** inside the app. Deny camera permission once,
   retry/allow it, cancel, capture, and try again. Test the rear-camera focus and
   light toggle on the OnePlus; fit the entire receipt in the frame.
+- [ ] Lower the phone over a horizontal receipt from different angles. Check
+  that the preview, captured text and OCR overlays agree even after holding
+  still. Tap near both ends of a receipt, then press the shutter during focus.
+  Verify that the guides do not crop the receipt and focus never blocks capture.
+- [ ] Cover the lens. Test both retaking and using the photo anyway. Check
+  rotation/retry on an unsupported sideways image, then rescan a saved receipt
+  and compare or discard it before confirming any product rows.
 - [ ] Confirm new captures do not appear in the gallery. Check after save, cancel,
   failed recognition, background/resume and app restart. The camera image exists
   only in memory during review; retain the paper if you may need to re-scan it.
