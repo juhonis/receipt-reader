@@ -111,6 +111,10 @@ final class _BranchSpendingBuilder {
   }
 }
 
+bool hasUnlinkedProducts(ReceiptSnapshot receipt) => receipt.items.any(
+  (row) => row.kind == LineKind.product && row.product == null,
+);
+
 final class _SpendingFold {
   int count = 0, negative = 0, adjusted = 0, unlinked = 0;
   BigInt cents = BigInt.zero;
@@ -119,10 +123,7 @@ final class _SpendingFold {
     cents += receipt.totalCents;
     if (receipt.totalCents.isNegative) negative++;
     if (receipt.items.any((row) => row.kind == LineKind.adjustment)) adjusted++;
-    if (receipt.items.any(
-      (row) => row.kind == LineKind.product && row.product == null,
-    ))
-      unlinked++;
+    if (hasUnlinkedProducts(receipt)) unlinked++;
   }
 
   SpendingTotals build() =>

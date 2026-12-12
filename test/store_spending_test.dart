@@ -223,7 +223,7 @@ void main() {
     if (find.byKey(const Key('breakdown-branch')).evaluate().isNotEmpty) {
       await tapKey(t, 'breakdown-branch');
     }
-    await revealDashboard(t, 'store-share-ring');
+    await revealDashboard(t, 'store-ranked-bars');
     expect(t.takeException(), isNull);
     await tapKey(t, 'dashboard-store-details');
     await tapKey(t, 'store-bar-${store.branch.id.value}');

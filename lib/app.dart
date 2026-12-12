@@ -346,7 +346,9 @@ class _HomePageState extends State<_HomePage> {
                           icon: const Icon(Icons.history),
                           label: Text(strings.historyTitle),
                         ),
-                      if (widget.store is SpendingService && !recovery)
+                      if (widget.store is SpendingService &&
+                          !dashboardAvailable &&
+                          !recovery)
                         TextButton.icon(
                           key: const Key('open-spending'),
                           onPressed: () => Navigator.of(context).push<void>(

@@ -26,7 +26,7 @@ changes reporting for those links. It never matches old receipt rows automatical
 Use [saved product-link editing](saved-product-links.md) to explicitly add a missing
 link without repeating financial or OCR image review.
 
-**Seuranta → Kulutus tuoteluokittain** follows the selected week, month, year or
+**Seuranta → Kulutus tuoteluokittain** (under **Tuoteryhmät** on phones) follows the selected week, month, year or
 custom range and branch filter. It shows categorized product-row coverage, exact
 signed amounts, row counts and distinct receipt counts per group. Unlinked rows
 and products without a category remain in **Luokittelematon**, including their

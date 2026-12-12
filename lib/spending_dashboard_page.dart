@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:receipt_domain/receipt_domain.dart';
 import 'package:receipt_parser/receipt_parser.dart';
@@ -12,6 +13,7 @@ import 'local_store.dart';
 import 'conflict_notice.dart';
 import 'receipt_format.dart';
 import 'spending_service.dart';
+import 'spending_page.dart';
 import 'dashboard_range_dialog.dart';
 import 'store_spending_view.dart';
 import 'category_spending_view.dart';
@@ -21,6 +23,8 @@ import 'product_rankings_page.dart';
 import 'spending_breakdown_view.dart';
 import 'dashboard_summary_card.dart';
 import 'dashboard_help.dart';
+import 'mobile_spending_chart.dart';
+import 'shopping_insights.dart';
 
 class SpendingDashboardPage extends StatefulWidget {
   const SpendingDashboardPage({
@@ -50,7 +54,30 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
   late Future<SpendingDashboard> _result;
   late SpendingDashboardQuery _query;
   bool _compareCategories = false;
-  SpendingBreakdownMode _breakdown = SpendingBreakdownMode.product;
+  SpendingBreakdownMode? _chosenMode;
+  SpendingBreakdownMode get _breakdown =>
+      _chosenMode ??
+      (_phone ? SpendingBreakdownMode.branch : SpendingBreakdownMode.product);
+
+  Future<void> _restoreMode() async {
+    final store = widget.store;
+    if (store is! DashboardPreferences) return;
+    try {
+      final mode = await (store as DashboardPreferences).readBreakdown();
+      if (mounted && mode != null && _chosenMode == null) {
+        setState(() => _chosenMode = mode);
+      }
+    } catch (_) {
+      return;
+    }
+  }
+
+  void _selectMode(SpendingBreakdownMode mode) {
+    setState(() => _chosenMode = mode);
+    if (widget.store case final DashboardPreferences preferences) {
+      preferences.saveBreakdown(mode).ignore();
+    }
+  }
 
   StoredReceiptDate _today() {
     final day = helsinkiCalendarDate(widget.clock());
@@ -62,6 +89,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _anchor = _today();
+    _restoreMode();
     _result = _load();
   }
 
@@ -151,11 +179,21 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
   }
 
   Future<void> _pickBranch() async {
-    final choice = await showDialog<({ReceiptBranch? branch})>(
-      context: context,
-      builder: (_) =>
-          _DashboardBranchDialog(store: widget.store, selected: _branch),
+    final picker = _DashboardBranchDialog(
+      store: widget.store,
+      selected: _branch,
     );
+    final choice = _phone
+        ? await showModalBottomSheet<({ReceiptBranch? branch})>(
+            context: context,
+            useSafeArea: true,
+            isScrollControlled: true,
+            builder: (_) => SafeArea(child: picker),
+          )
+        : await showDialog<({ReceiptBranch? branch})>(
+            context: context,
+            builder: (_) => picker,
+          );
     if (choice == null || !mounted) return;
     _branch = choice.branch;
     _reload();
@@ -178,6 +216,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
     SpendingPeriod period, {
     ReceiptBranch? forBranch,
     ReceiptCategory? category,
+    bool unlinkedOnly = false,
   }) async {
     final selectedBranch = forBranch ?? _branch;
     await Navigator.of(context).push<void>(
@@ -188,6 +227,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
             HistoryFilter(
               branchId: selectedBranch?.id,
               category: category,
+              unlinkedOnly: unlinkedOnly,
               fromDate: purchaseCalendarDate(period.firstDay),
               throughDate: purchaseCalendarDate(period.lastDay),
             ),
@@ -236,6 +276,58 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
     }
   }
 
+  bool get _phone => MediaQuery.sizeOf(context).width < 600;
+
+  List<Widget> _unitChoices(BuildContext context, {bool sheet = false}) {
+    final strings = AppLocalizations.of(context)!;
+    return [
+      for (final unit in SpendingPeriodUnit.values)
+        ChoiceChip(
+          key: Key('dashboard-${unit.name}'),
+          label: Text(switch (unit) {
+            SpendingPeriodUnit.week => strings.dashboardWeekly,
+            SpendingPeriodUnit.month => strings.dashboardMonthly,
+            SpendingPeriodUnit.year => strings.dashboardYearly,
+            SpendingPeriodUnit.custom => strings.dashboardCustom,
+          }),
+          selected: unit == _unit,
+          onSelected: (_) {
+            if (sheet) Navigator.pop(context);
+            if (unit == SpendingPeriodUnit.custom) {
+              _pickRange();
+            } else {
+              _unit = unit;
+              _reload();
+            }
+          },
+        ),
+    ];
+  }
+
+  Future<void> _periodSheet() => showModalBottomSheet<void>(
+    context: context,
+    useSafeArea: true,
+    builder: (context) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Wrap(spacing: 8, children: _unitChoices(context, sheet: true)),
+            ListTile(
+              leading: const Icon(Icons.calendar_today_outlined),
+              title: Text(AppLocalizations.of(context)!.dashboardDates),
+              onTap: () {
+                Navigator.pop(context);
+                _pickDate();
+              },
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   Widget _periodControls(BuildContext context) {
     final s = AppLocalizations.of(context)!;
     final period = _query.selected;
@@ -246,6 +338,15 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
         ? first.year == 1970
         : first.year == 1970 && first.month == 1;
     final next = period.lastDay < purchaseCalendarDay(_query.today);
+    final title = !_phone
+        ? _range(period)
+        : switch (_unit) {
+            SpendingPeriodUnit.month => DateFormat.yMMMM(
+              'fi',
+            ).format(DateTime.utc(first.year, first.month)),
+            SpendingPeriodUnit.year => '${first.year}',
+            _ => _range(period),
+          };
     final branch = Row(
       children: [
         Expanded(
@@ -300,18 +401,20 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
         Expanded(
           child: TextButton(
             key: const Key('dashboard-date'),
-            onPressed: _pickDate,
+            onPressed: _phone ? _periodSheet : _pickDate,
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 4),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.calendar_today_outlined, size: 16),
-                const SizedBox(width: 6),
+                if (!_phone) ...[
+                  const Icon(Icons.calendar_today_outlined, size: 16),
+                  const SizedBox(width: 6),
+                ],
                 Flexible(
                   child: Text(
-                    _range(period),
+                    title,
                     key: const Key('dashboard-range'),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium
@@ -326,6 +429,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
                       child: const Icon(Icons.timelapse, size: 14),
                     ),
                   ),
+                if (_phone) const Icon(Icons.arrow_drop_down),
               ],
             ),
           ),
@@ -339,6 +443,32 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
           ),
       ],
     );
+    if (_phone) {
+      return Row(
+        children: [
+          Expanded(child: dates),
+          if (!period.inProgress)
+            IconButton(
+              key: const Key('dashboard-today'),
+              tooltip: s.dashboardCurrent,
+              icon: const Icon(Icons.today_outlined),
+              onPressed: () {
+                if (_unit == SpendingPeriodUnit.custom) {
+                  _unit = SpendingPeriodUnit.month;
+                }
+                _followToday = true;
+                _reload();
+              },
+            ),
+          IconButton(
+            key: const Key('dashboard-branch'),
+            tooltip: s.dashboardFilter,
+            onPressed: _pickBranch,
+            icon: Icon(_branch == null ? Icons.filter_list : Icons.filter_alt),
+          ),
+        ],
+      );
+    }
     return LayoutBuilder(
       builder: (context, size) => size.maxWidth >= 700
           ? Row(
@@ -354,6 +484,295 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
+    final content = ListView(
+      physics: _phone ? const AlwaysScrollableScrollPhysics() : null,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
+      children: [
+        ConflictNotice(
+          store: widget.store,
+          refreshToken: _result,
+          onChanged: _reload,
+        ),
+        if (!_phone) ...[
+          Wrap(spacing: 4, runSpacing: 4, children: _unitChoices(context)),
+          _periodControls(context),
+        ],
+        if (_phone && _branch != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: InputChip(
+              label: Text(_branch!.name, overflow: TextOverflow.ellipsis),
+              onPressed: _pickBranch,
+              onDeleted: () {
+                _branch = null;
+                _reload();
+              },
+            ),
+          ),
+        FutureBuilder<SpendingDashboard>(
+          future: _result,
+          key: ObjectKey(_result),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    const LinearProgressIndicator(),
+                    Text(s.dashboardLoading),
+                  ],
+                ),
+              );
+            }
+            if (snapshot.hasError) {
+              return Column(
+                children: [
+                  Text(
+                    snapshot.error is StorageFailure &&
+                            (snapshot.error! as StorageFailure).code ==
+                                'spendingGroupLimit'
+                        ? s.spendingLimit
+                        : snapshot.error is StorageFailure &&
+                              (snapshot.error! as StorageFailure).code ==
+                                  'categoryGroupLimit'
+                        ? s.categoryLimit
+                        : s.spendingFailed,
+                  ),
+                  TextButton(
+                    key: const Key('dashboard-retry'),
+                    onPressed: _reload,
+                    child: Text(s.retryAction),
+                  ),
+                ],
+              );
+            }
+            final data = snapshot.requireData,
+                period = data.query.selected,
+                totals = data.selected;
+            if (_phone && totals.receiptCount == 0) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 32),
+                child: Column(
+                  children: [
+                    const Icon(Icons.receipt_long_outlined, size: 40),
+                    const SizedBox(height: 12),
+                    Text(s.spendingEmpty, textAlign: TextAlign.center),
+                    Text(
+                      _range(period),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DashboardSummaryCard(
+                  data: data,
+                  onReceipts: () => _receipts(period),
+                  onCurrentComparison: () =>
+                      _receipts(data.query.comparisonCurrent!),
+                  onPreviousComparison: () =>
+                      _receipts(data.query.comparisonPrevious!),
+                ),
+                if (_phone)
+                  MobileSpendingChart(data: data, onPeriod: _receipts),
+                SpendingChanges(data: data, onPeriod: _receipts),
+                SpendingBreakdownView(
+                  data: data,
+                  onUnlinked: () => _receipts(period, unlinkedOnly: true),
+                  mode: _breakdown,
+                  onMode: _selectMode,
+                  onProduct:
+                      !_openingProduct && canOpenRankedProduct(widget.store)
+                      ? (product) => _product(product, data)
+                      : null,
+                  onCategory: (category) =>
+                      _receipts(period, category: category),
+                  onBranch: (branch) => _receipts(period, forBranch: branch),
+                  onAllProducts: _openingProduct
+                      ? null
+                      : () => _allProducts(data),
+                ),
+                if (_phone && _breakdown == SpendingBreakdownMode.category) ...[
+                  ExpansionTile(
+                    key: const Key('dashboard-chart-categories'),
+                    title: Text(s.dashboardCategoryComparison),
+                    children: [
+                      CategoryComparisonView(
+                        data: data,
+                        onCategory: (category, comparison) =>
+                            _receipts(comparison, category: category),
+                      ),
+                    ],
+                  ),
+                  ExpansionTile(
+                    title: Text(s.categorySpendingTitle),
+                    children: [
+                      CategorySpendingView(
+                        summary: data.categories,
+                        onCategory: (category) =>
+                            _receipts(period, category: category),
+                        compact: true,
+                      ),
+                    ],
+                  ),
+                ],
+                if (!_phone) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        key: const Key('dashboard-chart-trend'),
+                        selected: !_compareCategories,
+                        onSelected: (_) =>
+                            setState(() => _compareCategories = false),
+                        label: Text(s.dashboardTrend),
+                      ),
+                      ChoiceChip(
+                        key: const Key('dashboard-chart-categories'),
+                        selected: _compareCategories,
+                        onSelected: (_) =>
+                            setState(() => _compareCategories = true),
+                        label: Text(s.dashboardCategoryComparison),
+                      ),
+                      if (!_compareCategories)
+                        DashboardInfoButton(
+                          key: const Key('dashboard-trend-info'),
+                          title: s.dashboardTrend,
+                          paragraphs: [s.dashboardChartNotice],
+                        ),
+                    ],
+                  ),
+                  if (_compareCategories)
+                    CategoryComparisonView(
+                      data: data,
+                      onCategory: (category, comparison) =>
+                          _receipts(comparison, category: category),
+                    )
+                  else ...[
+                    _SpendingChart(data: data, onPeriod: _receipts),
+                    const SizedBox(height: 12),
+                    CategorySpendingView(
+                      summary: data.categories,
+                      onCategory: (category) =>
+                          _receipts(period, category: category),
+                      compact: true,
+                    ),
+                  ],
+                ],
+                const SizedBox(height: 8),
+                if (!_phone || _breakdown == SpendingBreakdownMode.branch)
+                  ExpansionTile(
+                    key: const Key('dashboard-store-details'),
+                    title: Text(s.dashboardStoreDetails),
+                    children: [
+                      StoreSpendingView(
+                        data: data,
+                        onBranch: (branch) =>
+                            _receipts(period, forBranch: branch),
+                      ),
+                    ],
+                  ),
+                if (!_phone || _breakdown == SpendingBreakdownMode.product)
+                  ExpansionTile(
+                    key: const Key('dashboard-product-details'),
+                    title: Text(s.dashboardProductDetails),
+                    children: [
+                      ProductSpendingView(
+                        summary: data.products,
+                        showAllLink: false,
+                        onProduct:
+                            !_openingProduct &&
+                                canOpenRankedProduct(widget.store)
+                            ? (product) => _product(product, data)
+                            : null,
+                      ),
+                    ],
+                  ),
+                ShoppingDetails(
+                  data: data,
+                  onDay: _receipts,
+                  onBranch: (branch) => _receipts(period, forBranch: branch),
+                ),
+                ExpansionTile(
+                  key: const Key('dashboard-period-details'),
+                  title: Text(s.dashboardExactPeriods),
+                  children: [
+                    if (_phone) _SpendingChart(data: data, onPeriod: _receipts),
+                    for (final bucket in data.periods.reversed)
+                      ListTile(
+                        key: ValueKey(
+                          'dashboard-period-${bucket.period.firstDay}',
+                        ),
+                        title: Text(_range(bucket.period)),
+                        subtitle: Text(
+                          bucket.totals.receiptCount == 0
+                              ? '— · ${s.spendingCount}: 0'
+                              : '${formatCents(bucket.totals.totalCents)} € · ${s.spendingCount}: ${bucket.totals.receiptCount}${bucket.period.inProgress ? ' · ${s.dashboardInProgress}' : ''}',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => _receipts(bucket.period),
+                      ),
+                  ],
+                ),
+                ExpansionTile(
+                  key: const Key('dashboard-coverage-details'),
+                  title: Text(s.dashboardMoreDetails),
+                  children: [
+                    ListTile(
+                      title: Text(
+                        '${s.spendingNegative}: ${totals.negativeReceipts}',
+                      ),
+                    ),
+                    ListTile(
+                      title: Text(
+                        '${s.spendingAdjusted}: ${totals.adjustedReceipts}',
+                      ),
+                    ),
+                    ListTile(
+                      onTap: totals.unlinkedReceipts > 0
+                          ? () => _receipts(period, unlinkedOnly: true)
+                          : null,
+                      title: Text(
+                        '${s.spendingUnlinked}: ${totals.unlinkedReceipts}',
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        '${s.dashboardAverageNotice}\n\n${s.spendingScope}',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+        if (widget.store is SpendingService)
+          ListTile(
+            key: const Key('open-spending'),
+            leading: const Icon(Icons.account_balance_wallet_outlined),
+            title: Text(s.dashboardFullRange),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              await Navigator.push<void>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SpendingPage(
+                    store: widget.store,
+                    service: widget.store as SpendingService,
+                  ),
+                ),
+              );
+              if (mounted) _reload();
+            },
+          ),
+      ],
+    );
     return Scaffold(
       appBar: widget.embedded
           ? null
@@ -372,230 +791,26 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1100),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
-              children: [
-                ConflictNotice(
-                  store: widget.store,
-                  refreshToken: _result,
-                  onChanged: _reload,
-                ),
-                Wrap(
-                  spacing: 4,
-                  runSpacing: 4,
-                  children: [
-                    for (final unit in SpendingPeriodUnit.values)
-                      ChoiceChip(
-                        key: Key('dashboard-${unit.name}'),
-                        labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-                        label: Text(switch (unit) {
-                          SpendingPeriodUnit.week => s.dashboardWeekly,
-                          SpendingPeriodUnit.month => s.dashboardMonthly,
-                          SpendingPeriodUnit.year => s.dashboardYearly,
-                          SpendingPeriodUnit.custom => s.dashboardCustom,
-                        }),
-                        selected: _unit == unit,
-                        onSelected: (_) {
-                          if (unit == SpendingPeriodUnit.custom) {
-                            _pickRange();
-                          } else {
-                            _unit = unit;
+            child: !_phone
+                ? content
+                : Column(
+                    children: [
+                      _periodControls(context),
+                      Expanded(
+                        child: RefreshIndicator(
+                          onRefresh: () async {
                             _reload();
-                          }
-                        },
+                            try {
+                              await _result;
+                            } catch (_) {
+                              return;
+                            }
+                          },
+                          child: content,
+                        ),
                       ),
-                  ],
-                ),
-                _periodControls(context),
-                FutureBuilder<SpendingDashboard>(
-                  future: _result,
-                  key: ObjectKey(_result),
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState != ConnectionState.done) {
-                      return Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          children: [
-                            const LinearProgressIndicator(),
-                            Text(s.dashboardLoading),
-                          ],
-                        ),
-                      );
-                    }
-                    if (snapshot.hasError) {
-                      return Column(
-                        children: [
-                          Text(
-                            snapshot.error is StorageFailure &&
-                                    (snapshot.error! as StorageFailure).code ==
-                                        'spendingGroupLimit'
-                                ? s.spendingLimit
-                                : snapshot.error is StorageFailure &&
-                                      (snapshot.error! as StorageFailure)
-                                              .code ==
-                                          'categoryGroupLimit'
-                                ? s.categoryLimit
-                                : s.spendingFailed,
-                          ),
-                          TextButton(
-                            key: const Key('dashboard-retry'),
-                            onPressed: _reload,
-                            child: Text(s.retryAction),
-                          ),
-                        ],
-                      );
-                    }
-                    final data = snapshot.requireData,
-                        period = data.query.selected,
-                        totals = data.selected;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        DashboardSummaryCard(
-                          data: data,
-                          onReceipts: () => _receipts(period),
-                          onCurrentComparison: () =>
-                              _receipts(data.query.comparisonCurrent!),
-                          onPreviousComparison: () =>
-                              _receipts(data.query.comparisonPrevious!),
-                        ),
-                        SpendingBreakdownView(
-                          data: data,
-                          mode: _breakdown,
-                          onMode: (value) => setState(() => _breakdown = value),
-                          onProduct:
-                              !_openingProduct &&
-                                  canOpenRankedProduct(widget.store)
-                              ? (product) => _product(product, data)
-                              : null,
-                          onCategory: (category) =>
-                              _receipts(period, category: category),
-                          onBranch: (branch) =>
-                              _receipts(period, forBranch: branch),
-                          onAllProducts: _openingProduct
-                              ? null
-                              : () => _allProducts(data),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          children: [
-                            ChoiceChip(
-                              key: const Key('dashboard-chart-trend'),
-                              selected: !_compareCategories,
-                              onSelected: (_) =>
-                                  setState(() => _compareCategories = false),
-                              label: Text(s.dashboardTrend),
-                            ),
-                            ChoiceChip(
-                              key: const Key('dashboard-chart-categories'),
-                              selected: _compareCategories,
-                              onSelected: (_) =>
-                                  setState(() => _compareCategories = true),
-                              label: Text(s.dashboardCategoryComparison),
-                            ),
-                            if (!_compareCategories)
-                              DashboardInfoButton(
-                                key: const Key('dashboard-trend-info'),
-                                title: s.dashboardTrend,
-                                paragraphs: [s.dashboardChartNotice],
-                              ),
-                          ],
-                        ),
-                        if (_compareCategories)
-                          CategoryComparisonView(
-                            data: data,
-                            onCategory: (category, comparison) =>
-                                _receipts(comparison, category: category),
-                          )
-                        else ...[
-                          _SpendingChart(data: data, onPeriod: _receipts),
-                          const SizedBox(height: 12),
-                          CategorySpendingView(
-                            summary: data.categories,
-                            onCategory: (category) =>
-                                _receipts(period, category: category),
-                            compact: true,
-                          ),
-                        ],
-                        const SizedBox(height: 8),
-                        ExpansionTile(
-                          key: const Key('dashboard-store-details'),
-                          title: Text(s.dashboardStoreDetails),
-                          children: [
-                            StoreSpendingView(
-                              data: data,
-                              onBranch: (branch) =>
-                                  _receipts(period, forBranch: branch),
-                            ),
-                          ],
-                        ),
-                        ExpansionTile(
-                          key: const Key('dashboard-product-details'),
-                          title: Text(s.dashboardProductDetails),
-                          children: [
-                            ProductSpendingView(
-                              summary: data.products,
-                              showAllLink: false,
-                              onProduct:
-                                  !_openingProduct &&
-                                      canOpenRankedProduct(widget.store)
-                                  ? (product) => _product(product, data)
-                                  : null,
-                            ),
-                          ],
-                        ),
-                        ExpansionTile(
-                          key: const Key('dashboard-period-details'),
-                          title: Text(s.dashboardExactPeriods),
-                          children: [
-                            for (final bucket in data.periods.reversed)
-                              ListTile(
-                                key: ValueKey(
-                                  'dashboard-period-${bucket.period.firstDay}',
-                                ),
-                                title: Text(_range(bucket.period)),
-                                subtitle: Text(
-                                  '${formatCents(bucket.totals.totalCents)} € · ${s.spendingCount}: ${bucket.totals.receiptCount}${bucket.period.inProgress ? ' · ${s.dashboardInProgress}' : ''}',
-                                ),
-                                trailing: const Icon(Icons.chevron_right),
-                                onTap: () => _receipts(bucket.period),
-                              ),
-                          ],
-                        ),
-                        ExpansionTile(
-                          key: const Key('dashboard-coverage-details'),
-                          title: Text(s.dashboardMoreDetails),
-                          children: [
-                            ListTile(
-                              title: Text(
-                                '${s.spendingNegative}: ${totals.negativeReceipts}',
-                              ),
-                            ),
-                            ListTile(
-                              title: Text(
-                                '${s.spendingAdjusted}: ${totals.adjustedReceipts}',
-                              ),
-                            ),
-                            ListTile(
-                              title: Text(
-                                '${s.spendingUnlinked}: ${totals.unlinkedReceipts}',
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Text(
-                                '${s.dashboardAverageNotice}\n\n${s.spendingScope}',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ],
-            ),
+                    ],
+                  ),
           ),
         ),
       ),
@@ -741,48 +956,58 @@ class _DashboardBranchDialogState extends State<_DashboardBranchDialog> {
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
+    final content = SizedBox(
+      width: 420,
+      child: FutureBuilder<List<ReceiptBranch>>(
+        future: _branches,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return TextButton(
+              onPressed: () => setState(() {
+                _branches = widget.store.branches()..ignore();
+              }),
+              child: Text(s.retryAction),
+            );
+          }
+          if (!snapshot.hasData) return const LinearProgressIndicator();
+          return SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  key: const Key('dashboard-all-branches'),
+                  title: Text(s.historyAllBranches),
+                  selected: widget.selected == null,
+                  onTap: () => Navigator.pop(context, (branch: null)),
+                ),
+                for (final branch in snapshot.requireData)
+                  ListTile(
+                    key: ValueKey('dashboard-branch-${branch.id.value}'),
+                    title: Text(branch.name),
+                    subtitle: branch.address == null
+                        ? null
+                        : Text(branch.address!),
+                    selected: widget.selected?.id == branch.id,
+                    onTap: () => Navigator.pop(context, (branch: branch)),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    if (MediaQuery.sizeOf(context).width < 600) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(title: Text(s.dashboardFilter)),
+          Flexible(child: content),
+        ],
+      );
+    }
     return AlertDialog(
       title: Text(s.branchLabel),
-      content: SizedBox(
-        width: 420,
-        child: FutureBuilder<List<ReceiptBranch>>(
-          future: _branches,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return TextButton(
-                onPressed: () => setState(() {
-                  _branches = widget.store.branches()..ignore();
-                }),
-                child: Text(s.retryAction),
-              );
-            }
-            if (!snapshot.hasData) return const LinearProgressIndicator();
-            return SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ListTile(
-                    key: const Key('dashboard-all-branches'),
-                    title: Text(s.historyAllBranches),
-                    selected: widget.selected == null,
-                    onTap: () => Navigator.pop(context, (branch: null)),
-                  ),
-                  for (final branch in snapshot.requireData)
-                    ListTile(
-                      key: ValueKey('dashboard-branch-${branch.id.value}'),
-                      title: Text(branch.name),
-                      subtitle: branch.address == null
-                          ? null
-                          : Text(branch.address!),
-                      selected: widget.selected?.id == branch.id,
-                      onTap: () => Navigator.pop(context, (branch: branch)),
-                    ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
+      content: content,
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),

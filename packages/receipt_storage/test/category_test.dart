@@ -58,6 +58,16 @@ void main() {
     return (await h.repository.read(value.id))!;
   }
 
+  test('unlinked history excludes linked but uncategorized products before paging', () async {
+    await h.repository.saveProduct(product(), mutationId: id(11));
+    await saveLinked(1, (await h.repository.products(branch.id)).single);
+    final filter = HistoryFilter(unlinkedOnly: true).withQuery('');
+    expect(filter.isEmpty, isFalse);
+    expect((await h.repository.history(limit: 1, filter: filter)).single.document.snapshot.id, snapshot().id);
+    expect(await h.repository.history(limit: 1, offset: 1, filter: filter), isEmpty);
+    expect((await h.repository.spendingSummary(filter: filter)).totals.receiptCount, 1);
+  });
+
   test('category edit regroups earlier links, preserves receipt bytes, retries and reopen', () async {
     final initial = await h.repository.saveProduct(
       product(),

@@ -5,6 +5,7 @@ extension ReceiptSpending on ReceiptRepository {
     String where,
     List<Object> args,
     ReceiptCategory? category,
+    bool unlinkedOnly,
     TextSearchQuery query,
     int limit,
     int offset,
@@ -34,6 +35,7 @@ extension ReceiptSpending on ReceiptRepository {
         ];
         final stored = (await _read(DurableId.parse(row['id']! as String)))!;
         final receipt = stored.document.snapshot;
+        if (unlinkedOnly && !hasUnlinkedProducts(receipt)) continue;
         if (!query.matchesReceipt(receipt)) continue;
         if (category != null) {
           final categories = await lookup.forReceipt(receipt);
@@ -160,6 +162,9 @@ extension ReceiptSpending on ReceiptRepository {
           cursor = row['id']! as String;
           final receipt = (await _read(DurableId.parse(cursor)))!;
           if (!query.matchesReceipt(receipt.document.snapshot)) continue;
+          if (filter?.unlinkedOnly == true && !hasUnlinkedProducts(receipt.document.snapshot)) {
+            continue;
+          }
           if (filter?.category case final category?) {
             final categories = await categoryLookup!.forReceipt(
               receipt.document.snapshot,

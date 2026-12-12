@@ -40,6 +40,82 @@ ReceiptSnapshot receipt(String date, int cents, {ReceiptBranch? branch}) =>
     );
 
 void main() {
+  test('shopping stats count distinct days and keep previous month gaps', () {
+    final builder = SpendingDashboardBuilder(query('1.11.2026'))
+      ..add(receipt('1.11.2026', -101))
+      ..add(receipt('1.11.2026', 100))
+      ..add(receipt('2.11.2026', 201))
+      ..add(receipt('3.11.2026', 501))
+      ..add(receipt('2.10.2026', 100))
+      ..add(receipt('2.10.2026', -100))
+      ..add(receipt('30.10.2026', 900));
+    final stats = builder.build().shopping;
+    expect(stats.days, 3);
+    expect(stats.daySpan, 2);
+    expect(stats.weekdays[DateTime.sunday], BigInt.from(-1));
+    expect(stats.median, BigInt.from(151));
+    expect(stats.largest, BigInt.from(501));
+    expect(stats.largestDay, purchaseCalendarDay(day('3.11.2026')));
+    expect(stats.returns, BigInt.from(-101));
+    expect(stats.previousMonth, {1: BigInt.zero});
+  });
+  test(
+    'signed components remain included exactly once in the receipt total',
+    () {
+      final product = DurableId.generate();
+      final builder = SpendingDashboardBuilder(query('1.11.2026'));
+      builder.add(
+        ReceiptSnapshot(
+          id: DurableId.generate(),
+          branch: ReceiptBranch(id: DurableId.generate(), name: 'TEST'),
+          date: day('2.11.2026'),
+          totalCents: BigInt.from(750),
+          items: [
+            ReceiptItemSnapshot(
+              id: product,
+              name: 'Product',
+              kind: LineKind.product,
+              cents: BigInt.from(1000),
+            ),
+            ReceiptItemSnapshot(
+              id: DurableId.generate(),
+              name: 'Item discount',
+              kind: LineKind.discount,
+              cents: BigInt.from(-100),
+              discountScope: DiscountScope.item,
+              parentItemId: product,
+            ),
+            ReceiptItemSnapshot(
+              id: DurableId.generate(),
+              name: 'Coupon',
+              kind: LineKind.discount,
+              cents: BigInt.from(-50),
+              discountScope: DiscountScope.receipt,
+            ),
+            ReceiptItemSnapshot(
+              id: DurableId.generate(),
+              name: 'Deposit',
+              kind: LineKind.deposit,
+              cents: BigInt.from(20),
+            ),
+            ReceiptItemSnapshot(
+              id: DurableId.generate(),
+              name: 'Return',
+              kind: LineKind.deposit,
+              cents: BigInt.from(-120),
+            ),
+          ],
+        ),
+      );
+      final result = builder.build();
+      expect(result.selected.totalCents, BigInt.from(750));
+      expect(result.shopping.itemDiscounts, BigInt.from(-100));
+      expect(result.shopping.receiptDiscounts, BigInt.from(-50));
+      expect(result.shopping.deposits, BigInt.from(20));
+      expect(result.shopping.depositReturns, BigInt.from(-120));
+      expect(result.shopping.returns, BigInt.zero);
+    },
+  );
   test('Monday weeks cross year and DST boundaries without UTC shifts', () {
     final year = query('1.1.2026', unit: SpendingPeriodUnit.week);
     expect(range(year.selected), ('29.12.2025', '4.1.2026'));

@@ -55,6 +55,7 @@ class FakeStore implements LocalStore, ReceiptReplacementStore {
               (filter?.maxTotalCents == null ||
                   s.totalCents <= filter!.maxTotalCents!) &&
               TextSearchQuery(filter?.query ?? '').matchesReceipt(s) &&
+              (filter?.unlinkedOnly != true || hasUnlinkedProducts(s)) &&
               (filter?.category == null ||
                   categorizeReceipt(
                     s,

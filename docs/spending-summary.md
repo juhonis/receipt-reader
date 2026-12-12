@@ -1,6 +1,6 @@
 # Receipt spending summaries
 
-**Kulutus** on the **Kuitit** tab opens full-range receipt totals on Android and
+**Seuranta → Kaikkien aikojen kulutus** opens full-range receipt totals on Android and
 Windows. For period charts, comparisons and receipt drill-down, use the
 [spending dashboard](spending-dashboard.md). Product price observations have
 their own [purchase history](purchase-history.md).

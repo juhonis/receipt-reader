@@ -167,6 +167,7 @@ final class RepositoryStore
 /// Serializes all app reads/writes with backup preparation and activation.
 final class WorkspaceStore
     implements
+        DashboardPreferences,
         LocalStore,
         LanSyncService,
         ReceiptReplacementStore,
@@ -179,6 +180,21 @@ final class WorkspaceStore
         SpendingDashboardService {
   WorkspaceStore(this.workspace);
   final ReceiptWorkspace workspace;
+  File get _breakdownFile => File('${workspace.directory.path}/dashboard-mode');
+
+  @override
+  Future<SpendingBreakdownMode?> readBreakdown() => _run(() async {
+    if (!await _breakdownFile.exists()) return null;
+    final name = await _breakdownFile.readAsString();
+    return SpendingBreakdownMode.values
+        .where((mode) => mode.name == name)
+        .firstOrNull;
+  });
+
+  @override
+  Future<void> saveBreakdown(SpendingBreakdownMode mode) => _run(() async {
+    await _breakdownFile.writeAsString(mode.name);
+  });
   late final _lan = LanSyncEngine(
     host: Platform.isWindows,
     vault: ProtectedSyncVault(

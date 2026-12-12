@@ -7,8 +7,9 @@ import 'package:receipt_parser/receipt_parser.dart' show formatCents;
 import 'dashboard_help.dart';
 import 'category_labels.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'spending_service.dart';
 
-enum SpendingBreakdownMode { product, branch, category }
+export 'spending_service.dart' show SpendingBreakdownMode;
 
 class SpendingBreakdownView extends StatelessWidget {
   const SpendingBreakdownView({
@@ -20,6 +21,7 @@ class SpendingBreakdownView extends StatelessWidget {
     required this.onBranch,
     this.onAllProducts,
     this.onCategory,
+    this.onUnlinked,
   });
   final SpendingDashboard data;
   final SpendingBreakdownMode mode;
@@ -27,11 +29,13 @@ class SpendingBreakdownView extends StatelessWidget {
   final ValueChanged<ProductSpending>? onProduct;
   final ValueChanged<ReceiptBranch> onBranch;
   final VoidCallback? onAllProducts;
+  final VoidCallback? onUnlinked;
   final ValueChanged<ReceiptCategory>? onCategory;
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
     final colors = Theme.of(context).colorScheme;
+    final phone = MediaQuery.sizeOf(context).width < 600;
     final byProduct = mode == SpendingBreakdownMode.product;
     final byCategory = mode == SpendingBreakdownMode.category;
     final prefix = byProduct
@@ -230,7 +234,14 @@ class SpendingBreakdownView extends StatelessWidget {
             Wrap(
               spacing: 8,
               children: [
-                for (final value in SpendingBreakdownMode.values)
+                for (final value
+                    in phone
+                        ? const [
+                            SpendingBreakdownMode.branch,
+                            SpendingBreakdownMode.category,
+                            SpendingBreakdownMode.product,
+                          ]
+                        : SpendingBreakdownMode.values)
                   ChoiceChip(
                     key: ValueKey('breakdown-${value.name}'),
                     selected: mode == value,
@@ -246,6 +257,20 @@ class SpendingBreakdownView extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
+            if (byProduct && data.products.productRows > 0) ...[
+              Text(
+                s.dashboardLinks(
+                  data.products.linkedRows,
+                  data.products.productRows,
+                ),
+              ),
+              if (data.products.linkedRows < data.products.productRows)
+                TextButton(
+                  key: const Key('dashboard-unlinked'),
+                  onPressed: onUnlinked,
+                  child: Text(s.dashboardUnlinkedReceipts),
+                ),
+            ],
             if (limited)
               Text(
                 s.productRankingLimit,
@@ -260,6 +285,62 @@ class SpendingBreakdownView extends StatelessWidget {
                       : s.dashboardSharesNoPositive,
                   key: Key('$prefix-no-positive'),
                 ),
+              )
+            else if (phone)
+              Column(
+                key: Key('$prefix-ranked-bars'),
+                children: [
+                  for (final entry in entries.take(4))
+                    InkWell(
+                      key: ValueKey(entry.key),
+                      onTap: entry.open,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              spacing: 8,
+                              children: [
+                                Text(
+                                  entry.name,
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                Text(
+                                  '${formatCents(entry.cents)} € · ${_share(entry.cents, total)}',
+                                ),
+                              ],
+                            ),
+                            if (entry.subtitle case final subtitle?)
+                              Text(
+                                subtitle,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            const SizedBox(height: 6),
+                            LinearProgressIndicator(
+                              value: _fraction(entry.cents, total),
+                              minHeight: 6,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (entries.length > 4 && !byProduct)
+                    TextButton(
+                      onPressed: () => open(
+                        _Slice(
+                          s.storeOthers,
+                          entries.sublist(4),
+                          colors.outline,
+                          'other',
+                          grouped: true,
+                        ),
+                      ),
+                      child: Text('${s.storeOthers} (${entries.length - 4})'),
+                    ),
+                ],
               )
             else
               LayoutBuilder(

@@ -6,23 +6,110 @@ import 'product_rankings_test.dart' show open, tap;
 import 'support/ranking_store.dart';
 
 void main() {
-  testWidgets('phone controls group refresh with branch navigation', (t) async {
+  testWidgets(
+    'shopping comparisons use matched dates and details include recorded returns',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = RankingStore();
+      await store.seed([(null, 1000)], date: '1.11.2026');
+      await store.seed([(null, -250)], date: '2.11.2026');
+      await store.seed([(null, 200)], date: '2.10.2026');
+      await store.seed([(null, 500)], date: '22.10.2026');
+      await open(tester, store);
+      expect(find.textContaining('Kuitteja: 1 → 2'), findsOneWidget);
+      await tap(tester, 'shopping-details');
+      expect(find.text('3,75 €'), findsWidgets);
+      expect(find.text('1,0'), findsOneWidget);
+      await tap(tester, 'shopping-components');
+      expect(find.text('-2,50 €'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('phone starts with store bars and opens missing product links', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final store = RankingStore();
+    await store.seed([(null, 100)]);
+    await open(tester, store);
+    expect(find.byKey(const Key('store-ranked-bars')), findsOneWidget);
+    expect(find.byKey(const Key('store-share-ring')), findsNothing);
+    await tap(tester, 'breakdown-product');
+    await tap(tester, 'dashboard-unlinked');
+    expect(store.historyFilters.last!.unlinkedOnly, isTrue);
+    expect(store.historyFilters.last!.fromDate!.day, 1);
+  });
+
+  testWidgets(
+    'phone chart fits, selects gaps and opens cumulative date ranges',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = RankingStore();
+      await store.seed([(null, 100)], date: '1.11.2026');
+      await store.seed([(null, 250)]);
+      await store.seed([(null, 200)], date: '2.10.2026');
+      await open(tester, store);
+      final plot = find.byKey(const Key('dashboard-plot'));
+      final bounds = tester.getRect(plot);
+      expect(bounds.width, lessThanOrEqualTo(360));
+      expect(bounds.bottom, lessThan(720));
+      await tester.tapAt(bounds.center);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextButton>(
+              find.byKey(const Key('dashboard-selected-period')),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tap(tester, 'dashboard-cumulative');
+      expect(
+        find.textContaining('1.11.2026–17.11.2026 · 3,50 €'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('1.10.2026–17.10.2026 · 2,00 €'),
+        findsOneWidget,
+      );
+      await tap(tester, 'dashboard-selected-period');
+      expect(store.historyFilters.last!.fromDate!.day, 1);
+      expect(store.historyFilters.last!.throughDate!.day, 17);
+    },
+  );
+  testWidgets('phone period sheet and branch controls share one row', (
+    t,
+  ) async {
     t.view.physicalSize = const Size(412, 900);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
     final store = RankingStore();
     await open(t, store);
+    expect(find.byKey(const Key('dashboard-breakdown')), findsNothing);
     expect(
-      t.getTopLeft(find.byKey(const Key('dashboard-branch'))).dy,
-      t.getTopLeft(find.byKey(const Key('dashboard-refresh'))).dy,
+      find.text('Rajauksella ei löytynyt tallennettuja kuitteja.'),
+      findsOneWidget,
     );
+    expect(find.byKey(const Key('dashboard-refresh')), findsNothing);
+    expect(find.byType(RefreshIndicator), findsOneWidget);
     expect(
-      t.getBottomLeft(find.byKey(const Key('dashboard-branch'))).dy,
-      lessThanOrEqualTo(
-        t.getTopLeft(find.byKey(const Key('dashboard-date'))).dy,
-      ),
+      t.getCenter(find.byKey(const Key('dashboard-branch'))).dy,
+      t.getCenter(find.byKey(const Key('dashboard-date'))).dy,
     );
+    await tap(t, 'dashboard-date');
+    await tap(t, 'dashboard-week');
+    expect(store.queries.last.periods.length, 3);
     expect(t.takeException(), isNull);
   });
 

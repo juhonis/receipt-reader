@@ -156,6 +156,7 @@ final class SpendingDashboard {
     this.products,
     this.categoryCurrent,
     this.categoryPrevious,
+    this.shopping,
   ) : periods = List.unmodifiable(periods),
       branches = List.unmodifiable(branches);
   final SpendingDashboardQuery query;
@@ -165,6 +166,7 @@ final class SpendingDashboard {
   final CategorySpendingSummary categories;
   final ProductSpendingSummary products;
   final CategorySpendingSummary categoryCurrent, categoryPrevious;
+  final ShoppingSummary shopping;
   bool get comparisonAvailable =>
       query.comparisonPrevious != null &&
       comparisonCurrent.receiptCount > 0 &&
@@ -262,6 +264,7 @@ final class SpendingDashboardBuilder {
   final _branches = _BranchSpendingBuilder();
   final _categories = CategorySpendingBuilder();
   final _products = ProductSpendingBuilder();
+  final _shopping = _ShoppingBuilder();
   final _categoryCurrent = CategorySpendingBuilder(),
       _categoryPrevious = CategorySpendingBuilder();
   final _current = _SpendingFold(),
@@ -275,6 +278,7 @@ final class SpendingDashboardBuilder {
     if (query.branchId != null && query.branchId != receipt.branch.id) return;
     final day = purchaseCalendarDay(receipt.date);
     if (query.selected.contains(day)) {
+      _shopping.add(receipt, day);
       _branches.add(receipt);
       _selected.add(receipt);
       _categories.add(receipt, productCategories);
@@ -291,6 +295,12 @@ final class SpendingDashboardBuilder {
       _categoryCurrent.add(receipt, productCategories);
     }
     if (query.comparisonPrevious?.contains(day) ?? false) {
+      if (query.unit == SpendingPeriodUnit.month) {
+        _shopping.addPrevious(
+          day - query.comparisonPrevious!.firstDay,
+          receipt.totalCents,
+        );
+      }
       _previous.add(receipt);
       _categoryPrevious.add(receipt, productCategories);
     }
@@ -320,6 +330,122 @@ final class SpendingDashboardBuilder {
       _products.build(),
       _categoryCurrent.build(),
       _categoryPrevious.build(),
+      _shopping.build(),
     );
   }
+}
+
+final class ShoppingSummary {
+  const ShoppingSummary({
+    required this.days,
+    required this.daySpan,
+    required this.weekdays,
+    required this.largest,
+    required this.largestDay,
+    required this.median,
+    required this.itemDiscounts,
+    required this.receiptDiscounts,
+    required this.deposits,
+    required this.depositReturns,
+    required this.returns,
+    required this.previousMonth,
+  });
+
+  final int days;
+  final int daySpan;
+  final Map<int, BigInt> weekdays;
+  final BigInt? largest, median;
+  final int? largestDay;
+  final BigInt itemDiscounts,
+      receiptDiscounts,
+      deposits,
+      depositReturns,
+      returns;
+  final Map<int, BigInt> previousMonth;
+}
+
+final class _ShoppingBuilder {
+  final _days = <int>{};
+  final _weekdays = <int, BigInt>{};
+  final _previous = <int, BigInt>{};
+  Map<BigInt, int>? _prices = {};
+  BigInt? _largest;
+  int? _largestDay;
+  var _items = BigInt.zero,
+      _receipts = BigInt.zero,
+      _deposits = BigInt.zero,
+      _depositReturns = BigInt.zero,
+      _returns = BigInt.zero;
+
+  void addPrevious(int offset, BigInt cents) {
+    _previous[offset] = (_previous[offset] ?? BigInt.zero) + cents;
+  }
+
+  void add(ReceiptSnapshot receipt, int day) {
+    _days.add(day);
+    final total = receipt.totalCents;
+    final weekday = (day + 3) % 7 + 1;
+    _weekdays[weekday] = (_weekdays[weekday] ?? BigInt.zero) + total;
+    if (_largest == null ||
+        total > _largest! ||
+        (total == _largest && day < _largestDay!)) {
+      _largest = total;
+      _largestDay = day;
+    }
+    final prices = _prices;
+    if (prices != null) {
+      prices[total] = (prices[total] ?? 0) + 1;
+      if (prices.length > 4096) _prices = null;
+    }
+    for (final row in receipt.items) {
+      switch (row.kind) {
+        case LineKind.product:
+          if (row.cents.isNegative) _returns += row.cents;
+        case LineKind.deposit:
+          if (row.cents.isNegative) {
+            _depositReturns += row.cents;
+          } else {
+            _deposits += row.cents;
+          }
+        case LineKind.discount:
+          if (row.discountScope == DiscountScope.item) {
+            _items += row.cents;
+          } else {
+            _receipts += row.cents;
+          }
+        case LineKind.adjustment:
+          break;
+      }
+    }
+  }
+
+  BigInt? _median() {
+    final prices = _prices;
+    if (prices == null || prices.isEmpty) return null;
+    final count = prices.values.reduce((sum, value) => sum + value);
+    var seen = 0;
+    BigInt? lower;
+    for (final value in prices.keys.toList()..sort()) {
+      seen += prices[value]!;
+      if (seen > (count - 1) ~/ 2) lower ??= value;
+      if (seen > count ~/ 2)
+        return roundSpendingRatio(lower! + value, BigInt.two);
+    }
+    return null;
+  }
+
+  ShoppingSummary build() => ShoppingSummary(
+    days: _days.length,
+    daySpan: _days.isEmpty ? 0 : _days.reduce(max) - _days.reduce(min),
+    weekdays: Map.unmodifiable(_weekdays),
+    largest: _largest,
+    largestDay: _largestDay,
+    median: _median(),
+    itemDiscounts: _items,
+    receiptDiscounts: _receipts,
+    deposits: _deposits,
+    depositReturns: _depositReturns,
+    returns: _returns,
+    previousMonth: Map.unmodifiable(_previous),
+  );
 }
