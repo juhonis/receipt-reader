@@ -419,6 +419,9 @@ class _ManualReceiptPageState extends State<ManualReceiptPage> {
     }
     final ready = snapshot != null && changed && _reviewComplete;
     final locked = _pending != null;
+    final selected = _branches
+        ?.where((branch) => branch.id.value == _branchChoice)
+        .firstOrNull;
     final kinds = {
       LineKind.product: s.productKind,
       LineKind.discount: s.discountKind,
@@ -533,6 +536,16 @@ class _ManualReceiptPageState extends State<ManualReceiptPage> {
                       (value) => setState(() => _dateReviewed = value ?? false),
                     ),
                     field('manual-total', _total, s.totalLabel, hint: '0,00'),
+                    if (!_correcting && !locked)
+                      EarlyDuplicateNotice(
+                        store: widget.store,
+                        date: _date.text,
+                        total: _total.text,
+                        branchId: selected?.id,
+                        branchName:
+                            selected?.name ??
+                            (_branchChoice == 'new' ? _name.text : ''),
+                      ),
                     check(
                       'manual-total-reviewed',
                       s.manualTotalReviewed,

@@ -1,17 +1,41 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:receipt_reader/app.dart';
+import 'package:receipt_reader/capture_review.dart';
 import 'package:receipt_reader/receipt_import.dart';
 
 import 'support/empty_ocr.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('quality hints distinguish dark, clipped, soft and crisp samples', () {
+    final pixels = Uint8List(64 * 64 * 4);
+    expect(assessCapture(pixels, 64), CaptureWarning.dark);
+    pixels.fillRange(0, pixels.length, 255);
+    expect(assessCapture(pixels, 64), CaptureWarning.bright);
+    pixels.fillRange(0, pixels.length, 160);
+    expect(assessCapture(pixels, 64), CaptureWarning.soft);
+    pixels.fillRange(64 * 32 * 4, 64 * 34 * 4, 35);
+    expect(assessCapture(pixels, 64), isNull);
+  });
+
+  test('rotation swaps upright dimensions and owns its pixels', () async {
+    final original = await ReceiptEvidence.decode(
+      await File('test/fixtures/rotated.jpg').readAsBytes(),
+    );
+    final rotated = original.rotatedClockwise();
+    original.dispose();
+    expect(rotated.image.width, 12);
+    expect(rotated.image.height, 8);
+    expect(await rotated.image.toByteData(), isNotNull);
+    rotated.dispose();
+  });
   const channel = MethodChannel('receipt_reader/import');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -65,6 +89,52 @@ void main() {
       }
     },
   );
+
+  testWidgets('retaking a dark photo releases it before reopening the camera', (
+    tester,
+  ) async {
+    final evidence = (await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      ui.Canvas(recorder)
+          .drawColor(const ui.Color(0xff000000), ui.BlendMode.src);
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(512, 512);
+      picture.dispose();
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      return ReceiptEvidence.decode(Uint8List.sublistView(bytes!));
+    }))!;
+    var calls = 0;
+    var released = false;
+    await tester.pumpWidget(
+      ReceiptReaderApp(
+        cameraCapture: () async {
+          if (++calls == 1) return evidence;
+          released = evidence.isDisposed;
+          return null;
+        },
+      ),
+    );
+    await tester.tap(find.byKey(const Key('capture-receipt')));
+    final retake = find.text('Ota uusi kuva');
+    for (
+      var attempt = 0;
+      attempt < 100 && retake.evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Käytä silti'), findsOneWidget);
+    await tester.tap(retake);
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(released, isTrue);
+    expect(find.byKey(const Key('receipt-evidence')), findsNothing);
+  });
 
   testWidgets('camera opens review and disposes evidence when review closes', (
     tester,

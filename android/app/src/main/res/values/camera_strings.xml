@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="camera_hint">Sovita koko kuitti kuvaan ja pidä puhelin vakaana. Kuvaa ei tallenneta galleriaan.</string>
+    <string name="camera_hint">Sovita koko kuitti kuvaan</string>
+    <string name="camera_tap">Napauta tarkentaaksesi</string>
+    <string name="camera_focusing">Tarkennetaan…</string>
+    <string name="camera_focused">Tarkennettu</string>
+    <string name="camera_retry">Tarkennus epäonnistui. Napauta uudelleen.</string>
     <string name="camera_cancel">Peruuta</string>
     <string name="camera_capture">Ota kuva</string>
     <string name="camera_capturing">Otetaan kuvaa…</string>

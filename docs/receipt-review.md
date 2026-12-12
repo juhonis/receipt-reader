@@ -79,8 +79,14 @@ posted amount and payment already reconcile.
 
 ## Possible duplicate receipts
 
-New OCR and manually entered receipts are checked against live saved receipts
-when saving. A matching printed calendar date and minute raises a possible-duplicate
+New OCR drafts and manual entries show a tappable warning as soon as enough
+header fields are available, without requiring valid product rows. **Vertaa tietoja**
+opens a comparison with the saved receipt(s). Continue reviewing or discard the
+unsaved draft. Editing the date, branch or total refreshes the warning. This
+preliminary check never replaces a saved receipt. Saving always checks live
+history again, even if the preliminary lookup failed or found no matches.
+
+A matching printed calendar date and minute raises a possible-duplicate
 warning even if branch, total or seconds differ, so a corrected rescan can replace
 a bad earlier reading. If either time is missing, the warning requires the same
 day, branch (identity or complete normalized name) and total. Different known

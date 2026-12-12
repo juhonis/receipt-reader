@@ -18,6 +18,16 @@ decoded pixels follow the same review lifetime. Captures are limited to 12 milli
 pixels and the same 20 MiB input cap. Cancel/backgrounding closes the camera.
 PDF, multiple selection and image-backed persisted drafts remain deferred.
 
+The Android camera requests portrait orientation and aligns JPEG rotation with
+the display and rear sensor, not the phone’s tilt above a table. The corner
+guides never crop the photo. Tap to focus; exposure and focus regions depend
+on hardware support. The shutter waits at most one second for focus lock and
+also works on fixed-focus cameras. An in-memory 512 × 512 center sample checks
+for severe darkness, clipping or too few sharp edges. This is a hint, not a
+readability guarantee. Retake or continue; other captures proceed directly to
+OCR. Gallery imports and pairing codes skip this check. If recognition fails
+or no layout is found, rotate the image clockwise and retry before editing.
+
 Android can recover supported row alignment and reread unresolved fields from the
 same pixels before preparing the draft. There are at most three additional
 readings, all in memory and within the image limits below. Cancellation waits for

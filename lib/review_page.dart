@@ -632,7 +632,7 @@ class _ReviewPageState extends State<ReviewPage> {
       context: context,
       builder: (_) => RelationshipDialog(
         finding: group.finding,
-        image: widget.evidence?.image,
+        image: _evidence?.image,
         source: null,
         targets: [
           for (var i = 0; i < _rows.length; i++)
@@ -873,7 +873,7 @@ class _ReviewPageState extends State<ReviewPage> {
         done: _problemDone(group, unresolved),
         message:
             '${label(finding)}${_rowDecisions[group.indices.first] == null ? '' : '\n${rowEvidenceKindLabel(AppLocalizations.of(context)!, _rowDecisions[group.indices.first]!.kind)}'}',
-        image: widget.evidence?.image,
+        image: _evidence?.image,
         evidenceWords: {
           ...finding.words,
           if (row != null) ..._rowEvidence(row),
@@ -986,7 +986,7 @@ class _ReviewPageState extends State<ReviewPage> {
     final approval = await showDialog<Object>(
       context: context,
       builder: (_) => PageEvidenceDialog(
-        image: widget.evidence!.image,
+        image: _evidence!.image,
         snapshot: _snapshot,
         guided: _streamlined,
         initiallyCompleted: _guidedReviewCompleted,
@@ -1010,7 +1010,7 @@ class _ReviewPageState extends State<ReviewPage> {
     final note = await showDialog<String>(
       context: context,
       builder: (_) => GeometryEvidenceDialog(
-        image: widget.evidence!.image,
+        image: _evidence!.image,
         contextData: _draft!.parseContext!,
         finding: _findings[index],
         allowed: audit.resolvableGeometry.contains(index),
@@ -1057,9 +1057,7 @@ class _ReviewPageState extends State<ReviewPage> {
 
   bool get _hasLayoutContext {
     final data = _draft?.parseContext;
-    final image = widget.evidence?.isDisposed == false
-        ? widget.evidence!.image
-        : null;
+    final image = _evidence?.isDisposed == false ? _evidence!.image : null;
     return data != null &&
         image != null &&
         data.page.width == image.width &&
@@ -1079,12 +1077,12 @@ class _ReviewPageState extends State<ReviewPage> {
       context: context,
       builder: (_) => LayoutReviewDialog(
         contextData: _draft!.parseContext!,
-        image: widget.evidence!.image,
+        image: _evidence!.image,
         highlights: highlights,
       ),
     );
     if (!mounted || fresh == null) return;
-    final evidence = widget.evidence!.clone();
+    final evidence = _evidence!.clone();
     try {
       final saved = await Navigator.of(context).push<bool>(
         MaterialPageRoute<bool>(
@@ -1142,7 +1140,7 @@ class _ReviewPageState extends State<ReviewPage> {
       context: context,
       builder: (_) => RowEvidenceDialog(
         finding: group?.finding ?? _findings[index],
-        image: widget.evidence?.image,
+        image: _evidence?.image,
         targets: [
           for (var i = 0; i < _rows.length; i++)
             RelationshipTarget(_rows[i], _rows[i].input, i + 1),
@@ -1199,7 +1197,7 @@ class _ReviewPageState extends State<ReviewPage> {
       context: context,
       builder: (_) => RelationshipDialog(
         finding: finding,
-        image: widget.evidence?.image,
+        image: _evidence?.image,
         source: _findingRow(finding)?.input,
         targets: [
           for (var i = 0; i < _rows.length; i++)
@@ -1354,7 +1352,7 @@ class _ReviewPageState extends State<ReviewPage> {
       context: context,
       builder: (_) => _FindingDialog(
         finding: finding,
-        image: widget.evidence?.image,
+        image: _evidence?.image,
         message: message,
         initialNote: _findingNotes[index] ?? '',
         allowed: _canResolve(finding),
@@ -1381,16 +1379,28 @@ class _ReviewPageState extends State<ReviewPage> {
   int _recognitionGeneration = 0, _financialEdits = 0;
   double _itemTop = .2, _priceLeft = .75;
 
+  late ReceiptEvidence? _evidence = widget.evidence;
+
+  void _rotateAndRetry() {
+    final previous = _evidence!;
+    _evidence = previous.rotatedClockwise();
+    previous.dispose();
+    _ocr = null;
+    _layoutIssue = null;
+    _manualLayout = false;
+    unawaited(_recognize());
+  }
+
   Future<void> _recognize() async {
     if (_recognizing || _financialEdits != 0 || _draft != null) return;
     final generation = ++_recognitionGeneration;
-    final evidence = widget.evidence!;
+    final evidence = _evidence!;
     bool current() =>
         mounted &&
         generation == _recognitionGeneration &&
         _financialEdits == 0 &&
         _draft == null &&
-        identical(widget.evidence, evidence) &&
+        identical(_evidence, evidence) &&
         !evidence.isDisposed;
     setState(() {
       _recognizing = true;
@@ -1459,7 +1469,7 @@ class _ReviewPageState extends State<ReviewPage> {
       context: context,
       builder: (_) => LayoutReviewDialog(
         manual: true,
-        image: widget.evidence!.image,
+        image: _evidence!.image,
         contextData: ReceiptParseContext(
           page,
           _itemTop * page.height,
@@ -1514,7 +1524,7 @@ class _ReviewPageState extends State<ReviewPage> {
       _rows.single.dispose();
       _rows.clear();
       _seed(widget.draft!);
-    } else if (widget.evidence != null &&
+    } else if (_evidence != null &&
         (supportsReceiptOcr || widget.recognizer != null)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_recognize());
@@ -1581,7 +1591,7 @@ class _ReviewPageState extends State<ReviewPage> {
   void dispose() {
     _recognitionGeneration++;
     _recognition?.cancel();
-    widget.evidence?.dispose();
+    _evidence?.dispose();
     _reviewScroll.dispose();
     _branch.dispose();
     _date.dispose();
@@ -1703,16 +1713,13 @@ class _ReviewPageState extends State<ReviewPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(s.rowEvidenceHint),
-                if (widget.evidence != null)
+                if (_evidence != null)
                   SizedBox(
                     height: 240,
                     width: 600,
                     child: CustomPaint(
                       key: const Key('row-evidence-crop'),
-                      painter: ReceiptEvidencePainter(
-                        widget.evidence!.image,
-                        words,
-                      ),
+                      painter: ReceiptEvidencePainter(_evidence!.image, words),
                     ),
                   ),
                 SelectableText(words.map((word) => word.text).join(' ')),
@@ -1809,24 +1816,24 @@ class _ReviewPageState extends State<ReviewPage> {
               child: FittedBox(
                 fit: BoxFit.contain,
                 child: SizedBox(
-                  width: widget.evidence!.image.width.toDouble(),
-                  height: widget.evidence!.image.height.toDouble(),
+                  width: _evidence!.image.width.toDouble(),
+                  height: _evidence!.image.height.toDouble(),
                   child: Stack(
                     children: [
                       RawImage(
                         key: const Key('receipt-evidence'),
-                        image: widget.evidence!.image,
+                        image: _evidence!.image,
                         fit: BoxFit.contain,
                       ),
                       if (_ocr != null && _draft == null && _manualLayout) ...[
                         Positioned(
-                          top: _itemTop * widget.evidence!.image.height,
+                          top: _itemTop * _evidence!.image.height,
                           left: 0,
                           right: 0,
                           child: Container(height: 4, color: Colors.red),
                         ),
                         Positioned(
-                          left: _priceLeft * widget.evidence!.image.width,
+                          left: _priceLeft * _evidence!.image.width,
                           top: 0,
                           bottom: 0,
                           child: Container(width: 4, color: Colors.blue),
@@ -1843,8 +1850,20 @@ class _ReviewPageState extends State<ReviewPage> {
     );
     final page = Scaffold(
       appBar: AppBar(title: Text(s.reviewTitle)),
-      bottomNavigationBar: sticky
-          ? SafeArea(
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.store != null && widget._initial == null && _draft != null)
+            EarlyDuplicateNotice(
+              store: widget.store!,
+              date: _date.text,
+              total: _total.text,
+              branchId: _selectedBranch?.id,
+              branchName: _branch.text,
+            ),
+          if (sticky)
+            SafeArea(
               top: false,
               minimum: const EdgeInsets.fromLTRB(12, 4, 12, 8),
               child: canSave
@@ -1854,12 +1873,13 @@ class _ReviewPageState extends State<ReviewPage> {
                       onPressed: () => _nextCheck(validation, audit),
                       child: Text(s.ocrNextCheck),
                     ),
-            )
-          : null,
+            ),
+        ],
+      ),
       body: SafeArea(
         child: Row(
           children: [
-            if (wide && widget.evidence != null) Expanded(child: preview()),
+            if (wide && _evidence != null) Expanded(child: preview()),
             Expanded(
               child: Center(
                 child: ConstrainedBox(
@@ -1892,7 +1912,7 @@ class _ReviewPageState extends State<ReviewPage> {
                               ? s.reviewNotice
                               : s.ocrQuickReviewNotice,
                         ),
-                      if (widget.evidence != null && compact)
+                      if (_evidence != null && compact)
                         ExpansionTile(
                           key: const PageStorageKey('ocr-original-image'),
                           title: Text(s.ocrOriginalImage),
@@ -1901,12 +1921,12 @@ class _ReviewPageState extends State<ReviewPage> {
                             SizedBox(height: 360, child: preview()),
                           ],
                         )
-                      else if (widget.evidence != null && !wide) ...[
+                      else if (_evidence != null && !wide) ...[
                         Text(s.imageEvidenceHint),
                         SizedBox(height: 360, child: preview()),
                       ],
                       if (compact) _problemQueue(findingText),
-                      if (widget.evidence != null &&
+                      if (_evidence != null &&
                           (supportsReceiptOcr ||
                               widget.recognizer != null)) ...[
                         if (!compact) Text(s.ocrExperiment),
@@ -1930,6 +1950,16 @@ class _ReviewPageState extends State<ReviewPage> {
                             child: Text(s.cancelAction),
                           ),
                         ],
+                        if (!_recognizing &&
+                            _draft == null &&
+                            _financialEdits == 0 &&
+                            (_ocrFailed || _ocr != null))
+                          TextButton.icon(
+                            key: const Key('rotate-receipt'),
+                            icon: const Icon(Icons.rotate_right),
+                            onPressed: _rotateAndRetry,
+                            label: Text(s.rotateReceipt),
+                          ),
                         if (_ocrFailed) Text(s.ocrFailure),
                         if (_ocrCancelled) Text(s.ocrCancelled),
                         if (_financialEdits != 0 && _draft == null)
@@ -2145,7 +2175,7 @@ class _ReviewPageState extends State<ReviewPage> {
                                 Text(s.coverageMissing),
                                 for (final word in coverage.unassignedWords)
                                   Text(word.text),
-                                if (widget.evidence != null)
+                                if (_evidence != null)
                                   TextButton(
                                     onPressed: () => _showEvidenceWords(
                                       coverage.unassignedWords,
@@ -2632,7 +2662,7 @@ class _ReviewPageState extends State<ReviewPage> {
                                   ),
                                 if (!_streamlined &&
                                     _draft != null &&
-                                    widget.evidence != null)
+                                    _evidence != null)
                                   CheckboxListTile(
                                     key: ValueKey('row-image-compared-$i'),
                                     title: Text(s.rowImageCompared),

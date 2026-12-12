@@ -1,7 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:receipt_domain/receipt_domain.dart';
 import 'package:receipt_parser/receipt_parser.dart'
-    show formatCents, receiptItemName;
+    show formatCents, parseCents, receiptItemName;
 import 'package:receipt_storage/receipt_storage.dart';
 
 import 'app_version.dart';
@@ -39,8 +41,17 @@ class DuplicateSaveChoice {
 Future<List<StoredReceipt>> findDuplicateReceipts(
   LocalStore store,
   ReceiptSnapshot incoming,
+) => _findOnDay(
+  store,
+  incoming.date,
+  (saved) => receiptDuplicateReason(incoming, saved) != null,
+);
+
+Future<List<StoredReceipt>> _findOnDay(
+  LocalStore store,
+  StoredReceiptDate d,
+  bool Function(ReceiptSnapshot) matchesHeader,
 ) async {
-  final d = incoming.date;
   final day = StoredReceiptDate.parse('${d.day}.${d.month}.${d.year}');
   final filter = HistoryFilter(fromDate: day, throughDate: day);
   final matches = <StoredReceipt>[];
@@ -50,14 +61,174 @@ Future<List<StoredReceipt>> findDuplicateReceipts(
       offset: offset,
       filter: filter,
     );
-    matches.addAll(
-      page.where(
-        (r) => receiptDuplicateReason(incoming, r.document.snapshot) != null,
-      ),
-    );
+    matches.addAll(page.where((r) => matchesHeader(r.document.snapshot)));
     if (page.length < 200) break;
   }
   return List.unmodifiable(matches);
+}
+
+class EarlyDuplicateNotice extends StatefulWidget {
+  const EarlyDuplicateNotice({
+    super.key,
+    required this.store,
+    required this.date,
+    required this.total,
+    required this.branchId,
+    required this.branchName,
+  });
+
+  final LocalStore store;
+  final String date, total, branchName;
+  final DurableId? branchId;
+
+  @override
+  State<EarlyDuplicateNotice> createState() => _EarlyDuplicateNoticeState();
+}
+
+class _EarlyDuplicateNoticeState extends State<EarlyDuplicateNotice> {
+  Timer? _timer;
+  int _generation = 0;
+  List<StoredReceipt> _matches = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+
+  @override
+  void didUpdateWidget(EarlyDuplicateNotice oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.store != oldWidget.store ||
+        widget.date != oldWidget.date ||
+        widget.total != oldWidget.total ||
+        widget.branchId != oldWidget.branchId ||
+        widget.branchName != oldWidget.branchName) {
+      _schedule();
+    }
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    final generation = ++_generation;
+    _matches = const [];
+    final input = widget;
+    final StoredReceiptDate date;
+    try {
+      date = StoredReceiptDate.parse(input.date);
+    } on ReceiptDataException {
+      return;
+    }
+    final total = parseCents(input.total);
+    if (date.hour == null &&
+        (total == null || input.branchName.trim().isEmpty)) {
+      return;
+    }
+    _timer = Timer(const Duration(milliseconds: 300), () async {
+      try {
+        final matches = await _findOnDay(
+          input.store,
+          date,
+          (saved) =>
+              duplicateHeaderReason(
+                date: date,
+                branchName: input.branchName,
+                branchId: input.branchId,
+                totalCents: total,
+                saved: saved,
+              ) !=
+              null,
+        );
+        if (mounted && generation == _generation && matches.isNotEmpty) {
+          setState(() => _matches = matches);
+        }
+      } catch (_) {
+        return;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _compare() async {
+    final strings = AppLocalizations.of(context)!;
+    final matches = _matches;
+    final input = widget;
+    final discard = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                strings.duplicateTitle,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              Text(
+                strings.duplicateIncoming,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              if (input.branchName.isNotEmpty) Text(input.branchName),
+              Text(input.date),
+              if (parseCents(input.total) case final amount?)
+                Text('${formatCents(amount)} €'),
+              for (final match in matches) ...[
+                const Divider(),
+                Text(
+                  strings.duplicateExisting,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                _ReceiptSummary(match.document.snapshot),
+              ],
+              FilledButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(strings.duplicateContinue),
+              ),
+              TextButton(
+                key: const Key('early-discard'),
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(strings.duplicateDiscardNew),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mounted &&
+        discard == true &&
+        identical(matches, _matches) &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.pop(context, false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_matches.isEmpty) return const SizedBox.shrink();
+    final strings = AppLocalizations.of(context)!;
+    return Material(
+      color: Theme.of(context).colorScheme.tertiaryContainer,
+      child: SafeArea(
+        top: false,
+        bottom: false,
+        child: TextButton.icon(
+          key: const Key('early-duplicate'),
+          onPressed: _compare,
+          icon: const Icon(Icons.content_copy),
+          label: Text('${strings.duplicateEarly} ${strings.duplicateCompare}'),
+        ),
+      ),
+    );
+  }
 }
 
 /// Normal saves with no candidate add no dialog or extra confirmation. Lookup
@@ -87,6 +258,32 @@ Future<DuplicateSaveChoice?> chooseDuplicateSave(
       incoming: incoming.document.snapshot,
       initial: matches,
     ),
+  );
+}
+
+class _ReceiptSummary extends StatelessWidget {
+  const _ReceiptSummary(this.receipt);
+  final ReceiptSnapshot receipt;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(receipt.branch.name),
+      Text(receiptDateText(receipt.date)),
+      Text('${formatCents(receipt.totalCents)} €'),
+      ExpansionTile(
+        title: Text(
+          AppLocalizations.of(context)!.duplicateItems(receipt.items.length),
+        ),
+        children: [
+          for (final item in receipt.items)
+            Text(
+              '${receiptItemName(item.name)} · ${formatCents(item.cents)} €',
+            ),
+        ],
+      ),
+    ],
   );
 }
 
@@ -129,23 +326,6 @@ class _DuplicateDialogState extends State<_DuplicateDialog> {
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
-    Widget summary(ReceiptSnapshot r) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(r.branch.name),
-        Text(receiptDateText(r.date)),
-        Text('${formatCents(r.totalCents)} €'),
-        ExpansionTile(
-          title: Text(s.duplicateItems(r.items.length)),
-          children: [
-            for (final item in r.items)
-              Text(
-                '${receiptItemName(item.name)} · ${formatCents(item.cents)} €',
-              ),
-          ],
-        ),
-      ],
-    );
     return AlertDialog(
       title: Text(s.duplicateTitle),
       scrollable: true,
@@ -155,7 +335,7 @@ class _DuplicateDialogState extends State<_DuplicateDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(s.duplicateIncoming),
-            summary(widget.incoming),
+            _ReceiptSummary(widget.incoming),
             if (_loading) const LinearProgressIndicator(),
             if (_matches == null) ...[
               Text(s.duplicateLookupFailed),
@@ -174,7 +354,7 @@ class _DuplicateDialogState extends State<_DuplicateDialog> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(s.duplicateExisting),
-                        summary(old.document.snapshot),
+                        _ReceiptSummary(old.document.snapshot),
                         Text(
                           receiptDuplicateReason(
                                     widget.incoming,
