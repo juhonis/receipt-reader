@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:receipt_domain/receipt_domain.dart';
 import 'package:receipt_parser/receipt_parser.dart';
 import 'package:receipt_reader/local_store.dart';
+import 'package:receipt_reader/spending_service.dart';
 import 'package:receipt_storage/receipt_storage.dart';
 
 import '../packages/receipt_storage/test/catalog_support.dart';
@@ -28,6 +29,18 @@ void main() {
     );
     await directory.delete(recursive: true);
   });
+
+  test(
+    'breakdown preference persists without changing receipt storage',
+    () async {
+      expect(await store.readBreakdown(), isNull);
+      await store.saveBreakdown(SpendingBreakdownMode.category);
+      await store.close();
+      store = WorkspaceStore(await ReceiptWorkspace.open(directory));
+      expect(await store.readBreakdown(), SpendingBreakdownMode.category);
+      expect(await store.history(), isEmpty);
+    },
+  );
 
   test(
     'catalog, scoped reports and reviewed edits use the active repository',

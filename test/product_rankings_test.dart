@@ -369,6 +369,7 @@ void main() {
     t.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
     await t.pumpAndSettle();
+    await tap(t, 'breakdown-product');
     await tap(t, 'product-ranking-all');
     await tap(t, 'ranked-product-${p.link.id.value}');
     if (find.byType(PurchaseSummaryView).evaluate().isEmpty) {

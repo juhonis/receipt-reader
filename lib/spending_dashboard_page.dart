@@ -52,7 +52,30 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
   late Future<SpendingDashboard> _result;
   late SpendingDashboardQuery _query;
   bool _compareCategories = false;
-  SpendingBreakdownMode _breakdown = SpendingBreakdownMode.product;
+  SpendingBreakdownMode? _chosenMode;
+  SpendingBreakdownMode get _breakdown =>
+      _chosenMode ??
+      (_phone ? SpendingBreakdownMode.branch : SpendingBreakdownMode.product);
+
+  Future<void> _restoreMode() async {
+    final store = widget.store;
+    if (store is! DashboardPreferences) return;
+    try {
+      final mode = await (store as DashboardPreferences).readBreakdown();
+      if (mounted && mode != null && _chosenMode == null) {
+        setState(() => _chosenMode = mode);
+      }
+    } catch (_) {
+      return;
+    }
+  }
+
+  void _selectMode(SpendingBreakdownMode mode) {
+    setState(() => _chosenMode = mode);
+    if (widget.store case final DashboardPreferences preferences) {
+      preferences.saveBreakdown(mode).ignore();
+    }
+  }
 
   StoredReceiptDate _today() {
     final day = helsinkiCalendarDate(widget.clock());
@@ -64,6 +87,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _anchor = _today();
+    _restoreMode();
     _result = _load();
   }
 
@@ -528,7 +552,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
                   data: data,
                   onUnlinked: () => _receipts(period, unlinkedOnly: true),
                   mode: _breakdown,
-                  onMode: (value) => setState(() => _breakdown = value),
+                  onMode: _selectMode,
                   onProduct:
                       !_openingProduct && canOpenRankedProduct(widget.store)
                       ? (product) => _product(product, data)
@@ -540,74 +564,103 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
                       ? null
                       : () => _allProducts(data),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    ChoiceChip(
-                      key: const Key('dashboard-chart-trend'),
-                      selected: !_compareCategories,
-                      onSelected: (_) =>
-                          setState(() => _compareCategories = false),
-                      label: Text(s.dashboardTrend),
-                    ),
-                    ChoiceChip(
-                      key: const Key('dashboard-chart-categories'),
-                      selected: _compareCategories,
-                      onSelected: (_) =>
-                          setState(() => _compareCategories = true),
-                      label: Text(s.dashboardCategoryComparison),
-                    ),
-                    if (!_compareCategories)
-                      DashboardInfoButton(
-                        key: const Key('dashboard-trend-info'),
-                        title: s.dashboardTrend,
-                        paragraphs: [s.dashboardChartNotice],
+                if (_phone && _breakdown == SpendingBreakdownMode.category) ...[
+                  ExpansionTile(
+                    key: const Key('dashboard-chart-categories'),
+                    title: Text(s.dashboardCategoryComparison),
+                    children: [
+                      CategoryComparisonView(
+                        data: data,
+                        onCategory: (category, comparison) =>
+                            _receipts(comparison, category: category),
                       ),
-                  ],
-                ),
-                if (_compareCategories)
-                  CategoryComparisonView(
-                    data: data,
-                    onCategory: (category, comparison) =>
-                        _receipts(comparison, category: category),
-                  )
-                else ...[
-                  if (!_phone) _SpendingChart(data: data, onPeriod: _receipts),
-                  const SizedBox(height: 12),
-                  CategorySpendingView(
-                    summary: data.categories,
-                    onCategory: (category) =>
-                        _receipts(period, category: category),
-                    compact: true,
+                    ],
+                  ),
+                  ExpansionTile(
+                    title: Text(s.categorySpendingTitle),
+                    children: [
+                      CategorySpendingView(
+                        summary: data.categories,
+                        onCategory: (category) =>
+                            _receipts(period, category: category),
+                        compact: true,
+                      ),
+                    ],
                   ),
                 ],
-                const SizedBox(height: 8),
-                ExpansionTile(
-                  key: const Key('dashboard-store-details'),
-                  title: Text(s.dashboardStoreDetails),
-                  children: [
-                    StoreSpendingView(
+                if (!_phone) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        key: const Key('dashboard-chart-trend'),
+                        selected: !_compareCategories,
+                        onSelected: (_) =>
+                            setState(() => _compareCategories = false),
+                        label: Text(s.dashboardTrend),
+                      ),
+                      ChoiceChip(
+                        key: const Key('dashboard-chart-categories'),
+                        selected: _compareCategories,
+                        onSelected: (_) =>
+                            setState(() => _compareCategories = true),
+                        label: Text(s.dashboardCategoryComparison),
+                      ),
+                      if (!_compareCategories)
+                        DashboardInfoButton(
+                          key: const Key('dashboard-trend-info'),
+                          title: s.dashboardTrend,
+                          paragraphs: [s.dashboardChartNotice],
+                        ),
+                    ],
+                  ),
+                  if (_compareCategories)
+                    CategoryComparisonView(
                       data: data,
-                      onBranch: (branch) =>
-                          _receipts(period, forBranch: branch),
+                      onCategory: (category, comparison) =>
+                          _receipts(comparison, category: category),
+                    )
+                  else ...[
+                    _SpendingChart(data: data, onPeriod: _receipts),
+                    const SizedBox(height: 12),
+                    CategorySpendingView(
+                      summary: data.categories,
+                      onCategory: (category) =>
+                          _receipts(period, category: category),
+                      compact: true,
                     ),
                   ],
-                ),
-                ExpansionTile(
-                  key: const Key('dashboard-product-details'),
-                  title: Text(s.dashboardProductDetails),
-                  children: [
-                    ProductSpendingView(
-                      summary: data.products,
-                      showAllLink: false,
-                      onProduct:
-                          !_openingProduct && canOpenRankedProduct(widget.store)
-                          ? (product) => _product(product, data)
-                          : null,
-                    ),
-                  ],
-                ),
+                ],
+                const SizedBox(height: 8),
+                if (!_phone || _breakdown == SpendingBreakdownMode.branch)
+                  ExpansionTile(
+                    key: const Key('dashboard-store-details'),
+                    title: Text(s.dashboardStoreDetails),
+                    children: [
+                      StoreSpendingView(
+                        data: data,
+                        onBranch: (branch) =>
+                            _receipts(period, forBranch: branch),
+                      ),
+                    ],
+                  ),
+                if (!_phone || _breakdown == SpendingBreakdownMode.product)
+                  ExpansionTile(
+                    key: const Key('dashboard-product-details'),
+                    title: Text(s.dashboardProductDetails),
+                    children: [
+                      ProductSpendingView(
+                        summary: data.products,
+                        showAllLink: false,
+                        onProduct:
+                            !_openingProduct &&
+                                canOpenRankedProduct(widget.store)
+                            ? (product) => _product(product, data)
+                            : null,
+                      ),
+                    ],
+                  ),
                 ExpansionTile(
                   key: const Key('dashboard-period-details'),
                   title: Text(s.dashboardExactPeriods),

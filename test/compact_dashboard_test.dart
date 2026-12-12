@@ -6,6 +6,24 @@ import 'product_rankings_test.dart' show open, tap;
 import 'support/ranking_store.dart';
 
 void main() {
+  testWidgets('phone starts with store bars and opens missing product links', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final store = RankingStore();
+    await store.seed([(null, 100)]);
+    await open(tester, store);
+    expect(find.byKey(const Key('store-ranked-bars')), findsOneWidget);
+    expect(find.byKey(const Key('store-share-ring')), findsNothing);
+    await tap(tester, 'breakdown-product');
+    await tap(tester, 'dashboard-unlinked');
+    expect(store.historyFilters.last!.unlinkedOnly, isTrue);
+    expect(store.historyFilters.last!.fromDate!.day, 1);
+  });
+
   testWidgets(
     'phone chart fits, selects gaps and opens cumulative date ranges',
     (tester) async {
