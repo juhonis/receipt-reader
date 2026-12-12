@@ -1,14 +1,20 @@
 # Spending dashboard and home tabs
 
-**Seuranta** opens **Viikko- ja kuukausiseuranta** by default. **Kuitit** contains
+**Seuranta** is the default home tab and includes the
+[full-range Kulutus summary](spending-summary.md). **Kuitit** contains
 import/manual entry, receipt history/correction/deletion, catalog management,
-backups and the [full-range Kulutus summary](spending-summary.md). Both tabs work
+and backups. Both tabs work
 offline on Android and Windows. Tab switching preserves dashboard filters and
 scroll position; returning reloads totals. An unavailable dataset opens recovery
 and disables analytics until recovered. The no-storage development harness also
 disables analytics.
 
 ## Navigation and charts
+
+On phones (under 600 logical pixels), tap the pinned date to select a period
+or open the calendar. The filter button opens branch selection. Remove a
+branch with the chip below the controls. Pull down to refresh. Larger screens
+keep the inline controls and refresh button.
 
 Select **Viikko**, **Kuukausi**, **Vuosi** or **Oma aikaväli**, and one branch or
 all branches. Weeks run Monday–Sunday; months/years use the Helsinki calendar,
@@ -22,8 +28,14 @@ pressing the date reopens its editor.
 **Jakson nettokulutus** shows the signed net, comparison change/previous total,
 receipt count and average. Its info button explains exact comparison windows and
 coverage and links to both comparison receipt lists. Receipt count opens selected
-history. **Kulutuksen jakauma** follows, with product/store/category share modes;
-the choice survives filter changes. **Kulutuksen kehitys / Tuoteryhmien vertailu**
+history. On phones the selected trend follows the summary. **Kulutuksen jakauma**
+defaults to stores on phones and products on wider screens. The last choice is
+saved in the local workspace's `dashboard-mode` file, outside receipt backups
+and sync. Phones show up to four ranked positive groups, with remaining stores
+and categories under **Muut** and a separate full product list. Exact figures
+follow the active mode. Missing product links open the corresponding receipts,
+filtered before pagination; linked products without categories do not qualify.
+On wider screens **Kulutuksen kehitys / Tuoteryhmien vertailu**
 switches between the timeline with compact category totals and paired category
 comparison bars; that choice also survives filter changes. Exact store/product/period
 figures and coverage are expandable.
@@ -33,7 +45,12 @@ elapsed month for years, and at most 24 consecutive calendar-day groups for cust
 ranges, differing by at most one day. No bucket extends outside the selection;
 all buckets reconcile exactly to its total. Positive/negative nets appear
 above/below zero. Tooltips, accessibility labels and the exact-period list retain
-amounts, dates and counts; narrow layouts scroll horizontally.
+amounts, dates and counts. The phone overview fits the whole selection. Tap or
+drag to select a bucket, then tap its amount to open receipts. In monthly
+**Kertymä**, the step line is the sum of recorded receipts so far; a point marks
+each observed day. The dashed comparison uses only the previous comparison
+window. Each amount opens its own inclusive range from the start of the month.
+No amount is shown before the first receipt or past the end of that series.
 
 Timeline bars and exact-period entries open history with that bucket's inclusive
 dates and the branch filter. The selected receipt button opens the entire selected
@@ -64,7 +81,27 @@ uses a positive previous net, rounded to one decimal, half away from zero. A zer
 or negative previous net has no percentage. If either window has no receipts,
 comparison is missing rather than treating absence as measured zero.
 
-## Share charts
+## Shopping and changes
+
+**Mikä muuttui?** uses the matched comparison windows, not the headline total
+when it includes extra days. It shows the largest nonzero named category change,
+receipt count changes and changes in rounded average receipt value where available.
+It is omitted if either side lacks receipts or none of those metrics changed.
+
+**Ostokäyttäytyminen** counts distinct printed days with receipts, including
+returns. Mean gap divides the first-to-last day span by one less than the day
+count. Weekday totals are signed and based on the printed date. The largest
+receipt opens that day's history; the branch with the most receipts opens its
+history. Median uses a histogram of signed totals, averaging the middle pair
+with cent rounding; it is omitted beyond 4096 distinct amounts. Day storage
+is bounded by the supported calendar, not the number of receipts.
+
+**Alennukset ja palautukset** reports signed item and receipt discounts,
+positive deposits, negative deposit returns, net deposits and negative product
+lines separately. These are components already in the total, not extra savings
+or a measurement of outstanding bottles.
+
+## Share charts on wider screens
 
 Every share denominator is the sum of **positive eligible group nets**, after
 netting returns/item discounts within each group. Zero/negative groups do not

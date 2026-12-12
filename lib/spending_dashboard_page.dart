@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:receipt_domain/receipt_domain.dart';
 import 'package:receipt_parser/receipt_parser.dart';
@@ -337,6 +338,15 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
         ? first.year == 1970
         : first.year == 1970 && first.month == 1;
     final next = period.lastDay < purchaseCalendarDay(_query.today);
+    final title = !_phone
+        ? _range(period)
+        : switch (_unit) {
+            SpendingPeriodUnit.month => DateFormat.yMMMM(
+              'fi',
+            ).format(DateTime.utc(first.year, first.month)),
+            SpendingPeriodUnit.year => '${first.year}',
+            _ => _range(period),
+          };
     final branch = Row(
       children: [
         Expanded(
@@ -398,11 +408,13 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.calendar_today_outlined, size: 16),
-                const SizedBox(width: 6),
+                if (!_phone) ...[
+                  const Icon(Icons.calendar_today_outlined, size: 16),
+                  const SizedBox(width: 6),
+                ],
                 Flexible(
                   child: Text(
-                    _range(period),
+                    title,
                     key: const Key('dashboard-range'),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium
@@ -417,6 +429,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
                       child: const Icon(Icons.timelapse, size: 14),
                     ),
                   ),
+                if (_phone) const Icon(Icons.arrow_drop_down),
               ],
             ),
           ),
@@ -536,6 +549,22 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
             final data = snapshot.requireData,
                 period = data.query.selected,
                 totals = data.selected;
+            if (_phone && totals.receiptCount == 0) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 32),
+                child: Column(
+                  children: [
+                    const Icon(Icons.receipt_long_outlined, size: 40),
+                    const SizedBox(height: 12),
+                    Text(s.spendingEmpty, textAlign: TextAlign.center),
+                    Text(
+                      _range(period),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              );
+            }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -547,7 +576,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
                   onPreviousComparison: () =>
                       _receipts(data.query.comparisonPrevious!),
                 ),
-                if (_phone && totals.receiptCount > 0)
+                if (_phone)
                   MobileSpendingChart(data: data, onPeriod: _receipts),
                 SpendingChanges(data: data, onPeriod: _receipts),
                 SpendingBreakdownView(
@@ -672,6 +701,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
                   key: const Key('dashboard-period-details'),
                   title: Text(s.dashboardExactPeriods),
                   children: [
+                    if (_phone) _SpendingChart(data: data, onPeriod: _receipts),
                     for (final bucket in data.periods.reversed)
                       ListTile(
                         key: ValueKey(
@@ -679,7 +709,9 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
                         ),
                         title: Text(_range(bucket.period)),
                         subtitle: Text(
-                          '${formatCents(bucket.totals.totalCents)} € · ${s.spendingCount}: ${bucket.totals.receiptCount}${bucket.period.inProgress ? ' · ${s.dashboardInProgress}' : ''}',
+                          bucket.totals.receiptCount == 0
+                              ? '— · ${s.spendingCount}: 0'
+                              : '${formatCents(bucket.totals.totalCents)} € · ${s.spendingCount}: ${bucket.totals.receiptCount}${bucket.period.inProgress ? ' · ${s.dashboardInProgress}' : ''}',
                         ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => _receipts(bucket.period),

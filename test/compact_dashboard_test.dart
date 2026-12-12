@@ -96,6 +96,11 @@ void main() {
     addTearDown(t.view.resetDevicePixelRatio);
     final store = RankingStore();
     await open(t, store);
+    expect(find.byKey(const Key('dashboard-breakdown')), findsNothing);
+    expect(
+      find.text('Rajauksella ei löytynyt tallennettuja kuitteja.'),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('dashboard-refresh')), findsNothing);
     expect(find.byType(RefreshIndicator), findsOneWidget);
     expect(
