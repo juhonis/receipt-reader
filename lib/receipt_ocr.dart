@@ -68,7 +68,8 @@ final class ReceiptRecognition {
       // preserve already readable financial observations on conflicting reads.
       bool needsRead() =>
           needsReceiptRecognitionRetry(page) || needsReceiptFieldRetry(page);
-      if (!needsRead()) {
+      var retryLayout = needsLayoutRetry(page);
+      if (!retryLayout && !needsRead()) {
         return page;
       }
       final heights = page.words.map((w) => w.box.height).toList()..sort();
@@ -81,10 +82,10 @@ final class ReceiptRecognition {
         page.width,
         (page.words.map((w) => w.box.right).reduce(math.max) + margin).ceil(),
       );
-      final field = receiptFieldRegion(page);
+      final field = retryLayout ? null : receiptFieldRegion(page);
       for (final bounds in [
-        (left: 0, top: 0, right: image.width, bottom: image.height),
         ?field,
+        (left: 0, top: 0, right: image.width, bottom: image.height),
         if (right - left < image.width * .9)
           (left: left, top: 0, right: right, bottom: image.height),
       ]) {
@@ -102,13 +103,15 @@ final class ReceiptRecognition {
             top: bounds.top,
             bottom: bounds.bottom,
           );
-          final recovered =
-              recoverReceiptFields(page, candidate) ??
-              recoverReceiptRecognition(page, candidate);
+          final recovered = retryLayout
+              ? recoverLayoutReading(page, candidate)
+              : recoverReceiptFields(page, candidate) ??
+                    recoverReceiptRecognition(page, candidate);
           if (recovered != null) {
             page = recoverReceiptAlignment(recovered) ?? recovered;
+            retryLayout = needsLayoutRetry(page);
+            if (!retryLayout && !needsRead()) return page;
           }
-          if (!needsRead()) return page;
         } on Exception {
           if (_cancelled) rethrow;
           // A failed retry must not discard the valid original recognition.

@@ -2,7 +2,14 @@
 
 The normal Android and Windows OCR workflow uses quick or optional guided review.
 The receipt image remains beside the editable form on wide screens and above it
-on narrow screens. Recognition and parsing still run locally.
+in a collapsible **Alkuperäinen kuitti** section on phones after recognition.
+Recognition and parsing still run locally.
+
+On phones, the summary shows the row count, printed total and reconciliation
+status before the first outstanding problem. Tap a compact product to expand its
+editor. Incomplete rows open automatically. **Tarkista seuraava** jumps to a
+remaining problem or field; the bottom action becomes **Hyväksy ja tallenna**
+only when the regular save checks pass. The bottom action hides while typing.
 
 ## Everyday workflow
 
@@ -29,10 +36,20 @@ the request and releases the route's image; native work may finish shutting down
 before a retry can start.
 
 When layout detection abstains, **Aseta rajat käsin** opens explicit manual
-boundaries. Initial slider positions are examples, not detected boundaries.
+boundaries. On phones tap the first product and then a posted price on the
+zoomable image. Check the proposed lines, fine-tune with the sliders and preview
+before applying. Initial slider positions are examples, not detected boundaries.
 After draft preparation, **Tarkista kuitin asettelu** keeps layout inspection
 and adjustment available. Original OCR words and image evidence remain accessible.
 Recognition failure offers retry or manual entry; it never saves automatically.
+
+The parser can reconnect a detached day or total label to a uniquely adjacent,
+overlapping line without modifying OCR words. A complete customer notice can
+anchor the product section when the date is unreadable; a valid date is still
+required to save. A single clearly priced product can stand alone between a
+date and total. On Android a targeted field crop is tried before a full enlarged
+read. If no draft is available, a retry can supply alignment from another read
+while preserving the original words and checking the observed rows and total.
 
 Automatic price-column detection follows locally aligned amount edges upwards
 from the printed total, allowing gentle perspective/curvature drift across a long

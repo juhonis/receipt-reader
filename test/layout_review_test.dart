@@ -42,6 +42,34 @@ void main() {
     return evidence;
   }
 
+  testWidgets('tapping an item and price positions both lines on a phone', (
+    tester,
+  ) async {
+    await open(tester, parseReceipt(page, itemTop: 1.5, priceColumnLeft: 4));
+    await tester.tap(find.byKey(const Key('inspect-layout')));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    final target = find.byKey(const Key('layout-tap-target'));
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    final bounds = tester.getRect(target);
+    final scale = bounds.height / page.height;
+    await tester.tapAt(bounds.center + Offset(-2, -2.75) * scale);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Slider>(find.byKey(const Key('repair-item-top'))).value,
+      closeTo(2 / 12, .001),
+    );
+    await tester.tapAt(bounds.center + Offset(2.75, -2.75) * scale);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Slider>(find.byKey(const Key('repair-price-left'))).value,
+      closeTo(5.875 / 8, .001),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   test('cloned image handles have independent lifetimes', () async {
     final evidence = await ReceiptEvidence.decode(
       await File('test/fixtures/rotated.jpg').readAsBytes(),

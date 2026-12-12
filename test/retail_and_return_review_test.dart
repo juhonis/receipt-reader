@@ -113,6 +113,7 @@ void main() {
       await t.ensureVisible(chip);
       await t.tap(chip);
       await t.pumpAndSettle();
+      await tap(t, 'expand-row-0');
       await tap(t, 'quantity-panel-0');
       await enter(t, 'row-quantity-0', '2');
       await enter(t, 'row-rate-0', '3,60');
@@ -173,6 +174,7 @@ void main() {
       final store = RetailStore('TEST SHOP');
       await open(t, returns.page(returned: true), store);
       expect(await ready(t), isTrue);
+      await tap(t, 'expand-row-0');
       await reveal(t, 'quantity-panel-0');
       await t.ensureVisible(deposit());
       await t.pumpAndSettle();

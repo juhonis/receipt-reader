@@ -20,6 +20,9 @@ void main() {
       );
       expect(cleanOcrReceiptName('unknown Ã Ò 1,0I'), 'UNKNOWN Ã Ò 1,0I');
       expect(cleanOcrReceiptName('TÕLKKI BRAND'), 'TÕLKKI BRAND');
+      expect(cleanOcrReceiptName('ruokaso0da 500g'), 'RUOKASOODA 500G');
+      expect(cleanOcrReceiptName('VAKIVIINAETIKKA'), 'VÄKIVIINAETIKKA');
+      expect(cleanOcrReceiptName('TEST0DA 1000'), 'TEST0DA 1000');
     },
   );
   test(

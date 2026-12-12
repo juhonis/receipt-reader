@@ -28,6 +28,10 @@ void main() {
     'leading complete notice with a bounded glyph confusion is header only',
     () {
       final result = draft();
+      expect(
+        draft(notice: 'ASIAKASOMISTAJAN edut on huoniol tu.').findings,
+        isEmpty,
+      );
       expect(result.rows.single.name, 'TEST PRODUCT');
       expect(result.findings, isEmpty);
       expect(result.wrappedNames, isEmpty);

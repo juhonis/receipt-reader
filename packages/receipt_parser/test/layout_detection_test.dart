@@ -108,6 +108,90 @@ ReceiptDraft proposedDraft(OcrPage input) {
 }
 
 void main() {
+  test('the item boundary clears header tokens overlapping the date band', () {
+    final input = OcrPage(500, 500, [
+      OcrWord('11:12', PixelBox(140, 15, 195, 27)),
+      OcrWord('STORE', PixelBox(1, 25, 16, 37)),
+      ...page().words,
+    ]);
+    final draft = proposedDraft(input);
+    expect(draft.parseContext!.itemTop, greaterThan(37));
+    expect(draft.evidenceCoverage!.complete, isTrue);
+  });
+
+  test('a detached day and a detached total retain the original evidence', () {
+    final input = OcrPage(500, 500, [
+      OcrWord('9.', PixelBox(20, 26, 33, 38)),
+      OcrWord('3.', PixelBox(36, 23, 49, 35)),
+      OcrWord('2025', PixelBox(52, 20, 88, 32)),
+      ...page(date: false).words.where((word) => word.box.top != 150),
+      OcrWord('YHTEENSÄ', PixelBox(20, 150, 100, 162)),
+      OcrWord('3,00', PixelBox(400, 151, 440, 163)),
+    ], baselineSlope: -.013);
+    final draft = proposedDraft(input);
+    expect(draft.date.printed?.day, 9);
+    expect(draft.printedTotal, BigInt.from(300));
+    expect(draft.evidenceCoverage!.complete, isTrue);
+  });
+
+  test('a known header notice anchors items but never fabricates a date', () {
+    final input = OcrPage(500, 500, [
+      OcrWord('ASIAKASOMISTAJAN edut on huomioitu.', PixelBox(20, 20, 280, 32)),
+      ...page(date: false).words,
+    ]);
+    final draft = proposedDraft(input);
+    expect(draft.date.state, ReceiptDateState.missing);
+    expect(draft.rows, hasLength(2));
+    expect(draft.issues, contains(ParseIssue.unclassifiedRow));
+    expect(
+      proposeLayout(
+        OcrPage(500, 500, [
+          OcrWord('4,00', PixelBox(400, 1, 440, 13)),
+          ...input.words,
+        ]),
+      ).available,
+      isFalse,
+    );
+  });
+
+  test(
+    'a single clear item needs no second price but competing amounts block it',
+    () {
+      final words = page().words.where(
+        (word) => ![55, 110].contains(word.box.top),
+      );
+      expect(proposedDraft(OcrPage(500, 500, words)).rows, hasLength(1));
+      expect(
+        proposeLayout(
+          OcrPage(500, 500, [
+            ...words,
+            OcrWord('0,60', PixelBox(260, 80, 295, 92)),
+          ]),
+        ).available,
+        isFalse,
+      );
+    },
+  );
+
+  test(
+    'layout retry can borrow geometry but not missing words or changed amounts',
+    () {
+      final source = page();
+      final tilted = OcrPage(500, 500, source.words, baselineSlope: .06);
+      expect(needsLayoutRetry(tilted), isTrue);
+      expect(
+        recoverLayoutReading(tilted, source)?.words,
+        orderedEquals(source.words),
+      );
+      expect(recoverLayoutReading(page(date: false), source), isNull);
+      final other = OcrPage(500, 500, [
+        for (final word in source.words)
+          if (word.text == '1,00') OcrWord('9,00', word.box) else word,
+      ]);
+      expect(recoverLayoutReading(tilted, other), isNull);
+    },
+  );
+
   test(
     'one duplicated final total glyph preserves anchors and competing totals',
     () {

@@ -72,6 +72,7 @@ class ReviewPage extends StatefulWidget {
 }
 
 class _RowFields {
+  bool expanded = false;
   final anchor = GlobalKey();
   final name = TextEditingController();
   final amount = TextEditingController();
@@ -108,6 +109,7 @@ class _RowFields {
 
 class _ReviewPageState extends State<ReviewPage> {
   final _reviewScroll = ScrollController();
+  final _branchSelectionAnchor = GlobalKey(), _validationAnchor = GlobalKey();
   final _branchAnchor = GlobalKey(),
       _dateAnchor = GlobalKey(),
       _totalAnchor = GlobalKey();
@@ -137,17 +139,78 @@ class _ReviewPageState extends State<ReviewPage> {
                   .toSet()
                   .length ==
               _rows.where((r) => r.savedRowChoice != 'new').length);
-  bool get _detailsReady => _rows.every(
-    (r) =>
-        (r.kind != LineKind.adjustment || r.reason.text.trim().isNotEmpty) &&
-        (r.kind != LineKind.deposit ||
-            r.standaloneDeposit ||
-            _rows.any(
-              (parent) =>
-                  identical(parent, r.depositParent) &&
-                  parent.kind == LineKind.product,
-            )),
-  );
+  bool _detailsComplete(_RowFields r) =>
+      (r.kind != LineKind.adjustment || r.reason.text.trim().isNotEmpty) &&
+      (r.kind != LineKind.deposit ||
+          r.standaloneDeposit ||
+          _rows.any(
+            (parent) =>
+                identical(parent, r.depositParent) &&
+                parent.kind == LineKind.product,
+          ));
+  bool get _detailsReady => _rows.every(_detailsComplete);
+
+  bool _needsRowEdit(_RowFields row) {
+    final amount = parseCents(row.amount.text);
+    return row.name.text.trim().isEmpty ||
+        amount == null ||
+        (row.kind == LineKind.discount && !amount.isNegative) ||
+        !{
+          QuantityReviewState.absent,
+          QuantityReviewState.matched,
+        }.contains(row.input.quantityState) ||
+        !_detailsComplete(row) ||
+        (widget._initial != null && row.savedRowChoice == null);
+  }
+
+  Widget _rowCard(int index, bool compact, Widget Function() editor) {
+    final row = _rows[index];
+    if (!compact ||
+        widget._initial != null ||
+        row.expanded ||
+        _needsRowEdit(row)) {
+      return Card(key: row.anchor, child: editor());
+    }
+    final unit = switch (row.unit) {
+      QuantityUnit.kg => 'kg',
+      QuantityUnit.piece => 'kpl',
+      QuantityUnit.litre => 'l',
+      QuantityUnit.unknown => '',
+    };
+    return ListTile(
+      key: row.anchor,
+      contentPadding: EdgeInsets.zero,
+      title: Text(row.name.text, key: ValueKey('expand-row-$index')),
+      subtitle: Text(
+        row.quantity.text.isEmpty
+            ? '${row.amount.text} €'
+            : '${row.quantity.text} $unit × ${row.rate.text} €/$unit = ${row.amount.text} €',
+      ),
+      trailing: const Icon(Icons.edit_outlined),
+      onTap: () => setState(() => row.expanded = true),
+    );
+  }
+
+  void _nextCheck(ReviewValidation validation, OcrEvidenceAudit audit) {
+    final next = _problemGroups.indexWhere(
+      (group) => !_problemDone(group, audit.unresolved),
+    );
+    if (next >= 0) {
+      _selectProblem(next);
+      return;
+    }
+    final row = _rows.where(_needsRowEdit).firstOrNull;
+    final target = !validation.branchValid
+        ? _branchSelectionAnchor
+        : validation.date.state != ReceiptDateState.valid
+        ? _dateAnchor
+        : row != null
+        ? row.anchor
+        : !validation.totalsValid
+        ? _totalAnchor
+        : _validationAnchor;
+    _showField(target);
+  }
 
   Future<void> _showField(GlobalKey anchor) async {
     if (!_reviewScroll.hasClients) return;
@@ -1314,6 +1377,7 @@ class _ReviewPageState extends State<ReviewPage> {
   bool _recognizing = false;
   bool _ocrFailed = false;
   bool _ocrCancelled = false, _manualLayout = false;
+  LayoutIssue? _layoutIssue;
   int _recognitionGeneration = 0, _financialEdits = 0;
   double _itemTop = .2, _priceLeft = .75;
 
@@ -1361,6 +1425,7 @@ class _ReviewPageState extends State<ReviewPage> {
       } else {
         setState(() {
           _ocr = page;
+          _layoutIssue = proposal.issues.firstOrNull;
           _manualLayout = false;
         });
       }
@@ -1386,6 +1451,29 @@ class _ReviewPageState extends State<ReviewPage> {
       _recognizing = false;
       _ocrCancelled = true;
     });
+  }
+
+  Future<void> _manualBoundaries() async {
+    final page = _ocr!;
+    final draft = await showDialog<ReceiptDraft>(
+      context: context,
+      builder: (_) => LayoutReviewDialog(
+        manual: true,
+        image: widget.evidence!.image,
+        contextData: ReceiptParseContext(
+          page,
+          _itemTop * page.height,
+          _priceLeft * page.width,
+        ),
+      ),
+    );
+    if (mounted &&
+        draft != null &&
+        _financialEdits == 0 &&
+        _draft == null &&
+        identical(page, _ocr)) {
+      _installDraft(draft);
+    }
   }
 
   void _applyLayout() {
@@ -1482,6 +1570,9 @@ class _ReviewPageState extends State<ReviewPage> {
     for (final index in proposeStandaloneDepositReturns(draft)) {
       _rows[index].standaloneDeposit = true;
       _rows[index].automaticStandaloneReturn = true;
+    }
+    for (final row in _rows) {
+      row.expanded = _needsRowEdit(row);
     }
     _recommendBranch();
   }
@@ -1682,6 +1773,27 @@ class _ReviewPageState extends State<ReviewPage> {
         ? s.ocrTotalIssue
         : issueText(finding.issue);
     final wide = MediaQuery.sizeOf(context).width >= 1000;
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    final compact = phone && _streamlined && _draft != null;
+    final canSave =
+        validation.complete &&
+        _selectedBranch != null &&
+        _mappingReady &&
+        _detailsReady;
+    final sticky =
+        compact &&
+        audit != null &&
+        MediaQuery.viewInsetsOf(context).bottom == 0;
+    Widget saveButton() => KeyedSubtree(
+      key: _saveAnchor,
+      child: FilledButton(
+        key: const Key('ocr-save'),
+        onPressed: !_saving && canSave ? _saveOcr : null,
+        child: Text(
+          widget._initial == null ? s.ocrAcceptAndSave : s.saveCorrection,
+        ),
+      ),
+    );
     Widget preview() => Column(
       children: [
         if (wide)
@@ -1731,6 +1843,19 @@ class _ReviewPageState extends State<ReviewPage> {
     );
     final page = Scaffold(
       appBar: AppBar(title: Text(s.reviewTitle)),
+      bottomNavigationBar: sticky
+          ? SafeArea(
+              top: false,
+              minimum: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+              child: canSave
+                  ? saveButton()
+                  : FilledButton(
+                      key: const Key('ocr-next-check'),
+                      onPressed: () => _nextCheck(validation, audit),
+                      child: Text(s.ocrNextCheck),
+                    ),
+            )
+          : null,
       body: SafeArea(
         child: Row(
           children: [
@@ -1741,21 +1866,50 @@ class _ReviewPageState extends State<ReviewPage> {
                   constraints: const BoxConstraints(maxWidth: 760),
                   child: ListView(
                     controller: _reviewScroll,
-                    padding: const EdgeInsets.all(20),
+                    padding: EdgeInsets.all(phone ? 12 : 20),
                     children: [
-                      Text(
-                        widget.store == null
-                            ? s.reviewNotice
-                            : s.ocrQuickReviewNotice,
-                      ),
-                      if (widget.evidence != null && !wide) ...[
+                      if (compact) ...[
+                        Text(
+                          s.ocrReviewSummary(
+                            _rows.length,
+                            validation.total == null
+                                ? '—'
+                                : formatCents(validation.total!),
+                          ),
+                          key: const Key('ocr-mobile-summary'),
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        if (_branch.text.isNotEmpty) Text(_branch.text),
+                        if (_date.text.isNotEmpty) Text(_date.text),
+                        Text(
+                          validation.totalsValid
+                              ? s.totalsMatch
+                              : s.ocrCheckTotal,
+                        ),
+                      ] else
+                        Text(
+                          widget.store == null
+                              ? s.reviewNotice
+                              : s.ocrQuickReviewNotice,
+                        ),
+                      if (widget.evidence != null && compact)
+                        ExpansionTile(
+                          key: const PageStorageKey('ocr-original-image'),
+                          title: Text(s.ocrOriginalImage),
+                          children: [
+                            Text(s.imageEvidenceHint),
+                            SizedBox(height: 360, child: preview()),
+                          ],
+                        )
+                      else if (widget.evidence != null && !wide) ...[
                         Text(s.imageEvidenceHint),
                         SizedBox(height: 360, child: preview()),
                       ],
+                      if (compact) _problemQueue(findingText),
                       if (widget.evidence != null &&
                           (supportsReceiptOcr ||
                               widget.recognizer != null)) ...[
-                        Text(s.ocrExperiment),
+                        if (!compact) Text(s.ocrExperiment),
                         if (_draft == null && _ocr == null)
                           OutlinedButton(
                             key: const Key('recognize'),
@@ -1783,6 +1937,14 @@ class _ReviewPageState extends State<ReviewPage> {
                         if (_ocr != null &&
                             _draft == null &&
                             _financialEdits == 0) ...[
+                          if (phone)
+                            Text(switch (_layoutIssue) {
+                              LayoutIssue.missingHeaderDate =>
+                                s.dateNeedsReview,
+                              LayoutIssue.missingTotal ||
+                              LayoutIssue.ambiguousTotal => s.ocrTotalIssue,
+                              _ => s.ocrLayoutIssue,
+                            }),
                           Text(
                             s.ocrLayoutManual,
                             key: const Key('ocr-layout-unavailable'),
@@ -1790,8 +1952,9 @@ class _ReviewPageState extends State<ReviewPage> {
                           if (!_manualLayout)
                             OutlinedButton(
                               key: const Key('ocr-manual-layout'),
-                              onPressed: () =>
-                                  setState(() => _manualLayout = true),
+                              onPressed: phone
+                                  ? _manualBoundaries
+                                  : () => setState(() => _manualLayout = true),
                               child: Text(s.ocrManualLayout),
                             ),
                           if (_manualLayout) ...[
@@ -1865,7 +2028,8 @@ class _ReviewPageState extends State<ReviewPage> {
                             onPressed: () => _inspectLayout(),
                             child: Text(s.layoutReviewTitle),
                           ),
-                        if (_streamlined) _problemQueue(findingText),
+                        if (_streamlined && !compact)
+                          _problemQueue(findingText),
                         if (draft.diagnostics.isNotEmpty)
                           ExpansionTile(
                             key: const Key('ocr-cleanup-information'),
@@ -2038,7 +2202,10 @@ class _ReviewPageState extends State<ReviewPage> {
                       ],
                       const SizedBox(height: 16),
                       if (widget.store != null) ...[
-                        Text(s.ocrBranchChoiceHelp),
+                        Text(
+                          s.ocrBranchChoiceHelp,
+                          key: _branchSelectionAnchor,
+                        ),
                         if (_automaticBranchChoice != null)
                           Text(
                             s.ocrBranchAutomaticallySelected,
@@ -2241,13 +2408,24 @@ class _ReviewPageState extends State<ReviewPage> {
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       for (var i = 0; i < _rows.length; i++)
-                        Card(
-                          key: _rows[i].anchor,
-                          child: Padding(
+                        _rowCard(
+                          i,
+                          compact,
+                          () => Padding(
                             padding: const EdgeInsets.all(12),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
+                                if (compact &&
+                                    widget._initial == null &&
+                                    _rows[i].expanded &&
+                                    !_needsRowEdit(_rows[i]))
+                                  TextButton(
+                                    onPressed: () => setState(
+                                      () => _rows[i].expanded = false,
+                                    ),
+                                    child: Text(s.closeEvidence),
+                                  ),
                                 if (widget._initial != null)
                                   DropdownButtonFormField<String>(
                                     key: ValueKey('ocr-row-identity-$i'),
@@ -2602,7 +2780,7 @@ class _ReviewPageState extends State<ReviewPage> {
                         ),
                       OutlinedButton.icon(
                         onPressed: () {
-                          _rows.add(_RowFields());
+                          _rows.add(_RowFields()..expanded = true);
                           _edit();
                         },
                         icon: const Icon(Icons.add),
@@ -2611,6 +2789,7 @@ class _ReviewPageState extends State<ReviewPage> {
                       const SizedBox(height: 16),
                       Text(
                         s.validationHeading,
+                        key: _validationAnchor,
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       Text(
@@ -2694,17 +2873,7 @@ class _ReviewPageState extends State<ReviewPage> {
                             child: Text(s.problemReviewRemaining),
                           ),
                         for (var i = 0; i < _rows.length; i++)
-                          if (_rows[i].name.text.trim().isEmpty ||
-                              parseCents(_rows[i].amount.text) == null ||
-                              (_rows[i].input.quantityState !=
-                                      QuantityReviewState.absent &&
-                                  _rows[i].input.quantityState !=
-                                      QuantityReviewState.matched) ||
-                              (_rows[i].kind == LineKind.adjustment &&
-                                  _rows[i].reason.text.trim().isEmpty) ||
-                              (_rows[i].kind == LineKind.deposit &&
-                                  !_rows[i].standaloneDeposit &&
-                                  _rows[i].depositParent == null))
+                          if (_needsRowEdit(_rows[i]))
                             TextButton(
                               key: ValueKey('ocr-jump-row-$i'),
                               onPressed: () => _showField(_rows[i].anchor),
@@ -2791,25 +2960,7 @@ class _ReviewPageState extends State<ReviewPage> {
                             s.ocrSaveDetailsInvalid,
                             key: const Key('ocr-save-preparation-error'),
                           ),
-                        KeyedSubtree(
-                          key: _saveAnchor,
-                          child: FilledButton(
-                            key: const Key('ocr-save'),
-                            onPressed:
-                                !_saving &&
-                                    validation.complete &&
-                                    _selectedBranch != null &&
-                                    _mappingReady &&
-                                    _detailsReady
-                                ? _saveOcr
-                                : null,
-                            child: Text(
-                              widget._initial == null
-                                  ? s.ocrAcceptAndSave
-                                  : s.saveCorrection,
-                            ),
-                          ),
-                        ),
+                        if (!sticky || !canSave) saveButton(),
                       ],
                       if (validation.complete && widget.store == null)
                         Text(

@@ -81,7 +81,12 @@ void main() {
     expect(d.evidenceCoverage!.complete, isTrue);
     expect(d.rows, hasLength(1));
     expect(d.rows.single.cents, BigInt.from(160));
+    expect(
+      footer('SONUSTA KERRYTTAVAT OSTOT').evidenceCoverage!.complete,
+      isTrue,
+    );
     for (final text in [
+      'SONUSTA UNKNOWN',
       '5ONUSTA',
       '5ONUSTA UNKNOWN ITEM',
       'UNKNOWN KERRYTTÄVÄT OSTOT',
@@ -103,7 +108,18 @@ void main() {
         itemTop: 50,
         priceColumnLeft: 620,
       );
-      for (final text in ['2 KPL 0,80 E/KPL', '2 KPL 0,80 €/KPL.']) {
+      expect(quantity('2 KPL U,80 €/KPL').findings, isNotEmpty);
+      expect(quantity('2 KG 0,80 CKPL').findings, isNotEmpty);
+      expect(
+        quantity('2 KPL 0,90 €/XPL').issues,
+        contains(ParseIssue.quantityMismatch),
+      );
+      for (final text in [
+        '2 KPL 0,80 E/KPL',
+        '2 KPL 0,80 €/KPL.',
+        '2 KPL 0,80 CKPL',
+        '2 KPL 0,80 €/XPL',
+      ]) {
         final d = quantity(text);
         expect(d.rows.single.quantityMatches, isTrue);
         expect(d.findings, isEmpty);
