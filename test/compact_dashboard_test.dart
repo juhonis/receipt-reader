@@ -6,6 +6,46 @@ import 'product_rankings_test.dart' show open, tap;
 import 'support/ranking_store.dart';
 
 void main() {
+  testWidgets(
+    'phone chart fits, selects gaps and opens cumulative date ranges',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = RankingStore();
+      await store.seed([(null, 100)], date: '1.11.2026');
+      await store.seed([(null, 250)]);
+      await store.seed([(null, 200)], date: '2.10.2026');
+      await open(tester, store);
+      final plot = find.byKey(const Key('dashboard-plot'));
+      final bounds = tester.getRect(plot);
+      expect(bounds.width, lessThanOrEqualTo(360));
+      expect(bounds.bottom, lessThan(720));
+      await tester.tapAt(bounds.center);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextButton>(
+              find.byKey(const Key('dashboard-selected-period')),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tap(tester, 'dashboard-cumulative');
+      expect(
+        find.textContaining('1.11.2026–17.11.2026 · 3,50 €'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('1.10.2026–17.10.2026 · 2,00 €'),
+        findsOneWidget,
+      );
+      await tap(tester, 'dashboard-selected-period');
+      expect(store.historyFilters.last!.fromDate!.day, 1);
+      expect(store.historyFilters.last!.throughDate!.day, 17);
+    },
+  );
   testWidgets('phone period sheet and branch controls share one row', (
     t,
   ) async {

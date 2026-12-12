@@ -22,6 +22,7 @@ import 'product_rankings_page.dart';
 import 'spending_breakdown_view.dart';
 import 'dashboard_summary_card.dart';
 import 'dashboard_help.dart';
+import 'mobile_spending_chart.dart';
 
 class SpendingDashboardPage extends StatefulWidget {
   const SpendingDashboardPage({
@@ -519,6 +520,8 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
                   onPreviousComparison: () =>
                       _receipts(data.query.comparisonPrevious!),
                 ),
+                if (_phone && totals.receiptCount > 0)
+                  MobileSpendingChart(data: data, onPeriod: _receipts),
                 SpendingBreakdownView(
                   data: data,
                   mode: _breakdown,
@@ -567,7 +570,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
                         _receipts(comparison, category: category),
                   )
                 else ...[
-                  _SpendingChart(data: data, onPeriod: _receipts),
+                  if (!_phone) _SpendingChart(data: data, onPeriod: _receipts),
                   const SizedBox(height: 12),
                   CategorySpendingView(
                     summary: data.categories,
