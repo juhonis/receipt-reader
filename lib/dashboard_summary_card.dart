@@ -40,9 +40,7 @@ class DashboardSummaryCard extends StatelessWidget {
         data.comparisonPrevious.receiptCount > 0;
     final average = averageReceiptCents(data.selected);
     final colors = Theme.of(context).colorScheme;
-    final changeColor = data.changeCents > BigInt.zero
-        ? colors.error
-        : colors.primary;
+    final changeColor = colors.primary;
     void openComparison(VoidCallback action) {
       Navigator.pop(context);
       action();
@@ -145,7 +143,12 @@ class DashboardSummaryCard extends StatelessWidget {
                       style: TextStyle(color: changeColor),
                     ),
                   Text(
-                    s.dashboardVersusPrevious,
+                    MediaQuery.sizeOf(context).width < 600
+                        ? s.dashboardComparisonDates(
+                            _range(current!),
+                            _range(previous),
+                          )
+                        : s.dashboardVersusPrevious,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],

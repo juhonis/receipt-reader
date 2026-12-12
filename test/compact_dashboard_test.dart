@@ -6,23 +6,24 @@ import 'product_rankings_test.dart' show open, tap;
 import 'support/ranking_store.dart';
 
 void main() {
-  testWidgets('phone controls group refresh with branch navigation', (t) async {
+  testWidgets('phone period sheet and branch controls share one row', (
+    t,
+  ) async {
     t.view.physicalSize = const Size(412, 900);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
     final store = RankingStore();
     await open(t, store);
+    expect(find.byKey(const Key('dashboard-refresh')), findsNothing);
+    expect(find.byType(RefreshIndicator), findsOneWidget);
     expect(
-      t.getTopLeft(find.byKey(const Key('dashboard-branch'))).dy,
-      t.getTopLeft(find.byKey(const Key('dashboard-refresh'))).dy,
+      t.getCenter(find.byKey(const Key('dashboard-branch'))).dy,
+      t.getCenter(find.byKey(const Key('dashboard-date'))).dy,
     );
-    expect(
-      t.getBottomLeft(find.byKey(const Key('dashboard-branch'))).dy,
-      lessThanOrEqualTo(
-        t.getTopLeft(find.byKey(const Key('dashboard-date'))).dy,
-      ),
-    );
+    await tap(t, 'dashboard-date');
+    await tap(t, 'dashboard-week');
+    expect(store.queries.last.periods.length, 3);
     expect(t.takeException(), isNull);
   });
 
