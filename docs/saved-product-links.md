@@ -34,7 +34,12 @@ The date, branch, original/reviewed row names, order, durable row identities,
 quantities, unit prices, signed amounts, discounts, deposits, adjustments and total
 cannot be changed here. For financial corrections use the existing receipt
 correction action; full OCR corrections still require fresh image/evidence review.
-There is no automatic or bulk historical matching.
+For multiple receipts, use [Tuote-ehdotukset](product-catalog.md#discover-products-in-history).
+The preview includes only unlinked product rows for one exact name and branch.
+Local batch linking and undo each commit in a single transaction using one
+reviewed link revision per affected receipt. Sync and recovery replay those
+revisions through the existing receipt history. A concurrent edit can result
+in a conflict on an individual receipt; the batch is not one network event.
 
 History and dashboard reports reload on return. A newly categorized link can move
 a receipt out of the unclassified history filter. Its item discounts follow the

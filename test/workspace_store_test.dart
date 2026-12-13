@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:receipt_domain/receipt_domain.dart';
 import 'package:receipt_parser/receipt_parser.dart';
 import 'package:receipt_reader/local_store.dart';
+import 'package:receipt_reader/product_discovery.dart';
 import 'package:receipt_reader/spending_service.dart';
 import 'package:receipt_storage/receipt_storage.dart';
 
@@ -28,6 +29,67 @@ void main() {
       startsWith('workspace-store-test-'),
     );
     await directory.delete(recursive: true);
+  });
+
+  test('discovery ignores persist locally; link and undo preserve repeat purchases', () async {
+    await store.saveManual(command(snapshot()));
+    final branch = (await store.branches()).single;
+    await store.saveProduct(productDocument(branch), mutationId: id(12));
+    final product = (await store.readProduct(id(10)))!;
+    await store.saveManual(
+      command(
+        snapshot(
+          number: 20,
+          branch: branch,
+          items: [
+            row(number: 21, name: 'MAITO  1 L'),
+            row(number: 22, name: 'maito 1 l'),
+            row(number: 23, name: 'Maito 2 l'),
+            row(
+              number: 24,
+              name: 'ALENNUS',
+              kind: LineKind.discount,
+              parent: id(21),
+              scope: DiscountScope.item,
+              cents: BigInt.from(-20),
+            ),
+            row(
+              number: 25,
+              name: 'PANTTI',
+              kind: LineKind.deposit,
+              parent: id(21),
+              cents: BigInt.from(15),
+            ),
+          ],
+          total: BigInt.from(595),
+        ),
+        mutation: 26,
+      ),
+    );
+    Future<List<ProductDiscovery>> discover() async => ProductDiscovery.group(
+      branch.id,
+      await store.unlinkedReceipts(branch.id),
+    );
+    final groups = await discover();
+    expect(groups, hasLength(2));
+    final group = groups.first;
+    expect(group.purchases, hasLength(3));
+    expect(group.total, BigInt.from(580));
+    await store.ignoreSuggestion(group.digest, true);
+    await store.close();
+    store = WorkspaceStore(await ReceiptWorkspace.open(directory));
+    expect(await store.ignoredSuggestions(), {group.digest});
+    await store.ignoreSuggestion(group.digest, false);
+    expect(await store.ignoredSuggestions(), isEmpty);
+    final commands = group.link(
+      group.purchases.map((purchase) => purchase.key).toSet(),
+      product.link,
+    );
+    expect(commands, hasLength(2));
+    final results = await store.saveHistoricalLinks(commands);
+    expect((await discover()).single.name, 'Maito 2 l');
+    await store.saveHistoricalLinks(ProductDiscovery.undo(commands, results));
+    expect((await discover()).first.total, group.total);
   });
 
   test(

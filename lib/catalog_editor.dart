@@ -9,8 +9,9 @@ import 'product_picker.dart';
 import 'l10n/generated/app_localizations.dart';
 
 final class CatalogEditResult {
-  const CatalogEditResult(this.product);
+  const CatalogEditResult(this.product, {this.alias});
   final StoredProduct? product;
+  final ProductAliasDocument? alias;
 }
 
 class CatalogEditor extends StatefulWidget {
@@ -22,6 +23,7 @@ class CatalogEditor extends StatefulWidget {
     this.product,
     this.alias,
     this.initialName,
+    this.initialTarget,
   });
   final CatalogService service;
   final ReceiptBranch branch;
@@ -29,6 +31,7 @@ class CatalogEditor extends StatefulWidget {
   final StoredProduct? product;
   final StoredProductAlias? alias;
   final String? initialName;
+  final ReceiptProductLink? initialTarget;
   @override
   State<CatalogEditor> createState() => _CatalogEditorState();
 }
@@ -50,6 +53,7 @@ class _CatalogEditorState extends State<CatalogEditor> {
   void initState() {
     super.initState();
     final p = widget.product?.document.product, a = widget.alias?.document;
+    _target = widget.initialTarget;
     _name.text =
         p?.canonicalName ?? a?.alias.normalizedName ?? widget.initialName ?? '';
     _category.text = p?.category ?? '';
@@ -174,7 +178,7 @@ class _CatalogEditorState extends State<CatalogEditor> {
         );
       } else {
         await widget.service.saveAlias(_aliasCommand!, mutationId: _mutation);
-        result = const CatalogEditResult(null);
+        result = CatalogEditResult(null, alias: _aliasCommand);
       }
       if (mounted) Navigator.pop(context, result);
     } catch (e) {
@@ -235,7 +239,10 @@ class _CatalogEditorState extends State<CatalogEditor> {
               TextField(
                 key: const Key('catalog-name'),
                 controller: _name,
-                enabled: !locked && (!widget.aliasMode || widget.alias == null),
+                enabled:
+                    !locked &&
+                    widget.initialTarget == null &&
+                    (!widget.aliasMode || widget.alias == null),
                 decoration: InputDecoration(
                   labelText: widget.aliasMode
                       ? s.catalogAliasName
@@ -250,24 +257,25 @@ class _CatalogEditorState extends State<CatalogEditor> {
                   storeId: widget.branch.id,
                   receiptName: _name.text,
                   link: _target,
-                  enabled: !locked,
+                  enabled: !locked && widget.initialTarget == null,
                   onChanged: (link) {
                     _targetEdited = true;
                     _target = link;
                     _edit();
                   },
                 ),
-                CheckboxListTile(
-                  key: const Key('catalog-active'),
-                  title: Text(s.catalogActive),
-                  value: _active,
-                  onChanged: locked
-                      ? null
-                      : (v) {
-                          _active = v ?? false;
-                          _edit();
-                        },
-                ),
+                if (widget.initialTarget == null)
+                  CheckboxListTile(
+                    key: const Key('catalog-active'),
+                    title: Text(s.catalogActive),
+                    value: _active,
+                    onChanged: locked
+                        ? null
+                        : (v) {
+                            _active = v ?? false;
+                            _edit();
+                          },
+                  ),
               ] else ...[
                 TextField(
                   key: const Key('catalog-category'),

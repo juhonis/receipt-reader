@@ -5,10 +5,12 @@ import 'package:receipt_parser/receipt_parser.dart'
 import 'package:receipt_storage/receipt_storage.dart';
 
 import 'app_version.dart';
+import 'catalog_editor.dart';
 import 'catalog_service.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'local_store.dart';
 import 'product_picker.dart';
+import 'product_discovery_page.dart';
 import 'receipt_format.dart';
 
 class ReceiptProductLinksPage extends StatefulWidget {
@@ -43,7 +45,62 @@ class _ReceiptProductLinksPageState extends State<ReceiptProductLinksPage> {
   ReviewedReceipt? _pending;
   bool _saving = false, _failed = false, _stale = false;
   bool _linkMode = false;
+  bool _checkingAlias = false;
   late String _name = widget.item!.name;
+
+  Future<void> _remember(ReceiptItemSnapshot item) async {
+    final service = widget.catalog!;
+    final link = item.product!;
+    final labels = AppLocalizations.of(context)!;
+    setState(() => _checkingAlias = true);
+    try {
+      final match = await service.matchAlias(link.storeId, item.name);
+      final product = await service.readProduct(link.id);
+      final branch = (await service.branches()).firstWhere(
+        (entry) => entry.id == link.storeId,
+      );
+      if (!mounted || !_linkMode || _changed(item) || _pending != null) return;
+      if (product == null ||
+          (match != null && match.product.link.id != link.id)) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(labels.catalogStale)));
+        return;
+      }
+      final result = match == null
+          ? await showDialog<CatalogEditResult>(
+              context: context,
+              barrierDismissible: false,
+              builder: (_) => CatalogEditor(
+                service: service,
+                branch: branch,
+                aliasMode: true,
+                initialName: item.name,
+                initialTarget: product.link,
+              ),
+            )
+          : CatalogEditResult(null, alias: match.alias.document);
+      if (!mounted || result == null) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(labels.discoveryRemembered)));
+      if (widget.store case final HistoricalLinkStore store) {
+        final reviewed = await offerHistoricalLinks(
+          context,
+          store,
+          service,
+          branch,
+          result,
+        );
+        if (mounted && reviewed) Navigator.pop(context, true);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(labels.catalogLoadFailed)));
+      }
+    } finally {
+      if (mounted) setState(() => _checkingAlias = false);
+    }
+  }
 
   bool _changed(ReceiptItemSnapshot row) {
     if (!_selections.containsKey(row.id)) return false;
@@ -144,7 +201,7 @@ class _ReceiptProductLinksPageState extends State<ReceiptProductLinksPage> {
                           linking ? s.receiptCatalogLabel : s.receiptItemLabel,
                         ),
                         selected: linking == _linkMode,
-                        onSelected: locked || changed
+                        onSelected: locked || changed || _checkingAlias
                             ? null
                             : (_) => setState(() => _linkMode = linking),
                       ),
@@ -157,7 +214,7 @@ class _ReceiptProductLinksPageState extends State<ReceiptProductLinksPage> {
                   service: widget.catalog!,
                   storeId: snapshot.branch.id,
                   receiptName: item.name,
-                  enabled: !locked,
+                  enabled: !locked && !_checkingAlias,
                   editable: !_changed(item),
                   link: _selections.containsKey(item.id)
                       ? _selections[item.id]
@@ -165,6 +222,12 @@ class _ReceiptProductLinksPageState extends State<ReceiptProductLinksPage> {
                   onChanged: (link) =>
                       setState(() => _selections[item.id] = link),
                 ),
+                if (!changed && item.product != null)
+                  TextButton(
+                    key: const Key('receipt-remember-alias'),
+                    onPressed: _checkingAlias ? null : () => _remember(item),
+                    child: Text(s.discoveryRemember),
+                  ),
               ] else ...[
                 TextFormField(
                   key: const Key('receipt-row-name'),

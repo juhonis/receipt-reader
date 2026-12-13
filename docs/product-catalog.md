@@ -33,10 +33,32 @@ from purchased quantity and never supplies a missing receipt quantity.
 
 Select a product or add one, review its name/category/package/comparison values,
 check the catalog review box and save. Receipt-name aliases additionally require an
-explicit product selection. Exact active aliases suggest links during receipt review
-but require an explicit choice. OCR may offer separate
+explicit product selection. Exact active aliases preselect a product on new
+manual and OCR receipts. Change or remove the link before saving to override it.
+Receipt corrections do not preselect links. Both entry paths offer separate
 [spelling/catalog proposals](receipt-review.md#product-name-and-catalog-suggestions);
 they never create aliases, merge products or choose a link silently.
+
+## Discover products in history
+
+Select a branch and open **Tuote-ehdotukset**. Unlinked product rows are grouped
+by their current reviewed name, using the same exact normalization as aliases.
+Frequent names come first, followed by highest net spend. Totals include item
+discounts, not deposits or receipt-wide discounts. The eye button hides a group;
+**Ohitetut tällä laitteella** lets you restore it. This preference is local to
+the device and dataset, not part of sync or backups.
+
+Open a name, choose or create a product, then review the individual purchases.
+An active alias prefills the selection. Uncheck exceptions before saving. Creating
+a product or activating an alias in the catalog also offers a review if exact
+unlinked rows exist. Saving a catalog item alone never changes past receipts.
+
+The result screen offers **Kumoa nämä liitokset** until you leave it. This writes
+inverse revisions, not a deletion of history. If a receipt changed in the meantime,
+the whole undo is refused. Products and aliases remain saved independently.
+Choose **Vahvista kuittinimi tuleville kuiteille** to explicitly approve the name
+for future receipts. The same action is available on an already linked saved
+row under **Tuoteliitos**, including after correcting its name.
 
 The shared editor binds the displayed branch/product revisions and expected head.
 An uncertain save freezes its exact command/mutation for retry. Closing reloads the

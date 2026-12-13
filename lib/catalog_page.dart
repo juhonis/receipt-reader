@@ -8,6 +8,7 @@ import 'purchase_history_service.dart';
 import 'purchase_history_page.dart';
 import 'catalog_editor.dart';
 import 'product_picker.dart';
+import 'product_discovery_page.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'text_search_field.dart';
 
@@ -41,7 +42,7 @@ class _CatalogPageState extends State<CatalogPage> {
   }) async {
     final branch = _branch;
     if (branch == null) return;
-    await showDialog<CatalogEditResult>(
+    final result = await showDialog<CatalogEditResult>(
       context: context,
       barrierDismissible: false,
       builder: (_) => CatalogEditor(
@@ -52,6 +53,19 @@ class _CatalogPageState extends State<CatalogPage> {
         alias: alias,
       ),
     );
+    final store = widget.store;
+    if (mounted &&
+        store is HistoricalLinkStore &&
+        result != null &&
+        product == null) {
+      await offerHistoricalLinks(
+        context,
+        store as HistoricalLinkStore,
+        widget.catalog,
+        branch,
+        result,
+      );
+    }
     if (mounted) setState(_load); // A failed response can still have committed.
   }
 
@@ -102,6 +116,27 @@ class _CatalogPageState extends State<CatalogPage> {
                 },
               ),
               const SizedBox(height: 12),
+              if (widget.store is HistoricalLinkStore)
+                OutlinedButton.icon(
+                  key: const Key('catalog-discovery'),
+                  icon: const Icon(Icons.auto_awesome_outlined),
+                  label: Text(s.discoveryTitle),
+                  onPressed: _branch == null
+                      ? null
+                      : () async {
+                          await Navigator.push<void>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ProductDiscoveryPage(
+                                store: widget.store as HistoricalLinkStore,
+                                catalog: widget.catalog,
+                                branch: _branch!,
+                              ),
+                            ),
+                          );
+                          if (mounted) setState(_load);
+                        },
+                ),
               Wrap(
                 spacing: 12,
                 children: [

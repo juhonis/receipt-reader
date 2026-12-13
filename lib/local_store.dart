@@ -29,6 +29,13 @@ abstract interface class LocalStore {
   Future<void> close();
 }
 
+abstract interface class HistoricalLinkStore {
+  Future<List<StoredReceipt>> unlinkedReceipts(DurableId storeId);
+  Future<List<SaveResult>> saveHistoricalLinks(List<ReviewedReceipt> commands);
+  Future<Set<String>> ignoredSuggestions();
+  Future<void> ignoreSuggestion(String digest, bool ignore);
+}
+
 /// Optional seam for adapters that support an atomic duplicate replacement.
 abstract interface class ReceiptReplacementStore {
   Future<SaveResult> replaceReceipt(
@@ -39,6 +46,7 @@ abstract interface class ReceiptReplacementStore {
 
 final class RepositoryStore
     implements
+        HistoricalLinkStore,
         LocalStore,
         ReceiptReplacementStore,
         ConflictService,
@@ -49,6 +57,25 @@ final class RepositoryStore
         SpendingDashboardService {
   RepositoryStore(this.repository);
   final ReceiptRepository repository;
+  final _ignored = <String>{};
+  @override
+  Future<Set<String>> ignoredSuggestions() async => Set.unmodifiable(_ignored);
+  @override
+  Future<void> ignoreSuggestion(String digest, bool ignore) async {
+    if (ignore) {
+      _ignored.add(digest);
+    } else {
+      _ignored.remove(digest);
+    }
+  }
+
+  @override
+  Future<List<StoredReceipt>> unlinkedReceipts(DurableId storeId) =>
+      repository.unlinkedReceipts(storeId);
+  @override
+  Future<List<SaveResult>> saveHistoricalLinks(
+    List<ReviewedReceipt> commands,
+  ) => repository.saveHistoricalLinks(commands);
   @override
   Future<ConflictStatus> conflictStatus() => repository.conflictStatus();
   @override
@@ -167,6 +194,7 @@ final class RepositoryStore
 /// Serializes all app reads/writes with backup preparation and activation.
 final class WorkspaceStore
     implements
+        HistoricalLinkStore,
         DashboardPreferences,
         LocalStore,
         LanSyncService,
@@ -180,6 +208,36 @@ final class WorkspaceStore
         SpendingDashboardService {
   WorkspaceStore(this.workspace);
   final ReceiptWorkspace workspace;
+  Future<File> _ignoredFile() async {
+    final identity = await workspace.repository.identity();
+    return File(
+      '${workspace.directory.path}/ignored-products-${identity.datasetId.value}',
+    );
+  }
+
+  Future<Set<String>> _readIgnored(File file) async =>
+      await file.exists() ? (await file.readAsLines()).toSet() : <String>{};
+  @override
+  Future<Set<String>> ignoredSuggestions() =>
+      _run(() async => _readIgnored(await _ignoredFile()));
+  @override
+  Future<void> ignoreSuggestion(String digest, bool ignore) => _run(() async {
+    final file = await _ignoredFile();
+    final ignored = await _readIgnored(file);
+    if (ignore) {
+      ignored.add(digest);
+    } else {
+      ignored.remove(digest);
+    }
+    await file.writeAsString(ignored.join('\n'));
+  });
+  @override
+  Future<List<StoredReceipt>> unlinkedReceipts(DurableId storeId) =>
+      _run(() => workspace.repository.unlinkedReceipts(storeId));
+  @override
+  Future<List<SaveResult>> saveHistoricalLinks(
+    List<ReviewedReceipt> commands,
+  ) => _run(() => workspace.repository.saveHistoricalLinks(commands));
   File get _breakdownFile => File('${workspace.directory.path}/dashboard-mode');
 
   @override
