@@ -2,7 +2,20 @@
 
 Available offline on Windows and Android for saved manual and OCR receipts.
 
-## Use the shortcut
+## Edit one row
+
+Open the pencil beside a product. **Nimi kuitilla** changes that row only,
+without a photo. **Tallenna rivin nimi** preserves the original name, product
+link and financial details. The receipt stays open for the next correction.
+Deposits and discounts appear with their parent but retain their own amounts
+and original row numbers. Full correction and deletion are in **Kuitin toiminnot**.
+
+Choose **Tuoteliitos** instead to select, create or unlink a product. Review
+and save that link separately. Editing a shared product's name or category
+affects all its linked purchases, not the printed receipt names. Catalog saves
+are independent of receipt saves. No alias is inferred from a corrected name.
+
+## Edit multiple links
 
 Open a saved receipt from history or a dashboard category, then choose
 **Muokkaa kuitin tuoteliitoksia**. Each product row shows its original receipt name,
@@ -20,7 +33,7 @@ screen and picker explain.
 The date, branch, original/reviewed row names, order, durable row identities,
 quantities, unit prices, signed amounts, discounts, deposits, adjustments and total
 cannot be changed here. For financial corrections use the existing receipt
-correction action; OCR corrections still require fresh image/evidence review.
+correction action; full OCR corrections still require fresh image/evidence review.
 There is no automatic or bulk historical matching.
 
 History and dashboard reports reload on return. A newly categorized link can move
@@ -61,7 +74,10 @@ original canonical documents, events, identities and retry results.
 Any retained policy-4 revision requires at least structured backup 5, including
 after unlinking or receipt deletion. Later features can require format 6 or 7;
 [backup selection](backup-recovery.md#structured-inner-formats) considers all history.
-The reader supports 1–7 and rebuilds the current schema, validating predecessor
+Row name corrections use policy 5 (schema 11) and require structured backup 8.
+Update both devices before syncing those revisions. Concurrent changes to the
+same receipt require conflict review rather than choosing by device time.
+The reader supports 1–8 and rebuilds the current schema, validating predecessor
 digests and unchanged financial fields. The encrypted outer envelope stays v1.
 
 ## Verification

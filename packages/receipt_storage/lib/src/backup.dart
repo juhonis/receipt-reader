@@ -38,7 +38,7 @@ const _countKeys = [
 ];
 
 String _backupFormat(Map<String, Object?> content) {
-  if ((content['counts']! as Map).containsKey('conflicts')) return '7';
+  var comparisonKeys = false;
   var linked = false;
   var categorized = false, reviewedLinks = false;
   for (final entry in content['events']! as List) {
@@ -46,7 +46,7 @@ String _backupFormat(Map<String, Object?> content) {
         jsonDecode((entry as Map)['canonical_event']! as String) as Map;
     if (event['entity_kind'] == 'product' &&
         (event['payload'] as Map)['payload_version'] == '3') {
-      return '6';
+      comparisonKeys = true;
     }
     if (event['entity_kind'] == 'product' &&
         (event['payload'] as Map)['payload_version'] == '2') {
@@ -54,6 +54,7 @@ String _backupFormat(Map<String, Object?> content) {
     }
     if (event['entity_kind'] == 'receipt' && event['operation'] == 'snapshot') {
       final payload = event['payload'] as Map;
+      if ((payload['review'] as Map)['policy_version'] == '5') return '8';
       if ((payload['review'] as Map)['policy_version'] == '4') {
         reviewedLinks = true;
       }
@@ -65,6 +66,8 @@ String _backupFormat(Map<String, Object?> content) {
       }
     }
   }
+  if ((content['counts']! as Map).containsKey('conflicts')) return '7';
+  if (comparisonKeys) return '6';
   if (reviewedLinks) return '5';
   if (categorized) return '4';
   return linked
@@ -267,7 +270,16 @@ _DecodedBackup _decodeBackup(Uint8List bytes) {
     ]);
     _check(
       root['format'] == 'receipt_reader_backup' &&
-          ['1', '2', '3', '4', '5', '6', '7'].contains(root['format_version']),
+          [
+            '1',
+            '2',
+            '3',
+            '4',
+            '5',
+            '6',
+            '7',
+            '8',
+          ].contains(root['format_version']),
       'unsupportedBackup',
     );
     _check(jsonEncode(root) == text, 'invalidBackup');
@@ -278,8 +290,12 @@ _DecodedBackup _decodeBackup(Uint8List bytes) {
       'events',
       'heads',
     ]);
+    final names = root['format_version'] == '8';
+    final graph =
+        root['format_version'] == '7' ||
+        (names && content['event_version'] == '2');
     _check(
-      content['event_version'] == (root['format_version'] == '7' ? '2' : '1'),
+      content['event_version'] == (graph ? '2' : '1'),
       'unsupportedBackup',
     );
     _check(
@@ -289,8 +305,13 @@ _DecodedBackup _decodeBackup(Uint8List bytes) {
     final dataset = DurableId.parse(_backupString(content['dataset_id']));
     final countKeys = [
       ..._countKeys,
-      if (root['format_version'] != '1') ...['products', 'aliases'],
-      if (root['format_version'] == '7') 'conflicts',
+      if (names
+          ? (content['counts'] as Map).containsKey('products')
+          : root['format_version'] != '1') ...[
+        'products',
+        'aliases',
+      ],
+      if (graph) 'conflicts',
     ];
     final countsObject = _backupObject(content['counts'], countKeys);
     final counts = {

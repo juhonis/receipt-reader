@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:receipt_domain/receipt_domain.dart';
-import 'package:receipt_parser/receipt_parser.dart' show LineKind, formatCents;
+import 'package:receipt_parser/receipt_parser.dart'
+    show LineKind, formatCents, receiptItemName;
 import 'package:receipt_storage/receipt_storage.dart';
 
 import 'app_version.dart';
@@ -10,16 +11,27 @@ import 'local_store.dart';
 import 'product_picker.dart';
 import 'receipt_format.dart';
 
-/// A receipt-scoped draft; final approval covers only explicit link changes.
 class ReceiptProductLinksPage extends StatefulWidget {
   const ReceiptProductLinksPage({
     super.key,
     required this.store,
-    required this.catalog,
+    required CatalogService this.catalog,
     required this.receipt,
+  }) : item = null,
+       onSaved = null;
+
+  const ReceiptProductLinksPage.item({
+    super.key,
+    required this.store,
+    required this.receipt,
+    required this.catalog,
+    required ReceiptItemSnapshot this.item,
+    required ValueChanged<StoredReceipt> this.onSaved,
   });
   final LocalStore store;
-  final CatalogService catalog;
+  final CatalogService? catalog;
+  final ReceiptItemSnapshot? item;
+  final ValueChanged<StoredReceipt>? onSaved;
   final StoredReceipt receipt;
   @override
   State<ReceiptProductLinksPage> createState() =>
@@ -30,6 +42,8 @@ class _ReceiptProductLinksPageState extends State<ReceiptProductLinksPage> {
   final _selections = <DurableId, ReceiptProductLink?>{};
   ReviewedReceipt? _pending;
   bool _saving = false, _failed = false, _stale = false;
+  bool _linkMode = false;
+  late String _name = widget.item!.name;
 
   bool _changed(ReceiptItemSnapshot row) {
     if (!_selections.containsKey(row.id)) return false;
@@ -41,29 +55,44 @@ class _ReceiptProductLinksPageState extends State<ReceiptProductLinksPage> {
 
   Future<void> _save() async {
     if (_saving) return;
-    _pending ??= ReviewedReceipt.productLinks(
-      confirmation:
-          ProductLinkReviewChecks(
+    _pending ??= widget.item != null && !_linkMode
+        ? ReviewedReceipt.rowName(
             base: widget.receipt.document,
             expectedHead: widget.receipt.revision,
-            selections: _selections,
+            rowId: widget.item!.id,
+            name: _name,
             mutationId: DurableId.generate(),
-          ).confirm(
             reviewedAtMs: BigInt.from(
               DateTime.now().toUtc().millisecondsSinceEpoch,
             ),
             appVersion: receiptAppVersion,
-          ),
-    );
+          )
+        : ReviewedReceipt.productLinks(
+            confirmation:
+                ProductLinkReviewChecks(
+                  base: widget.receipt.document,
+                  expectedHead: widget.receipt.revision,
+                  selections: _selections,
+                  mutationId: DurableId.generate(),
+                ).confirm(
+                  reviewedAtMs: BigInt.from(
+                    DateTime.now().toUtc().millisecondsSinceEpoch,
+                  ),
+                  appVersion: receiptAppVersion,
+                ),
+          );
     setState(() {
       _saving = true;
       _failed = false;
     });
     try {
-      if (_pending!.document.review.source == 'ocr') {
-        await widget.store.saveOcr(_pending!);
-      } else {
-        await widget.store.saveManual(_pending!);
+      final command = _pending!;
+      final result = command.document.review.source == 'ocr'
+          ? await widget.store.saveOcr(command)
+          : await widget.store.saveManual(command);
+      if (!mounted) return;
+      if (!result.replayed) {
+        widget.onSaved?.call(StoredReceipt(command.document, result.revision));
       }
       if (mounted) Navigator.pop(context, true);
     } on StorageFailure catch (error) {
@@ -92,6 +121,89 @@ class _ReceiptProductLinksPageState extends State<ReceiptProductLinksPage> {
     final s = AppLocalizations.of(context)!;
     final snapshot = widget.receipt.document.snapshot;
     final locked = _pending != null;
+    if (widget.item case final item?) {
+      final changed = _linkMode
+          ? _changed(item)
+          : _name.isNotEmpty && _name != item.name;
+      return PopScope(
+        canPop: !locked,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(item.name, style: Theme.of(context).textTheme.titleMedium),
+              if (widget.catalog != null)
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final linking in [false, true])
+                      ChoiceChip(
+                        label: Text(
+                          linking ? s.receiptCatalogLabel : s.receiptItemLabel,
+                        ),
+                        selected: linking == _linkMode,
+                        onSelected: locked || changed
+                            ? null
+                            : (_) => setState(() => _linkMode = linking),
+                      ),
+                  ],
+                ),
+              const SizedBox(height: 12),
+              if (_linkMode) ...[
+                Text(s.receiptCatalogNotice),
+                ReceiptProductSelector(
+                  service: widget.catalog!,
+                  storeId: snapshot.branch.id,
+                  receiptName: item.name,
+                  enabled: !locked,
+                  editable: !_changed(item),
+                  link: _selections.containsKey(item.id)
+                      ? _selections[item.id]
+                      : item.product,
+                  onChanged: (link) =>
+                      setState(() => _selections[item.id] = link),
+                ),
+              ] else ...[
+                TextFormField(
+                  key: const Key('receipt-row-name'),
+                  initialValue: _name,
+                  enabled: !locked,
+                  decoration: InputDecoration(labelText: s.receiptItemLabel),
+                  onChanged: (value) =>
+                      setState(() => _name = receiptItemName(value)),
+                ),
+                if (item.rawName != null && item.rawName != item.name)
+                  Text(s.receiptOriginalLabel(item.rawName!)),
+                Text(s.receiptItemNotice),
+              ],
+              if (_saving) const LinearProgressIndicator(),
+              if (_failed)
+                Text(_stale ? s.productLinksStale : s.productLinksFailed),
+              if (!_stale)
+                FilledButton(
+                  key: const Key('save-receipt-row'),
+                  onPressed: !_saving && changed ? _save : null,
+                  child: Text(
+                    _failed
+                        ? s.retrySave
+                        : _linkMode
+                        ? s.receiptSaveLink
+                        : s.receiptSaveItem,
+                  ),
+                ),
+              if (!locked || _failed)
+                TextButton(
+                  key: const Key('close-receipt-row'),
+                  onPressed: () => Navigator.pop(context, _failed),
+                  child: Text(_failed ? s.closeToHistory : s.cancelAction),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
     return PopScope(
       canPop: !locked,
       child: Scaffold(
@@ -125,7 +237,7 @@ class _ReceiptProductLinksPageState extends State<ReceiptProductLinksPage> {
                                 Text(s.productLinksChanged),
                               ReceiptProductSelector(
                                 key: ValueKey('saved-product-$i'),
-                                service: widget.catalog,
+                                service: widget.catalog!,
                                 storeId: snapshot.branch.id,
                                 receiptName: snapshot.items[i].name,
                                 enabled: !locked,

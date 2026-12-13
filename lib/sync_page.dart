@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import 'conflict_notice.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'receipt_import.dart';
 import 'sync_service.dart';
 import 'sync/pairing_camera.dart';
 
@@ -25,9 +26,10 @@ class SyncPage extends StatefulWidget {
 
 class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
   final _code = TextEditingController(), _endpoint = TextEditingController();
+  final _scroll = ScrollController();
   LanSyncInfo? _info;
   List<String> _addresses = [];
-  String? _address, _error, _message;
+  String? _address, _error, _message, _progress;
   bool _busy = false;
   Timer? _status;
   int _refresh = 0;
@@ -36,7 +38,7 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
-    _status = Timer.periodic(const Duration(seconds: 3), (_) {
+    _status = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!_busy && (_info?.listening ?? false)) unawaited(_load());
     });
   }
@@ -47,6 +49,7 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(widget.service.stopSync());
     _code.dispose();
+    _scroll.dispose();
     _endpoint.dispose();
     super.dispose();
   }
@@ -67,16 +70,18 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
   Future<void> _load() async {
     try {
       final info = await widget.service.syncInfo();
-      final addresses = info.host
+      final addresses = info.host && !info.listening
           ? await widget.service.syncAddresses()
-          : <String>[];
+          : _addresses;
       if (!mounted) return;
       setState(() {
+        if (_info?.lastSuccess != info.lastSuccess) _refresh++;
+        if (_info?.endpoint != info.endpoint) {
+          _endpoint.text = info.endpoint ?? '';
+        }
         _info = info;
-        _refresh++;
         _addresses = addresses;
         if (!_addresses.contains(_address)) _address = _addresses.firstOrNull;
-        if (_endpoint.text.isEmpty) _endpoint.text = info.endpoint ?? '';
       });
     } catch (_) {
       if (mounted) {
@@ -87,12 +92,17 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
 
   String _failure(Object e) {
     final s = AppLocalizations.of(context)!;
+    if (e is ReceiptImportException) return s.lanCameraFailed;
     return switch (e is LanFailure ? e.code : '') {
       'dataset' || 'datasetChanged' || 'identity' => s.lanDatasetFailed,
       'certificate' => s.lanCertificateFailed,
-      'expired' || 'offer' || 'qr' || 'pending' => s.lanPairFailed,
+      'qr' => s.lanQrUnreadable,
+      'qrFormat' => s.lanQrFormat,
+      'expired' => s.lanExpiredPhone,
+      'offer' || 'pending' => s.lanPairFailed,
       'vault' => s.lanVaultFailed,
       'endpoint' => s.lanEndpointFailed,
+      'listen' => s.lanListenFailed,
       _ => s.lanNetworkFailed,
     };
   }
@@ -114,6 +124,7 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
         if (mounted) {
           setState(() {
             _busy = false;
+            _progress = null;
             _refresh++;
           });
         }
@@ -122,13 +133,25 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
   }
 
   Future<void> _pair(PairingOffer offer) async {
+    setState(() => _progress = AppLocalizations.of(context)!.lanConnecting);
     // The button/scan is the explicit choice to trust this complete out-of-band
     // offer. The server certificate is checked before any secret is transmitted.
     await widget.service.pairSync(offer);
+    if (!mounted) return;
     _code.clear();
-    if (mounted) {
-      setState(() => _message = AppLocalizations.of(context)!.lanPaired);
-    }
+    if (offer.acceptsImport) return _sync();
+    setState(() => _message = AppLocalizations.of(context)!.lanPaired);
+  }
+
+  Future<void> _sync() async {
+    setState(() => _progress = AppLocalizations.of(context)!.lanTransferring);
+    final result = await widget.service.syncNow();
+    if (!mounted) return;
+    setState(
+      () =>
+          _message = AppLocalizations.of(context)!
+              .lanResult(result.sent, result.received, result.conflicts),
+    );
   }
 
   Future<void> _forget() async {
@@ -178,6 +201,10 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!, info = _info;
+    final material = MaterialLocalizations.of(context);
+    final last = info?.lastSuccess?.toLocal();
+    final device = info?.remoteDevice?.split('-').first;
+    final transferring = info?.transferring ?? false;
     final offer = info?.offer;
     final validOffer =
         offer != null && DateTime.now().millisecondsSinceEpoch < offer.expires;
@@ -185,22 +212,122 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
       canPop: !_busy,
       child: Scaffold(
         appBar: AppBar(title: Text(s.lanTitle)),
+        bottomNavigationBar:
+            _busy || transferring || _error != null || _message != null
+            ? SafeArea(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * .32,
+                  ),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_busy || transferring)
+                          const LinearProgressIndicator(),
+                        if (_error ??
+                                _message ??
+                                _progress ??
+                                (transferring ? s.lanTransferring : null)
+                            case final String status)
+                          Text(
+                            status,
+                            key: Key(
+                              _error != null ? 'lan-error' : 'lan-message',
+                            ),
+                            style: TextStyle(
+                              color: _error == null
+                                  ? null
+                                  : Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            : null,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 700),
               child: ListView(
+                controller: _scroll,
                 padding: const EdgeInsets.all(20),
                 children: [
-                  Text(s.lanDisclosure),
-                  const SizedBox(height: 12),
-                  Text(s.lanSetup),
-                  if (_busy || info == null && _error == null)
+                  if (validOffer) ...[
+                    Text(
+                      offer.acceptsImport
+                          ? s.lanImportNotice
+                          : s.lanOfferNotice,
+                    ),
+                    const SizedBox(height: 12),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        const frame = 12.0;
+                        if (constraints.maxWidth <= 2 * frame) {
+                          return const SizedBox.shrink();
+                        }
+                        final size = (MediaQuery.sizeOf(context).height * .68)
+                            .clamp(280.0, 540.0)
+                            .clamp(0.0, constraints.maxWidth - 2 * frame);
+                        return Center(
+                          child: RepaintBoundary(
+                            key: const Key('lan-qr'),
+                            child: ColoredBox(
+                              color: const Color(0xff183c39),
+                              child: Padding(
+                                padding: const EdgeInsets.all(frame),
+                                child: QrImageView(
+                                  data: offer.encode(),
+                                  size: size,
+                                  padding: EdgeInsets.all(size * .06),
+                                  backgroundColor: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ] else if (info != null && info.paired) ...[
+                    Text(
+                      device == null
+                          ? s.lanPaired
+                          : info.host
+                          ? s.lanPairedPhone(device)
+                          : s.lanPairedPc(device),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      last == null
+                          ? s.lanNoSuccess
+                          : s.lanLastSuccess(
+                              '${material.formatCompactDate(last)} ${material.formatTimeOfDay(TimeOfDay.fromDateTime(last), alwaysUse24HourFormat: true)}',
+                            ),
+                    ),
+                    if (info.lastResult case final result?
+                        when _message == null)
+                      Text(
+                        s.lanResult(
+                          result.sent,
+                          result.received,
+                          result.conflicts,
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    Text(
+                      info.host ? s.lanPairedHostHint : s.lanPairedPhoneHint,
+                    ),
+                  ] else ...[
+                    Text(s.lanDisclosure),
+                    const SizedBox(height: 12),
+                    Text(s.lanSetup),
+                  ],
+                  if (!_busy && info == null && _error == null)
                     const LinearProgressIndicator(),
-                  if (_error != null)
-                    Text(_error!, key: const Key('lan-error')),
-                  if (_message != null)
-                    Text(_message!, key: const Key('lan-message')),
                   if (info == null && !_busy)
                     TextButton(onPressed: _load, child: Text(s.retryAction)),
                   if (info == null && !_busy && _error != null)
@@ -211,9 +338,9 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
                     ),
                   if (info != null) ...[
                     const SizedBox(height: 16),
-                    Text(info.paired ? s.lanPaired : s.lanUnpaired),
+                    if (!info.paired) Text(s.lanUnpaired),
                     if (info.host) ...[
-                      Text(s.lanHostNotice),
+                      if (!info.paired) Text(s.lanHostNotice),
                       if (!info.listening) ...[
                         DropdownButtonFormField<String>(
                           key: const Key('lan-address'),
@@ -229,7 +356,10 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
                           ],
                           onChanged: _busy
                               ? null
-                              : (v) => setState(() => _address = v),
+                              : (v) => setState(() {
+                                  _address = v;
+                                  _error = null;
+                                }),
                         ),
                         if (_addresses.isEmpty) Text(s.lanNoAddress),
                         FilledButton(
@@ -238,10 +368,15 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
                               ? () => _work(() async {
                                   final started = await widget.service
                                       .startSyncHost(_address!);
-                                  if (mounted) setState(() => _info = started);
+                                  if (!mounted) return;
+                                  setState(() => _info = started);
+                                  if (started.offer != null &&
+                                      _scroll.hasClients) {
+                                    _scroll.jumpTo(0);
+                                  }
                                 })
                               : null,
-                          child: Text(s.lanStart),
+                          child: Text(info.paired ? s.lanStart : s.lanShowCode),
                         ),
                       ] else ...[
                         SelectableText(info.endpoint ?? ''),
@@ -254,17 +389,6 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
                           child: Text(s.lanStop),
                         ),
                         if (validOffer) ...[
-                          Text(s.lanOfferNotice),
-                          Center(
-                            child: ColoredBox(
-                              color: Colors.white,
-                              child: QrImageView(
-                                data: offer.encode(),
-                                size: 280,
-                                backgroundColor: Colors.white,
-                              ),
-                            ),
-                          ),
                           ExpansionTile(
                             title: Text(s.lanManualCode),
                             children: [
@@ -305,20 +429,7 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
                       FilledButton.icon(
                         key: const Key('lan-sync'),
                         icon: const Icon(Icons.sync),
-                        onPressed: _busy
-                            ? null
-                            : () => _work(() async {
-                                final result = await widget.service.syncNow();
-                                if (mounted) {
-                                  setState(
-                                    () => _message = s.lanResult(
-                                      result.sent,
-                                      result.received,
-                                      result.conflicts,
-                                    ),
-                                  );
-                                }
-                              }),
+                        onPressed: _busy ? null : () => _work(_sync),
                         label: Text(s.lanSync),
                       ),
                     ] else if (info.pending) ...[
@@ -327,7 +438,12 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
                         key: const Key('lan-retry-pair'),
                         onPressed: _busy
                             ? null
-                            : () => _work(widget.service.retrySyncPair),
+                            : () => _work(() async {
+                                await widget.service.retrySyncPair();
+                                if (mounted && info.pendingImport) {
+                                  await _sync();
+                                }
+                              }),
                         child: Text(s.lanRetryPair),
                       ),
                     ] else ...[
@@ -337,8 +453,14 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
                         onPressed: _busy
                             ? null
                             : () => _work(() async {
+                                setState(() => _progress = s.lanReading);
                                 final scanned = await widget.scan();
-                                if (scanned != null) await _pair(scanned);
+                                if (!mounted) return;
+                                if (scanned == null) {
+                                  setState(() => _message = s.lanScanCancelled);
+                                  return;
+                                }
+                                await _pair(scanned);
                               }),
                         label: Text(s.lanScan),
                       ),

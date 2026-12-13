@@ -8,7 +8,7 @@ import android.graphics.PointF
 import android.graphics.RectF
 import android.view.View
 
-internal class CaptureGuide(context: Context) : View(context) {
+internal class CaptureGuide(context: Context, private val pairing: Boolean) : View(context) {
     val frame = RectF()
     private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2 * density }
@@ -27,7 +27,12 @@ internal class CaptureGuide(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         if (frame.isEmpty) return
-        val bounds = RectF(frame).apply { inset(width() * .12f, height() * .045f) }
+        val bounds = RectF(frame).apply {
+            if (pairing) {
+                val side = minOf(width(), height()) * .78f
+                inset((width() - side) / 2, (height() - side) / 2)
+            } else inset(width() * .12f, height() * .045f)
+        }
         paint.style = Paint.Style.FILL
         paint.color = 0x55000000
         canvas.drawRect(frame.left, frame.top, frame.right, bounds.top, paint)

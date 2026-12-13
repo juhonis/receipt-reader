@@ -341,6 +341,28 @@ final class _SyncHistory {
 }
 
 extension ReceiptSync on ReceiptRepository {
+  Future<void> adoptEmptySyncDataset({
+    required DurableId expectedDataset,
+    required DurableId expectedDevice,
+    required DurableId phoneDataset,
+  }) => _guard(
+    () => _db.transaction(() async {
+      final identity = await _identity();
+      _syncCheck(
+        identity.datasetId == expectedDataset &&
+            identity.deviceId == expectedDevice &&
+            identity.nextLocalSequence == BigInt.one &&
+            (await _rows('SELECT 1 FROM change_log LIMIT 1')).isEmpty,
+        'syncDatasetMismatch',
+      );
+      await _verifyIntegrity();
+      await _db.customStatement(
+        'UPDATE dataset_state SET dataset_id = ? WHERE singleton = 1',
+        [phoneDataset.value],
+      );
+    }),
+  );
+
   Future<SyncState> syncState() => _guard(
     () => _db.transaction(() async {
       await _checkBackupSize();
@@ -618,7 +640,7 @@ extension ReceiptSync on ReceiptRepository {
 
   Future<_SyncHistory> _syncHistory() async {
     final identity = await _identity();
-    final rows = await _orderedEvents();
+    final rows = await _orderedEvents(preferSameMutation: true);
     final events = <_BackupEvent>[];
     final prefixes = <DurableId, String>{};
     final hashes = <RevisionId, String>{};

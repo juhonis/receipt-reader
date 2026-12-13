@@ -63,6 +63,7 @@ void main() {
       find.text(store.documents.single.document.snapshot.branch.name),
     );
     await tester.pumpAndSettle();
+    await tap(tester, 'receipt-options');
     await tap(tester, 'edit-ocr-receipt');
   }
 
@@ -155,6 +156,7 @@ void main() {
         find.text(store.documents.single.document.snapshot.branch.name),
       );
       await tester.pumpAndSettle();
+      await tap(tester, 'receipt-options');
       await tap(tester, 'edit-ocr-receipt');
       expect(
         tester

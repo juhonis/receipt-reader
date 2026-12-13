@@ -3,7 +3,7 @@
 One native Flutter app serves Android and Windows with a Finnish UI and EUR
 receipts. Camera/import, offline OCR, review, storage, catalog and analytics work
 locally. Manual pinned-HTTPS PC/phone sync and durable conflict review are
-implemented; initial adoption uses reviewed encrypted-backup restore.
+implemented; an empty PC can adopt the phone dataset during authenticated pairing.
 [The roadmap](plan.md) tracks remaining acceptance and product work.
 
 ## Components and source boundaries
@@ -90,7 +90,7 @@ alias-key collisions and analytic exclusions. Unresolved/dependency-blocked rece
 are omitted from history/totals with notices; neither candidate is counted.
 Recovery preserves historical streams/conflicts and assigns a fresh writer. A peer
 can supply later old-origin events without being rewound. Unrelated datasets are
-never silently merged. Network bootstrap, compaction and more-than-two-device
+never silently merged. Compaction and more-than-two-device
 acceptance remain outside current scope.
 
 ## Privacy, retention and verification

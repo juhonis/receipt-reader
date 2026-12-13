@@ -358,6 +358,7 @@ class ReceiptProductSelector extends StatelessWidget {
     required this.link,
     required this.onChanged,
     this.enabled = true,
+    this.editable = false,
   });
   final CatalogService service;
   final DurableId? storeId;
@@ -365,6 +366,7 @@ class ReceiptProductSelector extends StatelessWidget {
   final ReceiptProductLink? link;
   final ValueChanged<ReceiptProductLink?> onChanged;
   final bool enabled;
+  final bool editable;
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
@@ -374,7 +376,11 @@ class ReceiptProductSelector extends StatelessWidget {
         if (link == null)
           Text(s.productUnlinked)
         else
-          ProductLinkLabel(service: service, link: link!),
+          ProductLinkLabel(
+            service: service,
+            link: link!,
+            editable: editable && enabled,
+          ),
         if (storeId == null) Text(s.productBranchFirst),
         TextButton.icon(
           onPressed: !enabled || storeId == null

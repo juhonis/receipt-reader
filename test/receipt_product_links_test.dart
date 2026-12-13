@@ -74,8 +74,9 @@ Future<StoredReceipt> seed(CategoryStore store, {bool ocr = false}) async {
 Future<void> open(
   WidgetTester t,
   CategoryStore store,
-  StoredReceipt receipt,
-) async {
+  StoredReceipt receipt, {
+  bool bulk = true,
+}) async {
   await t.pumpWidget(
     ReceiptReaderApp(
       storageOpener: () async => store,
@@ -86,7 +87,7 @@ Future<void> open(
   await tap(t, 'home-tab-receipts');
   await tap(t, 'open-history');
   await tap(t, 'history-${receipt.document.snapshot.id.value}');
-  await tap(t, 'edit-product-links');
+  if (bulk) await tap(t, 'edit-product-links');
 }
 
 Future<void> picker(WidgetTester t) async {
@@ -111,7 +112,117 @@ bool enabled(WidgetTester t) =>
     null;
 
 void main() {
+  testWidgets(
+    'child rows stay with their product through a retried name correction',
+    (tester) async {
+      final store = CategoryStore();
+      final parent = DurableId.generate();
+      final base = await store.seed([
+        ReceiptItemSnapshot(
+          id: parent,
+          name: 'DRINK',
+          kind: LineKind.product,
+          cents: BigInt.from(200),
+        ),
+        ReceiptItemSnapshot(
+          id: DurableId.generate(),
+          name: 'OTHER',
+          kind: LineKind.product,
+          cents: BigInt.from(100),
+        ),
+        ReceiptItemSnapshot(
+          id: DurableId.generate(),
+          name: 'DEPOSIT',
+          kind: LineKind.deposit,
+          cents: BigInt.from(15),
+          parentItemId: parent,
+        ),
+        ReceiptItemSnapshot(
+          id: DurableId.generate(),
+          name: 'OFFER',
+          kind: LineKind.discount,
+          cents: BigInt.from(-20),
+          parentItemId: parent,
+          discountScope: DiscountScope.item,
+        ),
+      ]);
+      await open(tester, store, base, bulk: false);
+      final card = find.ancestor(
+        of: find.text('DRINK'),
+        matching: find.byType(Card),
+      );
+      for (final name in ['DEPOSIT', 'OFFER']) {
+        expect(
+          find.descendant(of: card, matching: find.text(name)),
+          findsOneWidget,
+        );
+      }
+      expect(find.byKey(const Key('edit-receipt-row-2')), findsNothing);
+      await tap(tester, 'edit-receipt-row-0');
+      await tester.enterText(find.byKey(const Key('receipt-row-name')), 'Cola');
+      store.failSaveAfterCommit = true;
+      await tap(tester, 'save-receipt-row');
+      final command = store.saved.last;
+      await tap(tester, 'save-receipt-row');
+      expect(identical(store.saved.last, command), isTrue);
+      expect(store.documents.single.document.snapshot.items.first.name, 'COLA');
+      expect(find.byType(HistoryPage), findsOneWidget);
+    },
+  );
+  testWidgets('stale row name cannot overwrite a newer receipt', (
+    tester,
+  ) async {
+    final store = CategoryStore();
+    final base = await seed(store);
+    await open(tester, store, base, bulk: false);
+    await tap(tester, 'edit-receipt-row-0');
+    await tester.enterText(find.byKey(const Key('receipt-row-name')), 'Milk');
+    store.saveFailure = 'staleReceipt';
+    await tap(tester, 'save-receipt-row');
+    expect(find.byKey(const Key('save-receipt-row')), findsNothing);
+    await tap(tester, 'close-receipt-row');
+    expect(find.byType(HistoryPage), findsOneWidget);
+    expect(store.documents.single, base);
+  });
   for (final ocr in [false, true]) {
+    testWidgets('rename without image then link on same receipt (ocr=$ocr)', (
+      tester,
+    ) async {
+      if (ocr) {
+        await tester.binding.setSurfaceSize(const Size(340, 660));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+      }
+      final store = CategoryStore();
+      final product = store.seedProduct();
+      final base = await seed(store, ocr: ocr);
+      final original = base.document.snapshot.items.single;
+      await open(tester, store, base, bulk: false);
+      await tap(tester, 'edit-receipt-row-0');
+      await tester.enterText(
+        find.byKey(const Key('receipt-row-name')),
+        '  Milk  1 l ',
+      );
+      await tap(tester, 'save-receipt-row');
+      final renamed = store.documents.single;
+      final row = renamed.document.snapshot.items.single;
+      expect(row.name, 'MILK 1 L');
+      expect(row.rawName, original.rawName ?? original.name);
+      expect(row.id, original.id);
+      expect(row.cents, original.cents);
+      expect(renamed.document.review, isA<RowNameReviewRecord>());
+      expect(find.byType(ReceiptDetailPage), findsOneWidget);
+      await tap(tester, 'edit-receipt-row-0');
+      await tester.tap(find.text('Tuoteliitos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Valitse tuote'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'pick-product-${product.link.id.value}');
+      await tap(tester, 'save-receipt-row');
+      final saved = store.documents.single;
+      validateProductLinkRevision(saved.document, renamed.document);
+      expect(saved.document.snapshot.items.single.product!.id, product.link.id);
+      expect(tester.takeException(), isNull);
+    });
     testWidgets(
       '${ocr ? 'OCR' : 'manual'} saved links approve once and preserve full correction route',
       (t) async {
@@ -136,6 +247,7 @@ void main() {
         expect(saved.document.review.source, ocr ? 'ocr' : 'manual');
         expect(ReceiptDocumentCodec.encode(base.document), bytes);
         await tap(t, 'history-${base.document.snapshot.id.value}');
+        await tap(t, 'receipt-options');
         await tap(t, ocr ? 'edit-ocr-receipt' : 'edit-manual-receipt');
         expect(
           ocr ? find.byType(OcrCorrectionPage) : find.byType(ManualReceiptPage),

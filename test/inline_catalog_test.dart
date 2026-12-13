@@ -163,8 +163,12 @@ void main() {
       await t.pumpAndSettle();
       await tap(t, 'category-group-uncategorized-');
       await tap(t, 'history-${receipt.document.snapshot.id.value}');
+      await tap(t, 'edit-receipt-row-0');
+      await t.tap(find.text('Tuoteliitos'));
+      await t.pumpAndSettle();
       await tap(t, 'receipt-edit-product-${p.document.product.id.value}');
       await saveCategory(t);
+      await tap(t, 'close-receipt-row');
       expect(find.text('Tuoteluokka: Ruoka ja juoma'), findsOneWidget);
       expect(
         ReceiptDocumentCodec.encode(store.documents.single.document),

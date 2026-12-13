@@ -245,7 +245,7 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 }
 
-class ReceiptDetailPage extends StatelessWidget {
+class ReceiptDetailPage extends StatefulWidget {
   const ReceiptDetailPage({
     super.key,
     required this.receipt,
@@ -259,177 +259,282 @@ class ReceiptDetailPage extends StatelessWidget {
   final Future<ReceiptEvidence?> Function() cameraCapture;
 
   @override
+  State<ReceiptDetailPage> createState() => _ReceiptDetailPageState();
+}
+
+class _ReceiptDetailPageState extends State<ReceiptDetailPage> {
+  late StoredReceipt receipt = widget.receipt;
+  LocalStore get store => widget.store;
+  int _catalogGeneration = 0;
+
+  Future<void> _edit(ReceiptItemSnapshot item) async {
+    StoredReceipt? saved;
+    final editor = ReceiptProductLinksPage.item(
+      store: store,
+      receipt: receipt,
+      catalog: store is CatalogService ? store as CatalogService : null,
+      item: item,
+      onSaved: (updated) => saved = updated,
+    );
+    final changed = MediaQuery.sizeOf(context).width < 600
+        ? await showModalBottomSheet<bool>(
+            context: context,
+            isScrollControlled: true,
+            useSafeArea: true,
+            enableDrag: false,
+            isDismissible: false,
+            builder: (context) => SafeArea(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(context).bottom,
+                ),
+                child: editor,
+              ),
+            ),
+          )
+        : await showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => Dialog(child: SizedBox(width: 520, child: editor)),
+          );
+    if (!mounted) return;
+    if (changed == true && saved == null) {
+      Navigator.pop(context, true);
+      return;
+    }
+    setState(() {
+      receipt = saved ?? receipt;
+      _catalogGeneration++;
+    });
+  }
+
+  Future<void> _action(String action) async {
+    final changed = action == 'delete'
+        ? await showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) =>
+                ReceiptDeletionDialog(receipt: receipt, store: store),
+          )
+        : await Navigator.push<bool>(
+            context,
+            MaterialPageRoute<bool>(
+              builder: (_) => action == 'manual'
+                  ? ManualReceiptPage.correction(store: store, receipt: receipt)
+                  : OcrCorrectionPage(
+                      store: store,
+                      receipt: receipt,
+                      imagePicker: widget.imagePicker,
+                      cameraCapture: widget.cameraCapture,
+                    ),
+            ),
+          );
+    if (mounted && changed == true) Navigator.pop(context, true);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final s = AppLocalizations.of(context)!;
+    final labels = AppLocalizations.of(context)!;
     final snapshot = receipt.document.snapshot;
-    final kinds = {
-      LineKind.product: s.productKind,
-      LineKind.discount: s.discountKind,
-      LineKind.deposit: s.depositKind,
-      LineKind.adjustment: s.adjustmentKind,
-    };
+    final source = receipt.document.review.source;
+    final children = <DurableId, List<int>>{};
+    final roots = <int>[];
+    for (final (index, item) in snapshot.items.indexed) {
+      if (item.parentItemId case final parent?) {
+        (children[parent] ??= []).add(index);
+      } else {
+        roots.add(index);
+      }
+    }
     return Scaffold(
-      appBar: AppBar(title: Text(s.savedReceiptTitle)),
+      appBar: AppBar(
+        title: Text(labels.savedReceiptTitle),
+        actions: [
+          PopupMenuButton<String>(
+            key: const Key('receipt-options'),
+            tooltip: labels.receiptOptions,
+            onSelected: _action,
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: source,
+                key: Key('edit-$source-receipt'),
+                child: Text(
+                  source == 'manual'
+                      ? labels.correctManualReceipt
+                      : labels.correctOcrReceipt,
+                ),
+              ),
+              PopupMenuItem(
+                value: 'delete',
+                key: const Key('delete-receipt'),
+                child: Text(labels.deleteReceiptAction),
+              ),
+            ],
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                Text(
-                  snapshot.branch.name,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                Text(receiptDateText(snapshot.date)),
-                Text('${formatCents(snapshot.totalCents)} €'),
-                Text(
-                  receipt.document.review.source == 'ocr'
-                      ? s.savedOcrNotice
-                      : s.savedManualNotice,
-                ),
-                if (store is CatalogService &&
-                    snapshot.items.any((r) => r.kind == LineKind.product))
-                  OutlinedButton.icon(
-                    key: const Key('edit-product-links'),
-                    onPressed: () async {
-                      final changed = await Navigator.push<bool>(
-                        context,
-                        MaterialPageRoute<bool>(
-                          builder: (_) => ReceiptProductLinksPage(
-                            store: store,
-                            catalog: store as CatalogService,
-                            receipt: receipt,
-                          ),
-                        ),
-                      );
-                      if (context.mounted && changed == true) {
-                        Navigator.pop(context, true);
-                      }
-                    },
-                    icon: const Icon(Icons.link),
-                    label: Text(s.productLinksTitle),
-                  ),
-                if (receipt.document.review.source == 'manual')
-                  OutlinedButton.icon(
-                    key: const Key('edit-manual-receipt'),
-                    onPressed: () async {
-                      final changed = await Navigator.push<bool>(
-                        context,
-                        MaterialPageRoute<bool>(
-                          builder: (_) => ManualReceiptPage.correction(
-                            store: store,
-                            receipt: receipt,
-                          ),
-                        ),
-                      );
-                      // A pending command may have committed. Always return to
-                      // fresh history after save or explicit uncertain exit.
-                      if (context.mounted && changed == true) {
-                        Navigator.pop(context, true);
-                      }
-                    },
-                    icon: const Icon(Icons.edit_outlined),
-                    label: Text(s.correctManualReceipt),
-                  )
-                else
-                  OutlinedButton.icon(
-                    key: const Key('edit-ocr-receipt'),
-                    onPressed: () async {
-                      final changed = await Navigator.push<bool>(
-                        context,
-                        MaterialPageRoute<bool>(
-                          builder: (_) => OcrCorrectionPage(
-                            store: store,
-                            receipt: receipt,
-                            imagePicker: imagePicker,
-                            cameraCapture: cameraCapture,
-                          ),
-                        ),
-                      );
-                      if (context.mounted && changed == true) {
-                        Navigator.pop(context, true);
-                      }
-                    },
-                    icon: const Icon(Icons.edit_outlined),
-                    label: Text(s.correctOcrReceipt),
-                  ),
-                OutlinedButton.icon(
-                  key: const Key('delete-receipt'),
-                  onPressed: () async {
-                    final changed = await showDialog<bool>(
-                      context: context,
-                      barrierDismissible: false,
-                      builder: (_) =>
-                          ReceiptDeletionDialog(receipt: receipt, store: store),
-                    );
-                    if (context.mounted && changed == true) {
-                      Navigator.pop(context, true);
-                    }
-                  },
-                  icon: const Icon(Icons.delete_outline),
-                  label: Text(s.deleteReceiptAction),
-                ),
-                for (var i = 0; i < snapshot.items.length; i++)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+            child: ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: roots.length + 1,
+              itemBuilder: (context, position) {
+                if (position == 0) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        snapshot.branch.name,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
                         children: [
-                          Text(s.manualRowNumber(i + 1)),
-                          Text(receiptItemName(snapshot.items[i].name)),
-                          if (snapshot.items[i].kind == LineKind.product &&
-                              store is CatalogService)
-                            if (snapshot.items[i].product == null)
-                              Text(s.productUnlinked)
-                            else
-                              ProductLinkLabel(
-                                service: store as CatalogService,
-                                link: snapshot.items[i].product!,
-                                editable: true,
-                              ),
-                          Text(kinds[snapshot.items[i].kind]!),
-                          Text('${formatCents(snapshot.items[i].cents)} €'),
-                          if (snapshot.items[i].quantityValue != null)
-                            Text(
-                              '${formatFixed(snapshot.items[i].quantityValue!, snapshot.items[i].quantityScale!)} '
-                              '${switch (snapshot.items[i].quantityUnit!) {
-                                QuantityUnit.piece => 'kpl',
-                                QuantityUnit.kg => 'kg',
-                                QuantityUnit.litre => 'l',
-                                QuantityUnit.unknown => s.unitUnknown,
-                              }} € ${formatFixed(snapshot.items[i].rateMicros!, 6)} €',
-                            ),
-                          if (snapshot.items[i].parentItemId case final parent?)
-                            Text(
-                              s.parentProduct(
-                                snapshot.items.indexWhere(
-                                      (r) => r.id == parent,
-                                    ) +
-                                    1,
-                                snapshot.items
-                                    .firstWhere((r) => r.id == parent)
-                                    .name,
-                              ),
-                            )
-                          else if (snapshot.items[i].discountScope ==
-                              DiscountScope.receipt)
-                            Text(s.receiptDiscount)
-                          else if (snapshot.items[i].kind == LineKind.deposit)
-                            Text(s.standaloneDeposit),
-                          if (snapshot.items[i].adjustmentReason
-                              case final reason?)
-                            Text('${s.adjustmentReason}: $reason'),
+                          Text(receiptDateText(snapshot.date)),
+                          Text(
+                            '${formatCents(snapshot.totalCents)} €',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
                         ],
                       ),
+                      ExpansionTile(
+                        title: Text(labels.receiptDetails),
+                        tilePadding: EdgeInsets.zero,
+                        children: [
+                          Text(
+                            source == 'ocr'
+                                ? labels.savedOcrNotice
+                                : labels.savedManualNotice,
+                          ),
+                        ],
+                      ),
+                      if (store is CatalogService &&
+                          snapshot.items.any((r) => r.kind == LineKind.product))
+                        OutlinedButton.icon(
+                          key: const Key('edit-product-links'),
+                          onPressed: () async {
+                            final changed = await Navigator.push<bool>(
+                              context,
+                              MaterialPageRoute<bool>(
+                                builder: (_) => ReceiptProductLinksPage(
+                                  store: store,
+                                  catalog: store as CatalogService,
+                                  receipt: receipt,
+                                ),
+                              ),
+                            );
+                            if (context.mounted && changed == true) {
+                              Navigator.pop(context, true);
+                            }
+                          },
+                          icon: const Icon(Icons.link),
+                          label: Text(labels.productLinksTitle),
+                        ),
+                    ],
+                  );
+                }
+                final index = roots[position - 1];
+                final item = snapshot.items[index];
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _line(index, item),
+                        for (final child in children[item.id] ?? const <int>[])
+                          Padding(
+                            padding: const EdgeInsets.only(left: 14, top: 4),
+                            child: _line(child, snapshot.items[child]),
+                          ),
+                      ],
                     ),
                   ),
-              ],
+                );
+              },
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _line(int index, ReceiptItemSnapshot item) {
+    final labels = AppLocalizations.of(context)!;
+    final product = item.kind == LineKind.product;
+    final kind = switch (item.kind) {
+      LineKind.product => labels.productKind,
+      LineKind.deposit =>
+        item.parentItemId == null
+            ? labels.standaloneDeposit
+            : labels.depositKind,
+      LineKind.discount =>
+        item.discountScope == DiscountScope.receipt
+            ? labels.receiptDiscount
+            : labels.discountKind,
+      LineKind.adjustment => labels.adjustmentKind,
+    };
+    final theme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                receiptItemName(item.name),
+                style: product ? theme.titleSmall : theme.bodyMedium,
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (product)
+              IconButton(
+                key: ValueKey('edit-receipt-row-$index'),
+                tooltip: labels.receiptEditItem(item.name),
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => _edit(item),
+              ),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * .3,
+              ),
+              child: Text(
+                '${formatCents(item.cents)} €',
+                textAlign: TextAlign.end,
+              ),
+            ),
+          ],
+        ),
+        Text(
+          '${labels.manualRowNumber(index + 1)} · $kind',
+          style: theme.bodySmall,
+        ),
+        if (item.quantityValue != null)
+          Text(
+            '${formatFixed(item.quantityValue!, item.quantityScale!)} ${switch (item.quantityUnit!) {
+              QuantityUnit.piece => 'kpl',
+              QuantityUnit.kg => 'kg',
+              QuantityUnit.litre => 'l',
+              QuantityUnit.unknown => labels.unitUnknown,
+            }} à ${formatFixed(item.rateMicros!, 6)} €',
+          ),
+        if (item.adjustmentReason case final reason?)
+          Text('${labels.adjustmentReason}: $reason'),
+        if (product && store is CatalogService)
+          if (item.product == null)
+            Text(labels.productUnlinked, style: theme.bodySmall)
+          else
+            ProductLinkLabel(
+              key: ValueKey('$index:$_catalogGeneration'),
+              service: store as CatalogService,
+              link: item.product!,
+            ),
+      ],
     );
   }
 }

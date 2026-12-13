@@ -13,8 +13,8 @@ final class ReceiptDocumentCodec {
   static String encode(ReceiptDocument document) => _encode({
     'payload_version': '1',
     'receipt': _snapshotObject(document.snapshot),
-    'review': document.review is ProductLinkReviewRecord
-        ? _productLinkReviewObject(document.review as ProductLinkReviewRecord)
+    'review': document.review is ProductRowReviewRecord
+        ? _productRowReviewObject(document.review as ProductRowReviewRecord)
         : {
             'policy_version': document.review.policyVersion.toString(),
             'source': document.review.source,
@@ -47,10 +47,13 @@ final class ReceiptDocumentCodec {
     _require(root['payload_version'] == '1', 'payloadVersion', 'unsupported');
     final snapshot = _readSnapshot(root['receipt']);
     _require(root['review'] is Map<String, Object?>, 'review', 'type');
-    if ((root['review'] as Map<String, Object?>)['policy_version'] == '4') {
+    if ([
+      '4',
+      '5',
+    ].contains((root['review'] as Map<String, Object?>)['policy_version'])) {
       return ReceiptDocument._(
         snapshot,
-        _readProductLinkReview(root['review'], snapshot),
+        _readProductRowReview(root['review'], snapshot),
       );
     }
     final isOcr = (root['review'] as Map<String, Object?>)['source'] == 'ocr';

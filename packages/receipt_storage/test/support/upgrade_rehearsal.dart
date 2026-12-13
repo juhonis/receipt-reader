@@ -377,7 +377,7 @@ Future<void> rehearseUpgrade(
     workspace = await ReceiptWorkspace.open(directory);
     var repository = workspace.repository;
     final migrated = _capture(file);
-    expect(migrated['version'], 10);
+    expect(migrated['version'], 11);
     final beforeTables =
         before['tables']! as Map<String, List<Map<String, Object?>>>;
     final afterTables =
@@ -568,7 +568,7 @@ Future<void> rehearseRefusal(Directory directory) async {
     final raw = sqlite.sqlite3.open(target.path);
     try {
       if (name == 'future') {
-        raw.userVersion = 11;
+        raw.userVersion = 12;
       } else {
         raw.execute(
           'UPDATE receipts SET total_amount_cents = 999 WHERE id = ?',

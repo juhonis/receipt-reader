@@ -76,8 +76,8 @@ build over the phone's real dataset. Use the emulator for automated native tests
 - [ ] Export through the native backup picker and rehearse reviewed recovery with
   disposable data/an isolated test installation, preserving the original dataset.
   Do not overwrite the only live copy to test restore.
-- [ ] Follow [manual LAN sync](lan-sync.md) on the real Wi-Fi network: adopt the
-  same dataset through reviewed backup recovery, pair, exchange changes both
+- [ ] Follow [manual LAN sync](lan-sync.md) on the real Wi-Fi network: test a
+  first import into an empty PC and pairing after backup restore. Exchange changes both
   ways and review conflicts. Check cancellation/retry and the Windows firewall
   prompt for private networks. Keep independent encrypted backups.
 - [ ] Repeat cancel/retry, background/resume and app close/reopen. Confirm receipt

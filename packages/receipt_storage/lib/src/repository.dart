@@ -555,9 +555,11 @@ final class ReceiptRepository {
             : expected.length == 1 && expected.single == current.revision,
         'staleReceipt',
       );
-      validateProductLinkRevision(document, current?.document);
-      final linkReview = document.review is ProductLinkReviewRecord;
-      final changedLinks = document.review.reviewedRowIds.toSet();
+      validateProductRowRevision(document, current?.document);
+      final rowReview = document.review is ProductRowReviewRecord;
+      final changedLinks = document.review is ProductLinkReviewRecord
+          ? document.review.reviewedRowIds.toSet()
+          : const <DurableId>{};
       final productRevisions = <RevisionId>{};
       final productHeads = <DurableId, RevisionId>{};
       for (final row in snapshot.items) {
@@ -568,10 +570,10 @@ final class ReceiptRepository {
                 link.storeId == snapshot.branch.id,
             'crossStoreProduct',
           );
-          final retained = linkReview && !changedLinks.contains(row.id);
+          final retained = rowReview && !changedLinks.contains(row.id);
           _check(retained || product.revision == link.revision, 'staleProduct');
           _check(
-            linkReview ||
+            rowReview ||
                 productHeads[link.id] == null ||
                 productHeads[link.id] == link.revision,
             'staleProduct',
@@ -612,7 +614,7 @@ final class ReceiptRepository {
         final branchHeads = await _heads('store', branch.id);
         _check(
           (snapshot.branch.revision == branch.revision ||
-                  (linkReview && snapshot.branch.revision == null)) &&
+                  (rowReview && snapshot.branch.revision == null)) &&
               branchHeads.length == 1 &&
               branchHeads.single == branch.revision &&
               _branchPayload(snapshot.branch) == _branchPayload(branch),

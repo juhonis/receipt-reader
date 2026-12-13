@@ -26,7 +26,7 @@ and cross-store comparison; encrypted backup and reviewed dataset recovery.
 
 Manual pinned-HTTPS LAN exchange includes QR/manual pairing, protected credentials,
 revocation, incremental causal history and explicit durable conflict review.
-Initial adoption uses encrypted-backup restore. Unresolved/dependency-blocked receipts
+An empty PC can import directly during pairing. Unresolved/dependency-blocked receipts
 are excluded from totals with notices. Format support is centralized in
 [storage compatibility](local-storage-contract.md#compatibility).
 
@@ -82,7 +82,7 @@ installation without blocking the receipt core.
 
 Deferred: silent/self-replacing updates, app stores, PDF/multi-photo stitching,
 Windows webcam, automatic product merging, more than two synchronized devices,
-network bootstrap, history compaction, receipt undo/version browsing, whole-dataset
+history compaction, receipt undo/version browsing, whole-dataset
 erasure, and macOS/Linux.
 
 Owner decisions: applicable vendor/runtime redistribution conditions and a Windows

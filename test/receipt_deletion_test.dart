@@ -71,6 +71,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(receipt);
     await tester.pumpAndSettle();
+    await tap(tester, 'receipt-options');
     await tap(tester, 'delete-receipt');
   }
 

@@ -3,10 +3,12 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:receipt_domain/receipt_domain.dart' show ReviewedReceipt;
 import 'package:receipt_storage/receipt_storage.dart';
 import 'package:receipt_reader/sync/lan_sync.dart';
 import 'package:receipt_reader/sync/sync_vault.dart';
 
+import '../packages/receipt_storage/test/catalog_support.dart';
 import '../packages/receipt_storage/test/support.dart';
 
 class MemorySyncVault implements SyncVault {
@@ -48,6 +50,14 @@ LanLocal localReplica(ReceiptRepository Function() current, {int limit = 3}) {
       return SyncBinding(i.datasetId, i.deviceId);
     },
     state: (b) => checked(b, (r) => r.syncState()),
+    adopt: (binding, dataset) => checked(
+      binding,
+      (repository) => repository.adoptEmptySyncDataset(
+        expectedDataset: binding.dataset,
+        expectedDevice: binding.device,
+        phoneDataset: dataset,
+      ),
+    ),
     export: (b, s) => checked(b, (r) => r.exportSyncBatch(s, maxEvents: limit)),
     apply: (b, packet) => checked(b, (r) => r.applySyncBatch(packet)),
   );
@@ -92,6 +102,213 @@ void main() {
     await server.stop();
     await phone.close();
     await h.dispose();
+  });
+
+  Future<Harness> startFreshHost() async {
+    await server.stop();
+    final empty = await Harness.create();
+    addTearDown(empty.dispose);
+    server = LanSyncEngine(
+      local: localReplica(() => empty.repository),
+      vault: hostVault,
+      host: true,
+      allowLoopback: true,
+    );
+    final started = await server.start('127.0.0.1');
+    offer = PairingOffer.decode(started.offer!.encode(), loopback: true);
+    expect(offer.acceptsImport, isTrue);
+    return empty;
+  }
+
+  test(
+    'paired PC reuses its fallback port after restarting reception',
+    () async {
+      await client.pair(offer);
+      final restarted = await server.start('127.0.0.1', port: 45443);
+      expect(restarted.endpoint, offer.endpoint);
+      expect((await client.sync()).sent, 0);
+    },
+  );
+
+  test('busy default port produces a usable alternate QR endpoint', () async {
+    await server.stop();
+    ServerSocket? blocker;
+    try {
+      blocker = await ServerSocket.bind('127.0.0.1', 45443);
+    } on SocketException catch (error) {
+      if (!const {10048, 98, 48}.contains(error.osError?.errorCode)) rethrow;
+    }
+    addTearDown(() async {
+      await blocker?.close();
+    });
+    final started = await server.start('127.0.0.1', port: 45443);
+    expect(Uri.parse(started.offer!.endpoint).port, isNot(45443));
+    await client.pair(started.offer!);
+    expect((await client.sync()).sent, 0);
+  });
+
+  test('empty PC adopts only after authentication, retries and imports without echoes', () async {
+    final empty = await startFreshHost();
+    final before = await empty.repository.identity();
+    final source = await phone.identity();
+    expect(before.datasetId, isNot(source.datasetId));
+    final wrong = PairingOffer(
+      offer.endpoint,
+      offer.pin,
+      'Z' * 43 + '=',
+      offer.expires,
+      offer.dataset,
+      offer.device,
+      acceptsImport: true,
+    );
+    await expectLater(client.pair(wrong), throwsA(isA<LanFailure>()));
+    expect((await empty.repository.identity()).datasetId, before.datasetId);
+    await client.forget();
+    phoneVault.failPeerSave = true;
+    await expectLater(client.pair(offer), throwsA(isA<LanFailure>()));
+    expect((await client.info()).pendingImport, isTrue);
+    await client.retryPair();
+    expect((await client.sync()).sent, greaterThan(0));
+    expect((await empty.repository.identity()).deviceId, before.deviceId);
+    expect(await empty.repository.exportBackup(), await phone.exportBackup());
+    expect((await client.sync()).sent, 0);
+    expect((await server.start('127.0.0.1')).paired, isTrue);
+  });
+
+  test('first import transfers 25 receipts and orders product edits by revision, not clocks', () async {
+    final empty = await startFreshHost();
+    final desktop = empty.repository;
+    final branch = (await phone.branches()).single;
+    for (var index = 1; index < 25; index++) {
+      final number = 100 + index * 10;
+      await phone.saveManual(
+        command(
+          snapshot(
+            number: number,
+            branch: branch,
+            items: [row(number: number + 1)],
+          ),
+          mutation: number + 2,
+        ),
+      );
+    }
+    final product = await phone.saveProduct(
+      productDocument(branch),
+      mutationId: id(401),
+    );
+    await client.pair(offer);
+    final imported = await client.sync();
+    expect(imported.received, 0);
+    expect((await desktop.spendingSummary()).totals.receiptCount, 25);
+    expect(await desktop.exportBackup(), await phone.exportBackup());
+
+    final pcEdit = await desktop.saveProduct(
+      productDocument(
+        branch,
+        name: 'PC milk',
+        head: product.revision,
+        at: 9000,
+      ),
+      mutationId: id(402),
+    );
+    expect((await client.sync()).received, 1);
+    expect(
+      (await phone.products(branch.id)).single.document.product.canonicalName,
+      'PC milk',
+    );
+    final phoneEdit = await phone.saveProduct(
+      productDocument(
+        branch,
+        name: 'Phone milk',
+        head: pcEdit.revision,
+        at: 2000,
+      ),
+      mutationId: id(403),
+    );
+    expect((await client.sync()).sent, 1);
+    expect(
+      (await desktop.products(branch.id)).single.document.product.canonicalName,
+      'Phone milk',
+    );
+    final repeat = await client.sync();
+    expect((repeat.sent, repeat.received, repeat.conflicts), (0, 0, 0));
+
+    await desktop.saveProduct(
+      productDocument(
+        branch,
+        name: 'PC offline',
+        head: phoneEdit.revision,
+        at: 10000,
+      ),
+      mutationId: id(404),
+    );
+    await phone.saveProduct(
+      productDocument(
+        branch,
+        name: 'Phone offline',
+        head: phoneEdit.revision,
+        at: 3000,
+      ),
+      mutationId: id(405),
+    );
+    expect((await client.sync()).conflicts, 1);
+    expect((await server.info()).lastResult?.conflicts, 1);
+    expect((await desktop.conflictStatus()).cases, 1);
+    expect(await desktop.exportBackup(), await phone.exportBackup());
+  });
+
+  test(
+    'row names sync both ways and concurrent corrections remain reviewable',
+    () async {
+      final desktop = h.repository;
+      Future<void> rename(
+        ReceiptRepository device,
+        String name,
+        int mutation,
+      ) async {
+        final receipt = (await device.history()).single;
+        await device.saveManual(
+          ReviewedReceipt.rowName(
+            base: receipt.document,
+            expectedHead: receipt.revision,
+            rowId: receipt.document.snapshot.items.single.id,
+            name: name,
+            mutationId: id(mutation),
+            reviewedAtMs: BigInt.from(1000 - mutation),
+            appVersion: 'sync-test',
+          ),
+        );
+      }
+
+      await client.pair(offer);
+      await rename(desktop, 'DESKTOP MILK', 601);
+      expect((await client.sync()).received, 1);
+      expect(
+        (await phone.history()).single.document.snapshot.items.single.name,
+        'DESKTOP MILK',
+      );
+      await rename(phone, 'PHONE MILK', 602);
+      expect((await client.sync()).sent, 1);
+      final updated =
+          (await desktop.history()).single.document.snapshot.items.single;
+      expect(updated.name, 'PHONE MILK');
+      expect(updated.rawName, row().name);
+      await rename(desktop, 'DESKTOP OFFLINE', 603);
+      await rename(phone, 'PHONE OFFLINE', 604);
+      expect((await client.sync()).conflicts, 1);
+      expect((await desktop.conflictStatus()).cases, 1);
+      expect(await desktop.exportBackup(), await phone.exportBackup());
+    },
+  );
+
+  test('a PC edit after showing the code blocks adoption', () async {
+    expect(offer.acceptsImport, isFalse);
+    final empty = await startFreshHost();
+    await empty.repository.saveManual(command(snapshot()));
+    final before = await empty.repository.exportBackup();
+    await expectLater(client.pair(offer), throwsA(isA<LanFailure>()));
+    expect((await server.info()).paired, isFalse);
+    expect(await empty.repository.exportBackup(), before);
   });
 
   test('strict offer and LAN-only endpoint codecs reject public/DNS/cleartext/userinfo/redirect input', () {
@@ -142,6 +359,14 @@ void main() {
     final result = await client.sync();
     expect(result.received, 8);
     expect(result.sent, 1);
+    final hostInfo = await server.info();
+    expect(hostInfo.lastResult?.sent, 8);
+    expect(hostInfo.lastResult?.received, 1);
+    expect(hostInfo.transferring, isFalse);
+    expect(
+      hostInfo.lastSuccess?.millisecondsSinceEpoch,
+      now.millisecondsSinceEpoch,
+    );
     expect((await phone.identity()).nextLocalSequence, next);
     expect(await phone.exportBackup(), await h.repository.exportBackup());
     final again = await client.sync();
@@ -154,8 +379,30 @@ void main() {
       host: false,
       allowLoopback: true,
     );
+    expect(
+      (await reopened.info()).lastSuccess?.millisecondsSinceEpoch,
+      now.millisecondsSinceEpoch,
+    );
     expect((await reopened.sync()).received, 0);
     await reopened.stop();
+  });
+
+  test('failed confirmation keeps both previous timestamps', () async {
+    await client.pair(offer);
+    expect((await server.info()).lastSuccess, isNull);
+    await client.sync();
+    final previous = (await server.info()).lastSuccess;
+    expect(previous, isNotNull);
+    now = now.add(const Duration(minutes: 2));
+    hostVault.failPeerSave = true;
+    await expectLater(client.sync(), throwsA(isA<LanFailure>()));
+    expect((await server.info()).lastSuccess, previous);
+    expect((await client.info()).lastSuccess, previous);
+    expect((await server.info()).transferring, isFalse);
+    await client.sync();
+    expect((await server.info()).lastSuccess, isNot(previous));
+    await server.forget();
+    expect((await server.info()).lastSuccess, isNull);
   });
 
   test(

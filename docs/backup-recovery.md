@@ -59,7 +59,7 @@ See [implementation](../packages/receipt_storage/lib/src/protected_backup.dart).
 
 ## Structured inner formats
 
-The reader accepts formats 1–7. Export chooses the highest required format from
+The reader accepts formats 1–8. Export chooses the highest required format from
 **all retained history**, so unlinking, clearing a label or deleting a receipt does
 not remove its format requirement. The encrypted outer envelope stays v1.
 
@@ -72,8 +72,13 @@ not remove its format requirement. The encrypted outer envelope stays v1.
 | 5 | Saved product-link review policy 4 |
 | 6 | Product-v3 comparison keys |
 | 7 | Conflict-capable history: unresolved conflicts or retained resolution events |
+| 8 | Saved product-row name corrections (review policy 5), including conflicted or deleted history |
 
-Format 7 takes precedence over 6. Earlier ordinary histories retain their exact
+Format 8 retains event version 1 for ordinary history and version 2 with a
+conflict count for conflict-capable history. Catalog counts are present for
+catalog or conflict-capable history. Restoration verifies each correction against
+its exact parent, including the original name, financial data and pinned links.
+Earlier histories without corrections retain their exact
 older representation. The JSON envelope has `format: receipt_reader_backup`, a
 string `format_version`, `content_sha256` and canonical content. It includes:
 

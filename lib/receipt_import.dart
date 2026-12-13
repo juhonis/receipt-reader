@@ -20,13 +20,16 @@ bool get supportsReceiptCamera =>
     defaultTargetPlatform == TargetPlatform.android;
 
 /// Native JPEG bytes never pass through a file or Flutter's shared image cache.
-Future<ReceiptEvidence?> captureReceiptImage() async {
+Future<ReceiptEvidence?> captureReceiptImage({bool pairing = false}) async {
   if (!supportsReceiptCamera) {
     throw const ReceiptImportException(ImportFailure.cameraUnavailable);
   }
   try {
     final bytes = await const MethodChannel('receipt_reader/import')
-        .invokeMethod<Uint8List>('captureImage');
+        .invokeMethod<Uint8List>(
+          'captureImage',
+          pairing ? {'pairing': true} : null,
+        );
     return bytes == null ? null : await ReceiptEvidence.decode(bytes);
   } on ReceiptImportException {
     rethrow;

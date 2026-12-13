@@ -196,6 +196,8 @@ void main() {
       await reveal(t, find.text('Avaa kuitti'));
       await t.tap(find.text('Avaa kuitti').first);
       await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('receipt-options')));
+      await t.pumpAndSettle();
       expect(find.byKey(const Key('edit-manual-receipt')), findsOneWidget);
       expect(t.takeException(), isNull);
     },

@@ -482,7 +482,7 @@ extension _ConflictGraphRepository on ReceiptRepository {
                 parent.document!.review.source == doc.review.source,
             'historicalProvenanceChange',
           );
-          validateProductLinkRevision(doc, parent?.document);
+          validateProductRowRevision(doc, parent?.document);
           final storeDeps = e.dependencies
               .where((r) => graph.values[r]!.branch != null)
               .toList();
@@ -506,7 +506,7 @@ extension _ConflictGraphRepository on ReceiptRepository {
             'branchDependency',
           );
           if (snapshot.branch.revision == null &&
-              doc.review is! ProductLinkReviewRecord) {
+              doc.review is! ProductRowReviewRecord) {
             _check(
               branch.event.mutation == e.mutation,
               'pendingBranchDependency',

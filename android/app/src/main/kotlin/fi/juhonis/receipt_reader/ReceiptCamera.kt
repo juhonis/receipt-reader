@@ -41,11 +41,14 @@ internal class ReceiptCamera(private val activity: Activity) {
     private var token: String? = null
     val active get() = pending != null
 
-    fun capture(result: MethodChannel.Result) {
+    private var pairing = false
+
+    fun capture(result: MethodChannel.Result, pairing: Boolean) {
         if (active) {
             result.error("busy", "Capture already active", null)
             return
         }
+        this.pairing = pairing
         pending = result
         try {
             if (activity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
@@ -74,7 +77,8 @@ internal class ReceiptCamera(private val activity: Activity) {
         token = id
         try {
             activity.startActivityForResult(
-                Intent(activity, ReceiptCameraActivity::class.java).putExtra("captureToken", id), captureRequest)
+                Intent(activity, ReceiptCameraActivity::class.java).putExtra("captureToken", id)
+                    .putExtra("pairing", pairing), captureRequest)
         } catch (_: Exception) {
             CameraMemory.clear(id)
             token = null
