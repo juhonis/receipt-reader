@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:receipt_domain/receipt_domain.dart';
 import 'package:receipt_parser/receipt_parser.dart';
@@ -7,6 +9,8 @@ import 'l10n/generated/app_localizations.dart';
 import 'local_store.dart';
 import 'catalog_service.dart';
 import 'product_picker.dart';
+import 'product_suggestion_dialog.dart';
+import 'product_suggestions.dart';
 import 'receipt_format.dart';
 import 'app_version.dart';
 import 'duplicate_receipts.dart';
@@ -64,6 +68,7 @@ class _ManualRow {
   String? rawName, originalQuantityText;
   int originalQuantityScale = 6;
   ReceiptProductLink? product;
+  final aliasLookup = ReviewAliasLookup();
   String? productName;
   final name = TextEditingController();
   final amount = TextEditingController();
@@ -94,6 +99,7 @@ class _ManualReceiptPageState extends State<ManualReceiptPage> {
   bool _branchFailed = false;
   bool _branchReviewed = false, _dateReviewed = false, _totalReviewed = false;
   bool _saving = false;
+  bool _confirming = false;
   ReviewedReceipt? _pending;
   ReviewedReceiptDeletion? _pendingReplacement;
   bool _checkingDuplicates = false;
@@ -146,16 +152,81 @@ class _ManualReceiptPageState extends State<ManualReceiptPage> {
     }
   }
 
+  DurableId? get _catalogBranch => _branches
+      ?.where((branch) => branch.id.value == _branchChoice)
+      .firstOrNull
+      ?.id;
+
+  void _chooseProduct(_ManualRow row, ReceiptProductLink? link) {
+    final name = receiptItemName(row.name.text);
+    row.aliasLookup.choose(_catalogBranch!, name);
+    row.product = link;
+    row.productName = name;
+    _edit();
+  }
+
+  Future<void> _suggestProduct(_ManualRow row) async {
+    final branch = _catalogBranch, name = row.name.text;
+    if (branch == null || name.trim().isEmpty) return;
+    final choice = await showDialog<ProductSuggestionChoice>(
+      context: context,
+      builder: (_) => ProductSuggestionDialog(
+        service: widget.store as CatalogService,
+        branchId: branch,
+        receiptName: name,
+      ),
+    );
+    if (!mounted ||
+        choice == null ||
+        _confirming ||
+        _pending != null ||
+        !_rows.contains(row) ||
+        row.kind != LineKind.product ||
+        row.name.text != name ||
+        _catalogBranch != branch) {
+      return;
+    }
+    if (choice.name case final corrected?) {
+      row.name.text = receiptItemName(corrected);
+    }
+    _chooseProduct(row, choice.link);
+  }
+
   void _edit([String? value]) => setState(() {
     _prepareFailed = false;
     _branchReviewed = _dateReviewed = _totalReviewed = false;
+    final service = widget.store, branch = _catalogBranch;
     for (final row in _rows) {
       row.reviewed = false;
+      final name = receiptItemName(row.name.text);
       if (row.kind != LineKind.product ||
-          receiptItemName(row.name.text) !=
-              receiptItemName(row.productName ?? '') ||
+          name != receiptItemName(row.productName ?? '') ||
           row.product?.storeId.value != _branchChoice) {
         row.product = null;
+      }
+      if (!_correcting && service is CatalogService) {
+        unawaited(
+          row.aliasLookup.update(
+            service as CatalogService,
+            row.kind == LineKind.product ? branch : null,
+            name,
+            (link) {
+              if (!mounted ||
+                  _confirming ||
+                  _pending != null ||
+                  !_rows.contains(row) ||
+                  row.kind != LineKind.product ||
+                  _catalogBranch != branch ||
+                  receiptItemName(row.name.text) != name) {
+                return;
+              }
+              setState(() {
+                row.product = link;
+                row.productName = name;
+              });
+            },
+          ),
+        );
       }
     }
   });
@@ -245,6 +316,7 @@ class _ManualReceiptPageState extends State<ManualReceiptPage> {
       setState(() => _prepareFailed = true);
       return;
     }
+    _confirming = true;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -292,6 +364,7 @@ class _ManualReceiptPageState extends State<ManualReceiptPage> {
         ],
       ),
     );
+    _confirming = false;
     if (!mounted || confirmed != true) return;
     try {
       if (!_reviewComplete) {
@@ -612,7 +685,7 @@ class _ManualReceiptPageState extends State<ManualReceiptPage> {
                           : locked
                           ? _sendPending
                           : ready
-                          ? () => _save(snapshot!)
+                          ? () => _save(_snapshot())
                           : null,
                       child: Text(
                         _saving || _checkingDuplicates
@@ -663,23 +736,28 @@ class _ManualReceiptPageState extends State<ManualReceiptPage> {
           children: [
             Text(s.manualRowNumber(index + 1)),
             field('manual-row-name-$index', row.name, s.rowNameLabel),
-            if (row.kind == LineKind.product && widget.store is CatalogService)
+            if (row.kind == LineKind.product &&
+                widget.store is CatalogService) ...[
+              TextButton(
+                key: ValueKey('manual-product-suggestions-$index'),
+                onPressed:
+                    locked ||
+                        _catalogBranch == null ||
+                        row.name.text.trim().isEmpty
+                    ? null
+                    : () => _suggestProduct(row),
+                child: Text(s.productSuggestionsTitle),
+              ),
               ReceiptProductSelector(
                 key: ValueKey('manual-product-$index'),
                 service: widget.store as CatalogService,
-                storeId: _branches
-                    ?.where((b) => b.id.value == _branchChoice)
-                    .firstOrNull
-                    ?.id,
+                storeId: _catalogBranch,
                 receiptName: row.name.text,
                 link: row.product,
                 enabled: !locked,
-                onChanged: (link) {
-                  row.product = link;
-                  row.productName = receiptItemName(row.name.text);
-                  _edit();
-                },
+                onChanged: (link) => _chooseProduct(row, link),
               ),
+            ],
             field(
               'manual-row-amount-$index',
               row.amount,

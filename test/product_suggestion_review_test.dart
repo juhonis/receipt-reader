@@ -12,6 +12,8 @@ import 'package:receipt_reader/receipt_import.dart';
 import 'package:receipt_reader/review_page.dart';
 
 import 'ocr_review_guidance_test.dart' show reveal, tap;
+import 'manual_save_test.dart' as manual;
+import 'manual_correction_test.dart' as correction;
 import 'support/fake_catalog_store.dart';
 
 const _rawName = 'TEST COCONVT DRINK 1L';
@@ -109,6 +111,116 @@ Future<void> _save(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('OCR saves the exact alias revision without rewriting the name', (
+    tester,
+  ) async {
+    final store = FakeCatalogStore();
+    final target = store.seedProduct(name: 'CATALOG PRODUCT');
+    store.seedAlias(target);
+    await _open(tester, store, rawName: 'Synthetic Milk');
+    expect(_link(tester)!.id, target.link.id);
+    await _save(tester);
+    final item = store.saved.single.document.snapshot.items.first;
+    expect(item.product!.revision, target.revision);
+    expect(item.name, 'SYNTHETIC MILK');
+    expect(item.rawName, 'Synthetic Milk');
+  });
+
+  testWidgets('returning to the same name ignores an obsolete alias lookup', (
+    tester,
+  ) async {
+    final oldRead = Completer<void>();
+    final store = _ObservedCatalog()..readGate = oldRead;
+    store.seedAlias(store.seedProduct(name: 'OLD PRODUCT'));
+    await _open(tester, store, rawName: 'SYNTHETIC MILK');
+    final name = find.byKey(const Key('row-name-0'));
+    await tester.enterText(name, 'OTHER PRODUCT');
+    await tester.pumpAndSettle();
+    store.readGate = null;
+    store.aliasRecords.clear();
+    final current = store.seedProduct(name: 'CURRENT PRODUCT');
+    store.seedAlias(current);
+    await tester.enterText(name, 'SYNTHETIC MILK');
+    await tester.pumpAndSettle();
+    expect(_link(tester)!.id, current.link.id);
+    oldRead.complete();
+    await tester.pumpAndSettle();
+    expect(_link(tester)!.id, current.link.id);
+  });
+
+  testWidgets('explicit unlink wins over a delayed OCR alias and later edits', (
+    tester,
+  ) async {
+    final store = _ObservedCatalog()..readGate = Completer<void>();
+    store.seedAlias(store.seedProduct());
+    await _open(tester, store, rawName: 'SYNTHETIC MILK');
+    tester
+        .widget<ReceiptProductSelector>(find.byKey(const Key('ocr-product-0')))
+        .onChanged(null);
+    store.readGate!.complete();
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('row-name-0')),
+      'synthetic   milk',
+    );
+    await tester.pumpAndSettle();
+    expect(_link(tester), isNull);
+    await _save(tester);
+    expect(store.saved.single.document.snapshot.items.first.product, isNull);
+  });
+
+  testWidgets(
+    'manual confirmation freezes the link before a delayed alias arrives',
+    (tester) async {
+      final store = _ObservedCatalog()..readGate = Completer<void>();
+      store.seedAlias(store.seedProduct());
+      await manual.start(tester, store);
+      await manual.review(tester);
+      await manual.tapKey(tester, 'manual-save');
+      store.readGate!.complete();
+      await tester.pumpAndSettle();
+      await manual.tapKey(tester, 'confirm-save');
+      expect(store.saved.single.document.snapshot.items.single.product, isNull);
+    },
+  );
+
+  testWidgets('manual corrections never auto-link a newly typed alias', (
+    tester,
+  ) async {
+    final store = FakeCatalogStore();
+    store.seedAlias(store.seedProduct());
+    store.documents.add(correction.fixture(store));
+    await correction.openEditor(tester, store);
+    await correction.enter(tester, 'manual-row-name-0', 'SYNTHETIC MILK');
+    expect(
+      tester
+          .widget<ReceiptProductSelector>(
+            find.byKey(const Key('manual-product-0')),
+          )
+          .link,
+      isNull,
+    );
+  });
+
+  testWidgets(
+    'manual similar spelling stays optional until explicitly linked',
+    (tester) async {
+      final store = FakeCatalogStore();
+      final target = store.seedProduct(name: _correctName);
+      await manual.start(tester, store);
+      await manual.enter(tester, 'manual-row-name-0', _rawName);
+      ReceiptProductLink? selected() => tester
+          .widget<ReceiptProductSelector>(
+            find.byKey(const Key('manual-product-0')),
+          )
+          .link;
+      expect(selected(), isNull);
+      await manual.tapKey(tester, 'manual-product-suggestions-0');
+      await manual.tapKey(tester, 'suggest-link-${target.link.id.value}');
+      expect(selected()!.id, target.link.id);
+    },
+  );
+
   testWidgets(
     'Finnish cleanup survives saving while original OCR spelling stays intact',
     (tester) async {
