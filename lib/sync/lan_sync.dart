@@ -139,7 +139,13 @@ class LanSyncInfo {
     this.pendingImport = false,
     this.offer,
     this.remoteDevice,
+    this.lastSuccess,
+    this.lastResult,
+    this.transferring = false,
   });
+  final DateTime? lastSuccess;
+  final LanSyncResult? lastResult;
+  final bool transferring;
   final bool host, paired, listening, pending, pendingImport;
   final String? endpoint, remoteDevice;
   final PairingOffer? offer;
@@ -149,6 +155,8 @@ class LanSyncResult {
   const LanSyncResult(this.sent, this.received, this.conflicts);
   final int sent, received, conflicts;
 }
+
+const _completionHeader = 'x-receipt-completion';
 
 Map<String, dynamic> _makeTls(Object? _) {
   final pair = CryptoUtils.generateRSAKeyPair(keySize: 2048);
@@ -193,6 +201,9 @@ class LanSyncEngine {
   String? _endpoint;
   bool _working = false, _requestActive = false;
   int _badPairs = 0;
+  DateTime? _lastActivity;
+  LanSyncResult? _exchange;
+  bool _exportFinished = false, _applyFinished = false;
 
   /// Rejection diagnostics contain codes only, never request values.
   String? lastFailureCode;
@@ -203,9 +214,20 @@ class LanSyncEngine {
     return result;
   }
 
-  Future<LanSyncInfo> info() => _serial(() async {
-    final v = await vault.read(), p = v['peer'] as Map?;
+  Future<LanSyncInfo> info() => _serial(() async => _info(await vault.read()));
+
+  LanSyncInfo _info(Map<String, dynamic> v) {
+    final p = v['peer'] as Map?, last = p?['success'] as Map?;
     return LanSyncInfo(
+      lastSuccess: last == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(last['time']),
+      lastResult: last == null
+          ? null
+          : LanSyncResult(last['sent'], last['received'], last['conflicts']),
+      transferring:
+          _lastActivity != null &&
+          clock().difference(_lastActivity!) < const Duration(seconds: 60),
       host: host,
       paired: p != null,
       pending: v['pending'] != null,
@@ -215,7 +237,27 @@ class LanSyncEngine {
       remoteDevice: p?['remote'] as String?,
       offer: _offer,
     );
-  });
+  }
+
+  Future<void> _record(SyncBinding binding, Map peer, LanSyncResult result) =>
+      _serial(() async {
+        final value = await vault.read();
+        final current = value['peer'] as Map?;
+        _require(
+          binding.active &&
+              current != null &&
+              current['token'] == peer['token'],
+          'stopped',
+        );
+        _checkLocal(current!, binding);
+        current['success'] = {
+          'time': clock().millisecondsSinceEpoch,
+          'sent': result.sent,
+          'received': result.received,
+          'conflicts': result.conflicts,
+        };
+        await vault.write(value);
+      });
   Future<List<String>> addresses() async {
     final interfaces = await NetworkInterface.list(
       type: InternetAddressType.IPv4,
@@ -335,13 +377,7 @@ class LanSyncEngine {
           : null;
       _badPairs = 0;
       server.listen((r) => unawaited(_handle(r)), onError: (Object _) {});
-      return LanSyncInfo(
-        host: true,
-        paired: v['peer'] != null,
-        listening: true,
-        endpoint: endpoint,
-        offer: _offer,
-      );
+      return _info(v);
     });
   }
 
@@ -351,6 +387,8 @@ class LanSyncEngine {
     'datasetChanged',
   );
   Future<void> stop() async {
+    _lastActivity = null;
+    _exchange = null;
     _binding?.active = false;
     _operationBinding?.active = false;
     _client?.close(force: true);
@@ -492,6 +530,7 @@ class LanSyncEngine {
             await wire.request(
               'export',
               utf8.decode(state.toBytes()),
+              begin: i == 0,
               maxResponse: ReceiptSyncLimits.maxBatchBytes,
             ),
           );
@@ -525,7 +564,20 @@ class LanSyncEngine {
           if (!incoming.hasMore &&
               !outgoing.hasMore &&
               _sameCursors(state, ack)) {
-            return LanSyncResult(sent, received, conflicts);
+            if (wire.supportsCompletion) {
+              final confirmed = SyncState.decode(
+                await wire.request(
+                  'complete',
+                  utf8.decode(state.toBytes()),
+                  maxResponse: ReceiptSyncLimits.maxStateBytes,
+                ),
+              );
+              _checkRemote(confirmed, peer);
+              _require(_sameCursors(state, confirmed), 'history');
+            }
+            final result = LanSyncResult(sent, received, conflicts);
+            await _record(binding, peer, result);
+            return result;
           }
         }
         throw const LanFailure('limit');
@@ -555,6 +607,7 @@ class LanSyncEngine {
       return;
     }
     _requestActive = true;
+    var authenticated = false;
     try {
       _require(
         request.uri.query.isEmpty &&
@@ -568,7 +621,13 @@ class LanSyncEngine {
         (path == '/state'
                 ? request.method == 'GET'
                 : request.method == 'POST') &&
-            ['/state', '/pair', '/export', '/apply'].contains(path),
+            [
+              '/state',
+              '/pair',
+              '/export',
+              '/apply',
+              '/complete',
+            ].contains(path),
         'request',
       );
       var binding = _binding!;
@@ -593,12 +652,19 @@ class LanSyncEngine {
               request.headers.value('x-receipt-device') == peer['remote'],
           'unauthorized',
         );
+        authenticated = true;
+        if (path == '/export' &&
+            request.headers.value(_completionHeader) == 'begin') {
+          _exchange = const LanSyncResult(0, 0, 0);
+          request.response.headers.set(_completionHeader, '1');
+        }
+        if (_exchange != null) _lastActivity = clock();
       }
       final bytes = await _readBounded(
         request,
         path == '/apply'
             ? ReceiptSyncLimits.maxBatchBytes
-            : path == '/export'
+            : path == '/export' || path == '/complete'
             ? ReceiptSyncLimits.maxStateBytes
             : 4096,
       );
@@ -656,14 +722,40 @@ class LanSyncEngine {
         response = (await local.state(binding)).toBytes();
       } else if (path == '/state') {
         response = (await local.state(binding)).toBytes();
-      } else if (path == '/export') {
+      } else if (path == '/export' || path == '/complete') {
         final state = SyncState.decode(bytes);
         _require(
           state.deviceId.value == peer!['remote'] &&
               state.datasetId == binding.dataset,
           'identity',
         );
-        response = (await local.export(binding, state)).toBytes();
+        final exchange = _exchange;
+        if (path == '/complete') {
+          final current = await local.state(binding);
+          _require(
+            exchange != null &&
+                _exportFinished &&
+                _applyFinished &&
+                _sameCursors(state, current),
+            'history',
+          );
+          await _record(binding, peer, exchange!);
+          _exchange = null;
+          _lastActivity = null;
+          response = current.toBytes();
+        } else {
+          final batch = await local.export(binding, state);
+          _exportFinished = !batch.hasMore;
+          _applyFinished = false;
+          if (exchange != null && binding.active) {
+            _exchange = LanSyncResult(
+              exchange.sent + batch.eventCount,
+              exchange.received,
+              exchange.conflicts,
+            );
+          }
+          response = batch.toBytes();
+        }
       } else {
         final batch = SyncBatch.decode(bytes);
         _require(
@@ -671,12 +763,25 @@ class LanSyncEngine {
               batch.datasetId == binding.dataset,
           'identity',
         );
-        response = (await local.apply(binding, batch)).state.toBytes();
+        final applied = await local.apply(binding, batch);
+        _applyFinished = !batch.hasMore;
+        if (_exchange case final exchange?) {
+          _exchange = LanSyncResult(
+            exchange.sent,
+            exchange.received + applied.appliedEvents,
+            applied.unresolvedCases,
+          );
+        }
+        response = applied.state.toBytes();
       }
       request.response.headers.contentType = ContentType.json;
       request.response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
       request.response.add(response);
     } catch (error) {
+      if (authenticated) {
+        _exchange = null;
+        _lastActivity = null;
+      }
       lastFailureCode = error is LanFailure
           ? error.code
           : error is StorageFailure
@@ -734,11 +839,13 @@ class _Wire {
   final Map peer;
   final Uri endpoint;
   final HttpClient client;
+  bool supportsCompletion = false;
   Future<Uint8List> request(
     String path,
     String? body, {
     required int maxResponse,
     bool auth = true,
+    bool begin = false,
   }) async {
     try {
       final request = await client
@@ -748,6 +855,7 @@ class _Wire {
           )
           .timeout(const Duration(seconds: 10));
       request.followRedirects = false;
+      if (begin) request.headers.set(_completionHeader, 'begin');
       if (auth) {
         request.headers.set(
           HttpHeaders.authorizationHeader,
@@ -762,6 +870,9 @@ class _Wire {
         const Duration(seconds: 60),
       );
       _require(response.statusCode == 200, 'refused');
+      if (begin) {
+        supportsCompletion = response.headers.value(_completionHeader) == '1';
+      }
       return await _readBounded(response, maxResponse);
     } on HandshakeException {
       throw const LanFailure('certificate');

@@ -20,6 +20,8 @@ class FakeLanService implements LanSyncService {
   int starts = 0, stops = 0, pairs = 0, syncs = 0, forgets = 0, retries = 0;
   Future<void>? gate;
   String? failure;
+  bool transferring = false;
+  DateTime? lastSuccess;
   late final offer = PairingOffer(
     'https://192.168.1.2:45443',
     'a' * 64,
@@ -33,6 +35,10 @@ class FakeLanService implements LanSyncService {
   Future<LanSyncInfo> syncInfo() async => LanSyncInfo(
     host: host,
     paired: paired,
+    remoteDevice: paired ? offer.device.value : null,
+    transferring: transferring,
+    lastSuccess: lastSuccess,
+    lastResult: lastSuccess == null ? null : const LanSyncResult(3, 2, 1),
     listening: listening,
     pending: pending,
     endpoint: paired || listening ? offer.endpoint : null,
@@ -291,14 +297,46 @@ void main() {
     await t.pumpAndSettle();
     expect(service.forgets, 1);
   });
+  testWidgets('paired PC shows transfer then final totals without setup', (
+    t,
+  ) async {
+    final service = FakeLanService(host: true)
+      ..paired = true
+      ..listening = true;
+    await openSync(t, service);
+    expect(find.textContaining('Ensimmäisellä kerralla'), findsNothing);
+    expect(find.textContaining('Yhdistetty Android-puhelin:'), findsOneWidget);
+    service.transferring = true;
+    await t.pump(const Duration(seconds: 1));
+    await t.pump();
+    expect(find.text('Synkronoidaan tietoja…'), findsOneWidget);
+    service.transferring = false;
+    service.lastSuccess = DateTime(2026, 12, 13, 14, 30);
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(
+      find.textContaining('Viimeisin onnistunut synkronointi:'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'Lähetettyjä muutoksia: 3. Vastaanotettuja: 2. Ratkaistavia ristiriitoja: 1.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Synkronoidaan tietoja…'), findsNothing);
+  });
+
   testWidgets('active sync blocks duplicate actions and back', (t) async {
     final gate = Completer<void>(), service = FakeLanService()..paired = true;
     service.gate = gate.future;
     await openSync(t, service);
     final button = find.byKey(const Key('lan-sync'));
+    expect(find.textContaining('Yhdistetty Windows-PC:'), findsOneWidget);
     await t.ensureVisible(button);
     await t.tap(button);
     await t.pump();
+    expect(find.text('Synkronoidaan tietoja…'), findsOneWidget);
     expect(t.widget<PopScope>(find.byType(PopScope).last).canPop, isFalse);
     expect(t.widget<FilledButton>(button).onPressed, isNull);
     gate.complete();

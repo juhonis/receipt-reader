@@ -31,6 +31,16 @@ cloud service, automatic background sync, public endpoint or update checker.
    If the PC IP or port changes, edit its HTTPS address
    on the phone; the existing certificate pin still has to match.
 
+Paired devices show the peer role and a short writer ID instead of first-time
+instructions. The protected peer record keeps the last confirmed local time,
+sent and received event totals and unresolved conflict count at completion.
+Removing the pairing clears this summary. The phone requests completion support
+on the first export. An updated PC counts batches in memory and records success
+only on an authenticated `/complete` after both directions finish and the phone's
+final cursors match the PC's current history. An interrupted transfer does not
+replace the summary. Older PCs still sync without the extra request; older phones
+cannot confirm completion to a new PC, so its summary stays unchanged.
+
 Only an authenticated pairing offer from an empty PC permits adoption. Windows
 rechecks the identity and absence of retained events transactionally before adopting
 the phone dataset ID, keeping its own writer. Transfer uses normal incremental

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:receipt_domain/receipt_domain.dart' show ReviewedReceipt;
 import 'package:receipt_storage/receipt_storage.dart';
 import 'package:receipt_reader/sync/lan_sync.dart';
 import 'package:receipt_reader/sync/sync_vault.dart';
@@ -251,9 +252,54 @@ void main() {
       mutationId: id(405),
     );
     expect((await client.sync()).conflicts, 1);
+    expect((await server.info()).lastResult?.conflicts, 1);
     expect((await desktop.conflictStatus()).cases, 1);
     expect(await desktop.exportBackup(), await phone.exportBackup());
   });
+
+  test(
+    'row names sync both ways and concurrent corrections remain reviewable',
+    () async {
+      final desktop = h.repository;
+      Future<void> rename(
+        ReceiptRepository device,
+        String name,
+        int mutation,
+      ) async {
+        final receipt = (await device.history()).single;
+        await device.saveManual(
+          ReviewedReceipt.rowName(
+            base: receipt.document,
+            expectedHead: receipt.revision,
+            rowId: receipt.document.snapshot.items.single.id,
+            name: name,
+            mutationId: id(mutation),
+            reviewedAtMs: BigInt.from(1000 - mutation),
+            appVersion: 'sync-test',
+          ),
+        );
+      }
+
+      await client.pair(offer);
+      await rename(desktop, 'DESKTOP MILK', 601);
+      expect((await client.sync()).received, 1);
+      expect(
+        (await phone.history()).single.document.snapshot.items.single.name,
+        'DESKTOP MILK',
+      );
+      await rename(phone, 'PHONE MILK', 602);
+      expect((await client.sync()).sent, 1);
+      final updated =
+          (await desktop.history()).single.document.snapshot.items.single;
+      expect(updated.name, 'PHONE MILK');
+      expect(updated.rawName, row().name);
+      await rename(desktop, 'DESKTOP OFFLINE', 603);
+      await rename(phone, 'PHONE OFFLINE', 604);
+      expect((await client.sync()).conflicts, 1);
+      expect((await desktop.conflictStatus()).cases, 1);
+      expect(await desktop.exportBackup(), await phone.exportBackup());
+    },
+  );
 
   test('a PC edit after showing the code blocks adoption', () async {
     expect(offer.acceptsImport, isFalse);
@@ -313,6 +359,14 @@ void main() {
     final result = await client.sync();
     expect(result.received, 8);
     expect(result.sent, 1);
+    final hostInfo = await server.info();
+    expect(hostInfo.lastResult?.sent, 8);
+    expect(hostInfo.lastResult?.received, 1);
+    expect(hostInfo.transferring, isFalse);
+    expect(
+      hostInfo.lastSuccess?.millisecondsSinceEpoch,
+      now.millisecondsSinceEpoch,
+    );
     expect((await phone.identity()).nextLocalSequence, next);
     expect(await phone.exportBackup(), await h.repository.exportBackup());
     final again = await client.sync();
@@ -325,8 +379,30 @@ void main() {
       host: false,
       allowLoopback: true,
     );
+    expect(
+      (await reopened.info()).lastSuccess?.millisecondsSinceEpoch,
+      now.millisecondsSinceEpoch,
+    );
     expect((await reopened.sync()).received, 0);
     await reopened.stop();
+  });
+
+  test('failed confirmation keeps both previous timestamps', () async {
+    await client.pair(offer);
+    expect((await server.info()).lastSuccess, isNull);
+    await client.sync();
+    final previous = (await server.info()).lastSuccess;
+    expect(previous, isNotNull);
+    now = now.add(const Duration(minutes: 2));
+    hostVault.failPeerSave = true;
+    await expectLater(client.sync(), throwsA(isA<LanFailure>()));
+    expect((await server.info()).lastSuccess, previous);
+    expect((await client.info()).lastSuccess, previous);
+    expect((await server.info()).transferring, isFalse);
+    await client.sync();
+    expect((await server.info()).lastSuccess, isNot(previous));
+    await server.forget();
+    expect((await server.info()).lastSuccess, isNull);
   });
 
   test(
