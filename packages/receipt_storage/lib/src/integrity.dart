@@ -179,7 +179,7 @@ extension _Integrity on ReceiptRepository {
         _check(kind == 'receipt', 'unsupportedEvent');
         _check(!deletions.containsKey(id), 'historicalResurrection');
         final document = ReceiptDocumentCodec.decode(payload);
-        validateProductLinkRevision(document, documents[id]);
+        validateProductRowRevision(document, documents[id]);
         final snapshot = document.snapshot;
         _check(
           snapshot.id == id &&
@@ -237,7 +237,7 @@ extension _Integrity on ReceiptRepository {
           'branchRevision',
         );
         if (snapshot.branch.revision == null &&
-            document.review is! ProductLinkReviewRecord) {
+            document.review is! ProductRowReviewRecord) {
           _check(
             branchEvent['mutation_id'] == event['mutation_id'],
             'pendingBranchDependency',

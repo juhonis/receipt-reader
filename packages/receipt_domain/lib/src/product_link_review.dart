@@ -29,7 +29,8 @@ final class ProductLinkReviewChecks {
   final RevisionId _head;
   final Map<DurableId, ReceiptProductLink?> _selections;
   final DurableId mutationId;
-  ReceiptSnapshot get _snapshot => _withLinks(_base.snapshot, _selections);
+  ReceiptSnapshot get _snapshot =>
+      _editProductRows(_base.snapshot, links: _selections);
 
   ProductLinkConfirmation confirm({
     required BigInt reviewedAtMs,
@@ -65,9 +66,8 @@ final class ProductLinkConfirmation {
   final String appVersion;
 }
 
-/// Only the listed product links were reviewed. Original approval stays in history.
-final class ProductLinkReviewRecord extends ReceiptReviewRecord {
-  ProductLinkReviewRecord._(
+sealed class ProductRowReviewRecord extends ReceiptReviewRecord {
+  ProductRowReviewRecord._(
     super.at,
     super.app,
     super.heads,
@@ -79,17 +79,43 @@ final class ProductLinkReviewRecord extends ReceiptReviewRecord {
       super._();
   @override
   final String source;
-  @override
-  int get policyVersion => 4;
   final String baseDocumentSha256;
   final List<DurableId> originalRowIds;
+}
+
+final class ProductLinkReviewRecord extends ProductRowReviewRecord {
+  ProductLinkReviewRecord._(
+    super.at,
+    super.app,
+    super.heads,
+    super.rows,
+    super.source,
+    super.baseDocumentSha256,
+    super.originalRows,
+  ) : super._();
+  @override
+  int get policyVersion => 4;
+}
+
+final class RowNameReviewRecord extends ProductRowReviewRecord {
+  RowNameReviewRecord._(
+    super.at,
+    super.app,
+    super.heads,
+    super.rows,
+    super.source,
+    super.baseDocumentSha256,
+    super.originalRows,
+  ) : super._();
+  @override
+  int get policyVersion => 5;
 }
 
 /// Original OCR evidence identities, including removed source rows.
 List<DurableId> originalReceiptRowIds(ReceiptDocument document) =>
     switch (document.review) {
       OcrReviewRecord r => r.originalRowIds,
-      ProductLinkReviewRecord r => r.originalRowIds,
+      ProductRowReviewRecord r => r.originalRowIds,
       _ => const [],
     };
 
@@ -99,19 +125,48 @@ void validateProductLinkRevision(
   ReceiptDocument? base,
 ) {
   final review = current.review;
-  if (review is! ProductLinkReviewRecord) return;
+  if (review is ProductLinkReviewRecord) {
+    validateProductRowRevision(current, base);
+  }
+}
+
+void validateProductRowRevision(
+  ReceiptDocument current,
+  ReceiptDocument? base,
+) {
+  final review = current.review;
+  if (review is! ProductRowReviewRecord) return;
+  final field = review is RowNameReviewRecord ? 'rowName' : 'productLinks';
   _require(
     base != null && base.sha256Hex == review.baseDocumentSha256,
-    'productLinks',
+    field,
     'baseMismatch',
   );
-  _require(base!.review.source == review.source, 'productLinks', 'provenance');
+  _require(base!.review.source == review.source, field, 'provenance');
+  _require(
+    _sameIds(originalReceiptRowIds(base), review.originalRowIds),
+    field,
+    'changedEvidence',
+  );
+  if (review is RowNameReviewRecord) {
+    final id = review.reviewedRowIds.single;
+    final row = current.snapshot.items.singleWhere((item) => item.id == id);
+    _require(
+      ReceiptSnapshotCodec.encode(_withRowName(base.snapshot, id, row.name)) ==
+          ReceiptSnapshotCodec.encode(current.snapshot),
+      field,
+      'changedReceipt',
+    );
+    return;
+  }
   final selections = {
     for (final r in current.snapshot.items)
       if (r.kind == LineKind.product) r.id: r.product,
   };
   _require(
-    ReceiptSnapshotCodec.encode(_withLinks(base.snapshot, selections)) ==
+    ReceiptSnapshotCodec.encode(
+          _editProductRows(base.snapshot, links: selections),
+        ) ==
         ReceiptSnapshotCodec.encode(current.snapshot),
     'productLinks',
     'changedReceipt',
@@ -121,11 +176,6 @@ void validateProductLinkRevision(
     changed.isNotEmpty && _sameIds(changed, review.reviewedRowIds),
     'productLinks',
     'unreviewedRows',
-  );
-  _require(
-    _sameIds(originalReceiptRowIds(base), review.originalRowIds),
-    'productLinks',
-    'changedEvidence',
   );
 }
 
@@ -140,10 +190,28 @@ List<DurableId> _changedRows(ReceiptSnapshot before, ReceiptSnapshot after) => [
       before.items[i].id,
 ];
 
-ReceiptSnapshot _withLinks(
+ReceiptSnapshot _withRowName(
   ReceiptSnapshot base,
-  Map<DurableId, ReceiptProductLink?> selections,
-) => ReceiptSnapshot(
+  DurableId rowId,
+  String name,
+) {
+  _require(
+    base.items.any(
+      (row) =>
+          row.id == rowId && row.kind == LineKind.product && row.name != name,
+    ),
+    'rowName',
+    'invalidOrUnchangedRow',
+  );
+  return _editProductRows(base, renameId: rowId, name: name);
+}
+
+ReceiptSnapshot _editProductRows(
+  ReceiptSnapshot base, {
+  Map<DurableId, ReceiptProductLink?> links = const {},
+  DurableId? renameId,
+  String? name,
+}) => ReceiptSnapshot(
   id: base.id,
   branch: base.branch,
   date: base.date,
@@ -152,8 +220,8 @@ ReceiptSnapshot _withLinks(
     for (final row in base.items)
       ReceiptItemSnapshot(
         id: row.id,
-        name: row.name,
-        rawName: row.rawName,
+        name: row.id == renameId ? name! : row.name,
+        rawName: row.id == renameId ? row.rawName ?? row.name : row.rawName,
         kind: row.kind,
         cents: row.cents,
         quantityValue: row.quantityValue,
@@ -163,15 +231,13 @@ ReceiptSnapshot _withLinks(
         parentItemId: row.parentItemId,
         discountScope: row.discountScope,
         adjustmentReason: row.adjustmentReason,
-        product: selections.containsKey(row.id)
-            ? selections[row.id]
-            : row.product,
+        product: links.containsKey(row.id) ? links[row.id] : row.product,
       ),
   ],
 );
 
-Map<String, Object?> _productLinkReviewObject(ProductLinkReviewRecord r) => {
-  'policy_version': '4',
+Map<String, Object?> _productRowReviewObject(ProductRowReviewRecord r) => {
+  'policy_version': r.policyVersion.toString(),
   'source': r.source,
   'app_version': r.appVersion,
   'timezone_rules_version': receiptTimezoneRulesVersion,
@@ -182,7 +248,7 @@ Map<String, Object?> _productLinkReviewObject(ProductLinkReviewRecord r) => {
   'original_row_ids': r.originalRowIds.map((id) => id.value).toList(),
 };
 
-ProductLinkReviewRecord _readProductLinkReview(
+ProductRowReviewRecord _readProductRowReview(
   Object? value,
   ReceiptSnapshot snapshot,
 ) {
@@ -198,12 +264,13 @@ ProductLinkReviewRecord _readProductLinkReview(
     'original_row_ids',
   ]);
   _require(
-    r['policy_version'] == '4' &&
+    ['4', '5'].contains(r['policy_version']) &&
         ['manual', 'ocr'].contains(r['source']) &&
         r['timezone_rules_version'] == receiptTimezoneRulesVersion,
     'productLinks',
     'unsupported',
   );
+  final rename = r['policy_version'] == '5';
   final heads = _list(r['expected_heads']).map(_readRevision).toList();
   final rows = _list(r['reviewed_product_row_ids']).map(_id).toList();
   final original = _list(r['original_row_ids']).map(_id).toList();
@@ -212,6 +279,7 @@ ProductLinkReviewRecord _readProductLinkReview(
     heads.length == 1 &&
         RegExp(r'^[0-9a-f]{64}$').hasMatch(digest) &&
         rows.isNotEmpty &&
+        (!rename || rows.length == 1) &&
         rows.toSet().length == rows.length &&
         rows.every(
           (id) => snapshot.items.any(
@@ -223,7 +291,8 @@ ProductLinkReviewRecord _readProductLinkReview(
     'productLinks',
     'invalidReview',
   );
-  return ProductLinkReviewRecord._(
+  final build = rename ? RowNameReviewRecord._ : ProductLinkReviewRecord._;
+  return build(
     checkedInt64(
       _integer(r['reviewed_at_ms']),
       'reviewedAtMs',

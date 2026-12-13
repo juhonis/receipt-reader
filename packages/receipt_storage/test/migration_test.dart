@@ -87,7 +87,7 @@ void main() {
     await copyToReleasedSchema(seed, file, version);
   }
 
-  for (final version in [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+  for (final version in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
     test(
       'populated released v$version migrates without changing any persisted values or retry identity',
       () async {
@@ -101,10 +101,10 @@ void main() {
           GeneratedHelper(),
           setup: configureSqlite,
         );
-        await verifier.migrateAndValidate(db, 10);
+        await verifier.migrateAndValidate(db, 11);
         final repository = await ReceiptRepository.connect(db);
         final migrated = sqlite.sqlite3.open(file.path);
-        expect(migrated.userVersion, 10);
+        expect(migrated.userVersion, 11);
         expect({
           for (final key in before.keys) key: capture(migrated)[key],
         }, before);
@@ -119,7 +119,7 @@ void main() {
         for (final pair in [
           (1, 'ocr'),
           (2, 'manual'),
-          (5, 'ocr'),
+          (6, 'ocr'),
           (2, 'unknown'),
         ]) {
           expect(

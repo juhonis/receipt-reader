@@ -71,7 +71,8 @@ sealed class ReceiptReviewRecord {
   final BigInt reviewedAtMs;
   final String appVersion;
   final List<RevisionId> expectedHeads;
-  /// All rows for full receipt approvals; only changed product rows for policy 4.
+
+  /// All rows for full approvals; only changed rows for policies 4 and 5.
   final List<DurableId> reviewedRowIds;
   String get source;
   int get policyVersion;
@@ -127,6 +128,27 @@ final class ReviewedReceipt {
         confirmation.reviewedAtMs,
         confirmation.appVersion,
       );
+
+  ReviewedReceipt.rowName({
+    required ReceiptDocument base,
+    required RevisionId expectedHead,
+    required DurableId rowId,
+    required String name,
+    required this.mutationId,
+    required BigInt reviewedAtMs,
+    required String appVersion,
+  }) : document = ReceiptDocument._(
+         _withRowName(base.snapshot, rowId, name),
+         RowNameReviewRecord._(
+           checkedInt64(reviewedAtMs, 'reviewedAtMs', nonnegative: true),
+           _text(appVersion, 'appVersion'),
+           [expectedHead],
+           [rowId],
+           base.review.source,
+           base.sha256Hex,
+           originalReceiptRowIds(base),
+         ),
+       );
 
   static ReceiptDocument _build(
     ReceiptSnapshot current,

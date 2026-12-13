@@ -13,15 +13,15 @@ the current database version.
 
 | Layer | Supported representation |
 | --- | --- |
-| Receipt database | Schema 10; transactional migration from schemas 1–9 |
+| Receipt database | Schema 11; transactional migration from schemas 1–10 |
 | Receipt payload | 1 |
 | Product payload | 1 without category/comparison data; 2 with category; 3 with comparison key |
 | Alias payload | 1 |
-| Review policies | 1 manual; 2 historical detailed OCR; 3 current OCR; 4 saved product-link review |
+| Review policies | 1 manual; 2 historical detailed OCR; 3 current OCR; 4 saved product-link review; 5 saved product-row name correction |
 | Deletion policy | 1 |
 | Event envelope | 1 ordinary snapshots/tombstones; 2 resolution events, payload 4 |
 | Sync protocol | 2 |
-| Structured inner backup | 1–7, selected from all retained history |
+| Structured inner backup | 1–8, selected from all retained history |
 | Encrypted backup envelope | 1 |
 
 Version sources are the [database](../packages/receipt_storage/lib/src/database.dart),
@@ -140,6 +140,16 @@ write. Source-specific domain builders produce immutable reviewed commands:
 review decisions, branch/catalog revisions, expected heads and a pending mutation
 UUID. Relevant edits invalidate approval. OCR uses current live evidence under
 policy 3; old policy-2 reviews retain their original detailed assertions.
+
+`ReviewedReceipt.rowName` (policy 5) corrects one existing product row through
+`saveManual` or `saveOcr` according to the original source. It binds the single
+expected head, predecessor document digest, changed row ID and original OCR row
+IDs. The first correction keeps `raw_name` if present or sets it to the previous
+name. Later corrections preserve it. Only the displayed name and its derived
+normalized value can otherwise change. Links retain their exact historical
+revisions, even after catalog edits. Save, integrity replay and sync graph replay
+reconstruct the allowed snapshot from its parent and reject any other changes.
+Concurrent corrections follow ordinary receipt conflict resolution.
 
 Canonical JSON has explicit field order/nulls, stable enum codes, decimal strings
 for integers and deterministic UTF-8 encoding. Golden fixtures pin its bytes and

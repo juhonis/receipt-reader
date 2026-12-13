@@ -44,7 +44,7 @@ void main() {
         GeneratedHelper(),
         setup: configureSqlite,
       );
-      await verifier.migrateAndValidate(h.database, 10);
+      await verifier.migrateAndValidate(h.database, 11);
       await h.database.validateDatabaseSchema();
       final tables = h.raw.select(
         "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
@@ -56,7 +56,7 @@ void main() {
       for (final table in tables) {
         expect(modes[table['name']], 1, reason: table['name'] as String);
       }
-      expect(h.raw.select('PRAGMA user_version').single['user_version'], 10);
+      expect(h.raw.select('PRAGMA user_version').single['user_version'], 11);
     },
   );
 
@@ -141,7 +141,7 @@ void main() {
       await h.repository.saveManual(command(snapshot()));
       await h.closeConnection();
       final raw = sqlite.sqlite3.open(h.file.path);
-      raw.execute('PRAGMA user_version = 11');
+      raw.execute('PRAGMA user_version = 12');
       raw.close();
       await expectLater(
         ReceiptRepository.open(h.file),
@@ -154,7 +154,7 @@ void main() {
         ),
       );
       final original = sqlite.sqlite3.open(h.file.path);
-      expect(original.select('PRAGMA user_version').single['user_version'], 11);
+      expect(original.select('PRAGMA user_version').single['user_version'], 12);
       expect(
         original
             .select('SELECT COUNT(*) AS count FROM change_log')

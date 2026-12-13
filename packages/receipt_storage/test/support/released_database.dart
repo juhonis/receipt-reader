@@ -14,6 +14,7 @@ import '../generated/schema_v6.dart' as v6;
 import '../generated/schema_v7.dart' as v7;
 import '../generated/schema_v8.dart' as v8;
 import '../generated/schema_v9.dart' as v9;
+import '../generated/schema_v10.dart' as v10;
 
 /// Only synthetic fixture databases may be passed to these test helpers.
 Map<String, List<Map<String, Object?>>> captureReleasedTables(
@@ -56,7 +57,7 @@ Map<String, List<Map<String, Object?>>> captureReleasedTables(
 /// Source must contain only features representable by the requested version.
 Future<void> copyToReleasedSchema(File source, File target, int version) async {
   if (version < 1 ||
-      version > 9 ||
+      version > 10 ||
       await target.exists() ||
       source.parent.absolute.path != target.parent.absolute.path) {
     throw StateError('unsafe_released_fixture_target');
@@ -77,7 +78,8 @@ Future<void> copyToReleasedSchema(File source, File target, int version) async {
     6 => v6.DatabaseAtV6(NativeDatabase(target, setup: configureSqlite)),
     7 => v7.DatabaseAtV7(NativeDatabase(target, setup: configureSqlite)),
     8 => v8.DatabaseAtV8(NativeDatabase(target, setup: configureSqlite)),
-    _ => v9.DatabaseAtV9(NativeDatabase(target, setup: configureSqlite)),
+    9 => v9.DatabaseAtV9(NativeDatabase(target, setup: configureSqlite)),
+    _ => v10.DatabaseAtV10(NativeDatabase(target, setup: configureSqlite)),
   };
   try {
     await old.customSelect('SELECT 1').get();
@@ -132,8 +134,8 @@ Future<void> copyToReleasedSchema(File source, File target, int version) async {
 class FailingReviewUpgrade extends ReceiptDatabase {
   FailingReviewUpgrade(super.executor);
   @override
-  Future<void> upgradeConflicts(Migrator m) async {
-    await super.upgradeConflicts(m);
+  Future<void> upgradeReviewPolicy(Migrator m) async {
+    await super.upgradeReviewPolicy(m);
     throw StateError('synthetic migration failure');
   }
 }
