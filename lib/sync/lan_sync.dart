@@ -300,11 +300,8 @@ class LanSyncEngine {
           context,
           shared: false,
         );
-      } on SocketException catch (error) {
-        if (candidate == 0 ||
-            !const {10048, 98, 48}.contains(error.osError?.errorCode)) {
-          throw const LanFailure('listen');
-        }
+      } on SocketException {
+        if (candidate == 0) throw const LanFailure('listen');
       }
     }
     throw const LanFailure('listen');

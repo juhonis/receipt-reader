@@ -783,18 +783,55 @@ void main() {
     }
   });
 
-  test('sequential cross-device alias handoff replays final mappings independently of origin ordering', () async {
-    void writer(sqlite.Database raw, DurableId next) {
-      final old =
-          raw.select('SELECT device_id FROM dataset_state').single['device_id']!
-              as String;
-      raw.execute('UPDATE dataset_state SET device_id = ?', [next.value]);
-      raw.execute(
-        'UPDATE received_cursors SET origin_device_id = ? WHERE origin_device_id = ?',
-        [next.value, old],
+  void writer(sqlite.Database raw, DurableId next) {
+    final old =
+        raw.select('SELECT device_id FROM dataset_state').single['device_id']!
+            as String;
+    raw.execute('UPDATE dataset_state SET device_id = ?', [next.value]);
+    raw.execute(
+      'UPDATE received_cursors SET origin_device_id = ? WHERE origin_device_id = ?',
+      [next.value, old],
+    );
+  }
+
+  test('first import keeps branch creation with its receipt when a later writer sorts first', () async {
+    writer(h.raw, id(900000));
+    final empty = await h.repository.exportBackup();
+    await h.repository.saveManual(command(snapshot()));
+    final source = await clone();
+    final raw = sqlite.sqlite3.open(peerFile!.path);
+    try {
+      writer(raw, id(100000));
+    } finally {
+      raw.close();
+    }
+    final branch = (await source.branches()).single;
+    for (final number in [100, 110, 120]) {
+      await source.saveManual(
+        command(
+          snapshot(
+            number: number,
+            branch: branch,
+            items: [row(number: number + 1)],
+          ),
+          mutation: number + 2,
+        ),
       );
     }
+    final seed = await ReceiptRepository.restoreBackup(
+      empty,
+      stagingParent: h.directory,
+    );
+    final destination = await ReceiptRepository.open(seed.databaseFile);
+    try {
+      expect(await transfer(source, destination, limit: 3), 5);
+      expect(await contents(destination), await contents(source));
+    } finally {
+      await destination.close();
+    }
+  });
 
+  test('sequential cross-device alias handoff replays final mappings independently of origin ordering', () async {
     writer(h.raw, id(900000));
     final empty = await h.repository.exportBackup();
     await h.repository.saveManual(command(snapshot()));

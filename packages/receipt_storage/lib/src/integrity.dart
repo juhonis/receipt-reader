@@ -419,7 +419,9 @@ extension _Integrity on ReceiptRepository {
 
   /// Stable topological order includes the implicit previous sequence on every
   /// origin stream. Neither row insertion order nor audit clocks choose heads.
-  Future<List<Map<String, Object?>>> _orderedEvents() async {
+  Future<List<Map<String, Object?>>> _orderedEvents({
+    bool preferSameMutation = false,
+  }) async {
     final rows = await _rows('SELECT * FROM change_log');
     final nodes = <RevisionId, Map<String, Object?>>{};
     final needs = <RevisionId, Set<RevisionId>>{};
@@ -461,12 +463,20 @@ extension _Integrity on ReceiptRepository {
       if (entry.value.isEmpty) ready[entry.key] = nodes[entry.key]!;
     }
     final ordered = <Map<String, Object?>>[];
+    RevisionId? continuation;
     while (ready.isNotEmpty) {
-      final revision = ready.firstKey()!;
-      ordered.add(ready.remove(revision)!);
+      final revision = continuation ?? ready.firstKey()!;
+      continuation = null;
+      final event = ready.remove(revision)!;
+      ordered.add(event);
       for (final child in dependents[revision] ?? <RevisionId>[]) {
         needs[child]!.remove(revision);
-        if (needs[child]!.isEmpty) ready[child] = nodes[child]!;
+        if (needs[child]!.isNotEmpty) continue;
+        final next = nodes[child]!;
+        ready[child] = next;
+        if (preferSameMutation && next['mutation_id'] == event['mutation_id']) {
+          continuation = child;
+        }
       }
     }
     _check(ordered.length == rows.length, 'cyclicHistory');

@@ -640,7 +640,7 @@ extension ReceiptSync on ReceiptRepository {
 
   Future<_SyncHistory> _syncHistory() async {
     final identity = await _identity();
-    final rows = await _orderedEvents();
+    final rows = await _orderedEvents(preferSameMutation: true);
     final events = <_BackupEvent>[];
     final prefixes = <DurableId, String>{};
     final hashes = <RevisionId, String>{};
