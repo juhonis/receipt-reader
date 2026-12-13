@@ -107,6 +107,7 @@ Future<void> openEditor(WidgetTester tester, FakeStore store) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text(store.branch.name));
   await tester.pumpAndSettle();
+  await tapKey(tester, 'receipt-options');
   await tapKey(tester, 'edit-manual-receipt');
 }
 
@@ -382,6 +383,7 @@ void main() {
       await tapKey(tester, 'history-refresh');
       await tester.tap(find.text(ocr.snapshot.branch.name));
       await tester.pumpAndSettle();
+      await tapKey(tester, 'receipt-options');
       expect(find.byKey(const Key('edit-manual-receipt')), findsNothing);
       expect(find.byKey(const Key('edit-ocr-receipt')), findsOneWidget);
     },
@@ -406,6 +408,7 @@ void main() {
       final filter = store.historyFilters.last;
       await tester.tap(find.text(store.branch.name));
       await tester.pumpAndSettle();
+      await tapKey(tester, 'receipt-options');
       await tapKey(tester, 'edit-manual-receipt');
       await enter(tester, 'manual-total', '3,00');
       await enter(tester, 'manual-row-amount-0', '3,00');
