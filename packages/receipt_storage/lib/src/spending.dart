@@ -7,7 +7,7 @@ extension ReceiptSpending on ReceiptRepository {
     ReceiptCategory? category,
     bool unlinkedOnly,
     TextSearchQuery query,
-    int limit,
+    int? limit,
     int offset,
   ) async {
     final lookup = _CurrentProductCategories(this);
@@ -33,7 +33,8 @@ extension ReceiptSpending on ReceiptRepository {
         cursor = [
           for (final key in ['y', 'm', 'd', 'h', 'n', 's', 'id']) row[key]!,
         ];
-        final stored = (await _read(DurableId.parse(row['id']! as String)))!;
+        final stored = await _read(DurableId.parse(row['id']! as String));
+        if (stored == null) continue;
         final receipt = stored.document.snapshot;
         if (unlinkedOnly && !hasUnlinkedProducts(receipt)) continue;
         if (!query.matchesReceipt(receipt)) continue;

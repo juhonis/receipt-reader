@@ -219,6 +219,22 @@ final class ReceiptRepository {
     );
   }
 
+  Future<List<StoredReceipt>> unlinkedReceipts(DurableId storeId) => _guard(
+    () => _db.transaction(
+      () => _filteredHistory(
+        'WHERE is_deleted = 0 AND store_id = ? '
+        'AND EXISTS (SELECT 1 FROM receipt_items i WHERE i.receipt_id = receipts.id '
+        "AND i.kind = 'product' AND i.product_id IS NULL)",
+        [storeId.value],
+        null,
+        true,
+        TextSearchQuery(''),
+        null,
+        0,
+      ),
+    ),
+  );
+
   Future<StoredReceipt?> read(DurableId id) =>
       _guard(() => _db.transaction(() => _read(id)));
 
@@ -448,6 +464,42 @@ final class ReceiptRepository {
   Future<SaveResult> saveManual(ReviewedReceipt command) =>
       _save(command, 'manual');
   Future<SaveResult> saveOcr(ReviewedReceipt command) => _save(command, 'ocr');
+
+  Future<List<SaveResult>> saveHistoricalLinks(List<ReviewedReceipt> commands) {
+    final batch = List<ReviewedReceipt>.of(commands);
+    return _guard(
+      () => _db.transaction(() async {
+        _check(batch.isNotEmpty, 'emptyHistoricalLinks');
+        final receipts = <DurableId>{};
+        final results = <SaveResult>[];
+        bool? linking;
+        for (final command in batch) {
+          final document = command.document;
+          final review = document.review;
+          _check(review is ProductLinkReviewRecord, 'invalidHistoricalReview');
+          _check(receipts.add(document.snapshot.id), 'duplicateReceipt');
+          final result = await _save(command, review.source);
+          _check(
+            results.isEmpty || result.replayed == results.first.replayed,
+            'partialHistoricalRetry',
+          );
+          final parent = await _effectiveEvent(review.expectedHeads.single);
+          final previous = parent.document!.snapshot.items;
+          final changed = review.reviewedRowIds.toSet();
+          for (final (index, item) in document.snapshot.items.indexed) {
+            if (!changed.contains(item.id)) continue;
+            final wasLinked = previous[index].product != null;
+            final isLinked = item.product != null;
+            _check(wasLinked != isLinked, 'historicalLinkReplacement');
+            linking ??= isLinked;
+            _check(linking == isLinked, 'mixedHistoricalLinks');
+          }
+          results.add(result);
+        }
+        return List.unmodifiable(results);
+      }),
+    );
+  }
 
   /// Commit two existing immutable mutations in one SQLite transaction. A failed
   /// save/deletion rolls both back. Exact retries cannot delete a different head,
