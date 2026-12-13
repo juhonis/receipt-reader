@@ -26,6 +26,7 @@ class SyncPage extends StatefulWidget {
 
 class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
   final _code = TextEditingController(), _endpoint = TextEditingController();
+  final _scroll = ScrollController();
   LanSyncInfo? _info;
   List<String> _addresses = [];
   String? _address, _error, _message, _progress;
@@ -48,6 +49,7 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(widget.service.stopSync());
     _code.dispose();
+    _scroll.dispose();
     _endpoint.dispose();
     super.dispose();
   }
@@ -93,6 +95,7 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
       'dataset' || 'datasetChanged' || 'identity' => s.lanDatasetFailed,
       'certificate' => s.lanCertificateFailed,
       'qr' => s.lanQrUnreadable,
+      'qrFormat' => s.lanQrFormat,
       'expired' => s.lanExpiredPhone,
       'offer' || 'pending' => s.lanPairFailed,
       'vault' => s.lanVaultFailed,
@@ -239,11 +242,49 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 700),
               child: ListView(
+                controller: _scroll,
                 padding: const EdgeInsets.all(20),
                 children: [
-                  Text(s.lanDisclosure),
-                  const SizedBox(height: 12),
-                  Text(s.lanSetup),
+                  if (validOffer) ...[
+                    Text(
+                      offer.acceptsImport
+                          ? s.lanImportNotice
+                          : s.lanOfferNotice,
+                    ),
+                    const SizedBox(height: 12),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        const frame = 12.0;
+                        if (constraints.maxWidth <= 2 * frame) {
+                          return const SizedBox.shrink();
+                        }
+                        final size = (MediaQuery.sizeOf(context).height * .68)
+                            .clamp(280.0, 540.0)
+                            .clamp(0.0, constraints.maxWidth - 2 * frame);
+                        return Center(
+                          child: RepaintBoundary(
+                            key: const Key('lan-qr'),
+                            child: ColoredBox(
+                              color: const Color(0xff183c39),
+                              child: Padding(
+                                padding: const EdgeInsets.all(frame),
+                                child: QrImageView(
+                                  data: offer.encode(),
+                                  size: size,
+                                  padding: EdgeInsets.all(size * .06),
+                                  backgroundColor: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ] else ...[
+                    Text(s.lanDisclosure),
+                    const SizedBox(height: 12),
+                    Text(s.lanSetup),
+                  ],
                   if (!_busy && info == null && _error == null)
                     const LinearProgressIndicator(),
                   if (info == null && !_busy)
@@ -286,7 +327,12 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
                               ? () => _work(() async {
                                   final started = await widget.service
                                       .startSyncHost(_address!);
-                                  if (mounted) setState(() => _info = started);
+                                  if (!mounted) return;
+                                  setState(() => _info = started);
+                                  if (started.offer != null &&
+                                      _scroll.hasClients) {
+                                    _scroll.jumpTo(0);
+                                  }
                                 })
                               : null,
                           child: Text(info.paired ? s.lanStart : s.lanShowCode),
@@ -302,21 +348,6 @@ class _SyncPageState extends State<SyncPage> with WidgetsBindingObserver {
                           child: Text(s.lanStop),
                         ),
                         if (validOffer) ...[
-                          Text(
-                            offer.acceptsImport
-                                ? s.lanImportNotice
-                                : s.lanOfferNotice,
-                          ),
-                          Center(
-                            child: ColoredBox(
-                              color: Colors.white,
-                              child: QrImageView(
-                                data: offer.encode(),
-                                size: 280,
-                                backgroundColor: Colors.white,
-                              ),
-                            ),
-                          ),
                           ExpansionTile(
                             title: Text(s.lanManualCode),
                             children: [

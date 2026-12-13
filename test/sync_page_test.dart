@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:receipt_domain/receipt_domain.dart';
@@ -125,6 +127,47 @@ Future<void> syncTap(WidgetTester t, String key) async {
 }
 
 void main() {
+  testWidgets('fresh PC QR survives a blurred, tilted portrait capture', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final service = FakeLanService(host: true, acceptsImport: true);
+    await openSync(tester, service);
+    await syncTap(tester, 'lan-start');
+    final target = find.byKey(const Key('lan-qr'));
+    expect(tester.getRect(target).bottom, lessThan(900));
+    final boundary = tester.renderObject<RenderRepaintBoundary>(target);
+    final decoded = await tester.runAsync(() async {
+      final displayed = await boundary.toImage();
+      final camera = ui.PictureRecorder();
+      ui.Canvas(camera)
+        ..drawColor(const ui.Color(0xffffffff), ui.BlendMode.src)
+        ..translate(60, 200)
+        ..rotate(.04)
+        ..drawImage(
+          displayed,
+          ui.Offset.zero,
+          ui.Paint()
+            ..imageFilter = ui.ImageFilter.blur(sigmaX: 1.65, sigmaY: 1.65),
+        );
+      final photo = camera.endRecording();
+      final image = await photo.toImage(
+        displayed.width + 120,
+        displayed.height + 420,
+      );
+      photo.dispose();
+      displayed.dispose();
+      try {
+        return (await decodePairingImage(image)).encode();
+      } finally {
+        image.dispose();
+      }
+    });
+    expect(decoded, service.offer.encode());
+  });
   testWidgets('camera cancellation and unreadable QR stay visible on a phone', (
     tester,
   ) async {

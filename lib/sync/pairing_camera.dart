@@ -36,10 +36,16 @@ Future<PairingOffer> decodePairingPixels(
       rgba.length != width * height * 4) {
     throw const LanFailure('qr');
   }
+  final String text;
   try {
-    return PairingOffer.decode(await compute(_decodeQr, (rgba, width, height)));
+    text = await compute(_decodeQr, (rgba, width, height));
   } catch (_) {
     throw const LanFailure('qr');
+  }
+  try {
+    return PairingOffer.decode(text);
+  } on LanFailure {
+    throw const LanFailure('qrFormat');
   }
 }
 
@@ -68,7 +74,8 @@ Future<PairingOffer> decodePairingImage(ui.Image image) async {
   );
   try {
     return await _decodeRegion(image, square, 1200);
-  } on LanFailure {
+  } on LanFailure catch (failure) {
+    if (failure.code != 'qr') rethrow;
     return _decodeRegion(image, full, 1600);
   }
 }
@@ -103,6 +110,8 @@ Future<PairingOffer> _decodeRegion(
       width,
       height,
     );
+  } on LanFailure {
+    rethrow;
   } catch (_) {
     throw const LanFailure('qr');
   } finally {

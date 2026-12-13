@@ -849,6 +849,7 @@
   "lanRetryPair": "Viimeistele sama yhdistäminen",
   "lanScan": "Lue PC:n QR-koodi",
   "lanReading": "Luetaan QR-koodia…",
+  "lanQrFormat": "QR-koodi luettiin, mutta se ei ole yhteensopiva yhdistämiskoodi. Tarkista molempien sovellusten versiot ja lue uusi koodi PC:n Synkronointi-sivulta.",
   "lanConnecting": "QR-koodi luettu. Yhdistetään PC:hen…",
   "lanTransferring": "Synkronoidaan tietoja…",
   "lanScanCancelled": "Kuvaa ei saatu. Avaa kamera uudelleen ja ota kuva QR-koodista.",
