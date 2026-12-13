@@ -82,7 +82,7 @@ installation without blocking the receipt core.
 
 Deferred: silent/self-replacing updates, app stores, PDF/multi-photo stitching,
 Windows webcam, automatic product merging, more than two synchronized devices,
-network bootstrap, history compaction, receipt undo/version browsing, whole-dataset
+history compaction, receipt undo/version browsing, whole-dataset
 erasure, and macOS/Linux.
 
 Owner decisions: applicable vendor/runtime redistribution conditions and a Windows

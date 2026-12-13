@@ -243,12 +243,14 @@ class LanSyncEngine {
   Future<HttpServer> _listen(
     String address,
     int port,
-    SecurityContext context,
-  ) async {
-    for (final candidate in [
+    SecurityContext context, {
+    int? pairedPort,
+  }) async {
+    for (final candidate in {
+      if (port == 45443 && pairedPort != null) pairedPort,
       port,
       if (port == 45443) ...[45444, 45445, 0],
-    ]) {
+    }) {
       try {
         return await HttpServer.bindSecure(
           address,
@@ -294,14 +296,31 @@ class LanSyncEngine {
           (await local.state(_binding!)).cursors.values
               .every((cursor) => cursor.sequence == BigInt.zero);
       _require(_binding!.active, 'stopped');
-      final server = await _listen(address, port, context);
+      final peer = v['peer'] as Map?;
+      final server = await _listen(
+        address,
+        port,
+        context,
+        pairedPort: peer == null
+            ? null
+            : lanEndpoint(peer['endpoint'], loopback: allowLoopback).port,
+      );
+      final endpoint = 'https://$address:${server.port}';
+      if (_binding!.active && peer != null && peer['endpoint'] != endpoint) {
+        try {
+          peer['endpoint'] = endpoint;
+          await vault.write(v);
+        } catch (_) {
+          await server.close(force: true);
+          rethrow;
+        }
+      }
       if (!_binding!.active) {
         await server.close(force: true);
         throw const LanFailure('stopped');
       }
       _server = server;
       server.idleTimeout = const Duration(seconds: 15);
-      final endpoint = 'https://$address:${server.port}';
       _endpoint = endpoint;
       _offer = v['peer'] == null
           ? PairingOffer(

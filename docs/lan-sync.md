@@ -27,7 +27,8 @@ cloud service, automatic background sync, public endpoint or update checker.
    A completed exchange reports sent/received events and unresolved conflicts.
    Review conflicts through the notices; they remain excluded from totals.
 5. Leaving or backgrounding the page stops listening/active exchange. Credentials
-   remain for the next manual session. If the PC IP changes, edit its HTTPS address
+   remain for the next manual session. Windows tries the paired port first.
+   If the PC IP or port changes, edit its HTTPS address
    on the phone; the existing certificate pin still has to match.
 
 Only an authenticated pairing offer from an empty PC permits adoption. Windows

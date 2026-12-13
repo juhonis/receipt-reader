@@ -194,7 +194,7 @@ rewinds that peer. Unrelated populated datasets are not merged. Sync propagates
 deletions and is not an independent backup.
 
 Catalog deletion, receipt undo/version browsing, history compaction, whole-dataset
-erasure and network bootstrap remain outside the current workflows.
+erasure and merging populated datasets remain outside the current workflows.
 
 ## Verification
 

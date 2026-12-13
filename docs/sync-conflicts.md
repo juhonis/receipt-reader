@@ -12,9 +12,9 @@ manual pairing. Current format support is in the
 `SyncState`/`SyncBatch` have bounded codecs. Their internal plaintext checksums
 detect corruption; the LAN layer supplies authentication and encryption.
 
-Both replicas share a dataset and have distinct writer UUIDs. Reviewed encrypted
-backup restore provides initial adoption and a fresh writer; network bootstrap and
-merging unrelated populated datasets are unsupported.
+Both replicas share a dataset and have distinct writer UUIDs. An empty PC can
+adopt the phone dataset during authenticated pairing. Reviewed encrypted backup
+restore remains an alternative. Unrelated populated datasets cannot be merged.
 
 Per-origin committed cursors include a SHA-256 digest of the complete prefix.
 Export validates known prefixes; receive rejects gaps, missing causal/catalog
@@ -26,6 +26,9 @@ Apply commits complete batches, projections/conflicts, row ownership, retry reco
 and cursors together. Identical replay is read-only. Malformed/truncated history
 and transaction failure acknowledge nothing. Compatible descendants advance by
 ancestry; concurrent candidates commit durably before user resolution.
+For example, a rename based on the last synchronized product revision supersedes
+that revision even if the editing device's clock is behind. Two independent
+renames of the same revision require review, regardless of clock or arrival order.
 
 Mutation groups are indivisible. Duplicate replacement has separate creation and
 deletion mutation IDs, so export also fences an unacknowledged receipt creation

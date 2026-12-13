@@ -255,6 +255,7 @@ by overwriting the only dataset. See [phone testing](phone-testing.md).
 
 Software updates do not transfer receipt data. Use the implemented
 [manual LAN sync](lan-sync.md) to exchange changes between paired installations.
-Initial adoption uses a reviewed encrypted backup and a fresh writer identity;
+An empty PC can import from the phone directly; restore remains an alternative and
+assigns a fresh writer identity. In both paths,
 independent populated datasets are not silently merged. Backup restore remains
 a reviewed dataset replacement, not a sync operation.

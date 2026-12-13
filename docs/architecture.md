@@ -90,7 +90,7 @@ alias-key collisions and analytic exclusions. Unresolved/dependency-blocked rece
 are omitted from history/totals with notices; neither candidate is counted.
 Recovery preserves historical streams/conflicts and assigns a fresh writer. A peer
 can supply later old-origin events without being rewound. Unrelated datasets are
-never silently merged. Network bootstrap, compaction and more-than-two-device
+never silently merged. Compaction and more-than-two-device
 acceptance remain outside current scope.
 
 ## Privacy, retention and verification

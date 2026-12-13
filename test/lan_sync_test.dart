@@ -7,6 +7,7 @@ import 'package:receipt_storage/receipt_storage.dart';
 import 'package:receipt_reader/sync/lan_sync.dart';
 import 'package:receipt_reader/sync/sync_vault.dart';
 
+import '../packages/receipt_storage/test/catalog_support.dart';
 import '../packages/receipt_storage/test/support.dart';
 
 class MemorySyncVault implements SyncVault {
@@ -118,6 +119,16 @@ void main() {
     return empty;
   }
 
+  test(
+    'paired PC reuses its fallback port after restarting reception',
+    () async {
+      await client.pair(offer);
+      final restarted = await server.start('127.0.0.1', port: 45443);
+      expect(restarted.endpoint, offer.endpoint);
+      expect((await client.sync()).sent, 0);
+    },
+  );
+
   test('busy default port produces a usable alternate QR endpoint', () async {
     await server.stop();
     ServerSocket? blocker;
@@ -161,6 +172,87 @@ void main() {
     expect(await empty.repository.exportBackup(), await phone.exportBackup());
     expect((await client.sync()).sent, 0);
     expect((await server.start('127.0.0.1')).paired, isTrue);
+  });
+
+  test('first import transfers 25 receipts and orders product edits by revision, not clocks', () async {
+    final empty = await startFreshHost();
+    final desktop = empty.repository;
+    final branch = (await phone.branches()).single;
+    for (var index = 1; index < 25; index++) {
+      final number = 100 + index * 10;
+      await phone.saveManual(
+        command(
+          snapshot(
+            number: number,
+            branch: branch,
+            items: [row(number: number + 1)],
+          ),
+          mutation: number + 2,
+        ),
+      );
+    }
+    final product = await phone.saveProduct(
+      productDocument(branch),
+      mutationId: id(401),
+    );
+    await client.pair(offer);
+    final imported = await client.sync();
+    expect(imported.received, 0);
+    expect((await desktop.spendingSummary()).totals.receiptCount, 25);
+    expect(await desktop.exportBackup(), await phone.exportBackup());
+
+    final pcEdit = await desktop.saveProduct(
+      productDocument(
+        branch,
+        name: 'PC milk',
+        head: product.revision,
+        at: 9000,
+      ),
+      mutationId: id(402),
+    );
+    expect((await client.sync()).received, 1);
+    expect(
+      (await phone.products(branch.id)).single.document.product.canonicalName,
+      'PC milk',
+    );
+    final phoneEdit = await phone.saveProduct(
+      productDocument(
+        branch,
+        name: 'Phone milk',
+        head: pcEdit.revision,
+        at: 2000,
+      ),
+      mutationId: id(403),
+    );
+    expect((await client.sync()).sent, 1);
+    expect(
+      (await desktop.products(branch.id)).single.document.product.canonicalName,
+      'Phone milk',
+    );
+    final repeat = await client.sync();
+    expect((repeat.sent, repeat.received, repeat.conflicts), (0, 0, 0));
+
+    await desktop.saveProduct(
+      productDocument(
+        branch,
+        name: 'PC offline',
+        head: phoneEdit.revision,
+        at: 10000,
+      ),
+      mutationId: id(404),
+    );
+    await phone.saveProduct(
+      productDocument(
+        branch,
+        name: 'Phone offline',
+        head: phoneEdit.revision,
+        at: 3000,
+      ),
+      mutationId: id(405),
+    );
+    expect((await client.sync()).conflicts, 1);
+    expect((await desktop.conflictStatus()).cases, 1);
+    expect(await desktop.exportBackup(), await phone.exportBackup());
   });
 
   test('a PC edit after showing the code blocks adoption', () async {
