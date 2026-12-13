@@ -11,19 +11,21 @@ import 'package:receipt_reader/sync/pairing_camera.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 class FakeLanService implements LanSyncService {
-  FakeLanService({this.host = false});
+  FakeLanService({this.host = false, this.acceptsImport = false});
+  final bool acceptsImport;
   final bool host;
   bool paired = false, listening = false, pending = false;
   int starts = 0, stops = 0, pairs = 0, syncs = 0, forgets = 0, retries = 0;
   Future<void>? gate;
   String? failure;
-  final offer = PairingOffer(
+  late final offer = PairingOffer(
     'https://192.168.1.2:45443',
     'a' * 64,
     'A' * 43 + '=',
     DateTime.now().millisecondsSinceEpoch + 300000,
     DurableId.generate(),
     DurableId.generate(),
+    acceptsImport: acceptsImport,
   );
   @override
   Future<LanSyncInfo> syncInfo() async => LanSyncInfo(
@@ -91,13 +93,17 @@ class FakeLanService implements LanSyncService {
   Future<void> changeSyncEndpoint(String endpoint) async {}
 }
 
-Future<void> openSync(WidgetTester t, FakeLanService service) async {
+Future<void> openSync(
+  WidgetTester t,
+  FakeLanService service, {
+  Future<PairingOffer?> Function()? scan,
+}) async {
   await t.pumpWidget(const ReceiptReaderApp());
   await t.pumpAndSettle();
   Navigator.of(t.element(find.text('Kokeile kuitin tarkistusta'))).push<void>(
     MaterialPageRoute(
       builder: (_) =>
-          SyncPage(service: service, scan: () async => service.offer),
+          SyncPage(service: service, scan: scan ?? () async => service.offer),
     ),
   );
   await t.pumpAndSettle();
@@ -119,6 +125,70 @@ Future<void> syncTap(WidgetTester t, String key) async {
 }
 
 void main() {
+  testWidgets('camera cancellation and unreadable QR stay visible on a phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final service = FakeLanService();
+    var cancelled = true;
+    await openSync(
+      tester,
+      service,
+      scan: () async {
+        if (cancelled) return null;
+        throw const LanFailure('qr');
+      },
+    );
+    await syncTap(tester, 'lan-scan');
+    expect(find.textContaining('Kuvaa ei saatu').hitTestable(), findsOneWidget);
+    cancelled = false;
+    await syncTap(tester, 'lan-scan');
+    expect(
+      find.textContaining('QR-koodia ei tunnistettu').hitTestable(),
+      findsOneWidget,
+    );
+    expect(service.pairs, 0);
+  });
+
+  testWidgets('off-center portrait QR survives full-frame retry', (
+    tester,
+  ) async {
+    final offer = FakeLanService().offer;
+    final decoded = await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder)
+        ..drawColor(const ui.Color(0xffffffff), ui.BlendMode.src)
+        ..translate(80, 32);
+      QrPainter(
+        data: offer.encode(),
+        version: QrVersions.auto,
+        gapless: true,
+      ).paint(canvas, const ui.Size.square(440));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(600, 1200);
+      picture.dispose();
+      try {
+        return (await decodePairingImage(image)).encode();
+      } finally {
+        image.dispose();
+      }
+    });
+    expect(decoded, offer.encode());
+  });
+  testWidgets('empty PC scan automatically starts the first transfer', (
+    tester,
+  ) async {
+    final service = FakeLanService(acceptsImport: true);
+    await openSync(tester, service);
+    await syncTap(tester, 'lan-scan');
+    expect(service.pairs, 1);
+    expect(service.syncs, 1);
+    expect(find.byKey(const Key('lan-message')), findsOneWidget);
+  });
+
   testWidgets(
     'host requires explicit enabling, shows QR and stops on leaving',
     (t) async {

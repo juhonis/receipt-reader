@@ -78,15 +78,16 @@ class ReceiptCameraActivity : Activity(), TextureView.SurfaceTextureListener {
                 insets
             }
         }
+        val pairing = intent.getBooleanExtra("pairing", false)
         status = TextView(this).apply {
             setTextColor(Color.WHITE)
             textSize = 16f
             gravity = Gravity.CENTER
             setPadding(20, 16, 20, 16)
-            text = getString(R.string.camera_hint)
+            text = getString(if (pairing) R.string.camera_pairing_hint else R.string.camera_hint)
         }
         preview = TextureView(this).apply { surfaceTextureListener = this@ReceiptCameraActivity }
-        guide = CaptureGuide(this)
+        guide = CaptureGuide(this, pairing)
         val taps = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(event: MotionEvent) = true
             override fun onSingleTapUp(event: MotionEvent): Boolean {

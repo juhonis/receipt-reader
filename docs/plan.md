@@ -26,7 +26,7 @@ and cross-store comparison; encrypted backup and reviewed dataset recovery.
 
 Manual pinned-HTTPS LAN exchange includes QR/manual pairing, protected credentials,
 revocation, incremental causal history and explicit durable conflict review.
-Initial adoption uses encrypted-backup restore. Unresolved/dependency-blocked receipts
+An empty PC can import directly during pairing. Unresolved/dependency-blocked receipts
 are excluded from totals with notices. Format support is centralized in
 [storage compatibility](local-storage-contract.md#compatibility).
 

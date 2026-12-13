@@ -33,7 +33,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 if (call.method == "captureImage") {
                     if (pending != null) result.error("busy", "Import already active", null)
-                    else camera.capture(result)
+                    else camera.capture(result, call.argument<Boolean>("pairing") == true)
                 } else if (call.method != "pickImage") {
                     result.notImplemented()
                 } else if (pending != null || camera.active) {

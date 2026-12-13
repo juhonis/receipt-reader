@@ -3,7 +3,7 @@
 One native Flutter app serves Android and Windows with a Finnish UI and EUR
 receipts. Camera/import, offline OCR, review, storage, catalog and analytics work
 locally. Manual pinned-HTTPS PC/phone sync and durable conflict review are
-implemented; initial adoption uses reviewed encrypted-backup restore.
+implemented; an empty PC can adopt the phone dataset during authenticated pairing.
 [The roadmap](plan.md) tracks remaining acceptance and product work.
 
 ## Components and source boundaries

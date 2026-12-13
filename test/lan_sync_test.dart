@@ -48,6 +48,14 @@ LanLocal localReplica(ReceiptRepository Function() current, {int limit = 3}) {
       return SyncBinding(i.datasetId, i.deviceId);
     },
     state: (b) => checked(b, (r) => r.syncState()),
+    adopt: (binding, dataset) => checked(
+      binding,
+      (repository) => repository.adoptEmptySyncDataset(
+        expectedDataset: binding.dataset,
+        expectedDevice: binding.device,
+        phoneDataset: dataset,
+      ),
+    ),
     export: (b, s) => checked(b, (r) => r.exportSyncBatch(s, maxEvents: limit)),
     apply: (b, packet) => checked(b, (r) => r.applySyncBatch(packet)),
   );
@@ -92,6 +100,77 @@ void main() {
     await server.stop();
     await phone.close();
     await h.dispose();
+  });
+
+  Future<Harness> startFreshHost() async {
+    await server.stop();
+    final empty = await Harness.create();
+    addTearDown(empty.dispose);
+    server = LanSyncEngine(
+      local: localReplica(() => empty.repository),
+      vault: hostVault,
+      host: true,
+      allowLoopback: true,
+    );
+    final started = await server.start('127.0.0.1');
+    offer = PairingOffer.decode(started.offer!.encode(), loopback: true);
+    expect(offer.acceptsImport, isTrue);
+    return empty;
+  }
+
+  test('busy default port produces a usable alternate QR endpoint', () async {
+    await server.stop();
+    ServerSocket? blocker;
+    try {
+      blocker = await ServerSocket.bind('127.0.0.1', 45443);
+    } on SocketException catch (error) {
+      if (!const {10048, 98, 48}.contains(error.osError?.errorCode)) rethrow;
+    }
+    addTearDown(() async {
+      await blocker?.close();
+    });
+    final started = await server.start('127.0.0.1', port: 45443);
+    expect(Uri.parse(started.offer!.endpoint).port, isNot(45443));
+    await client.pair(started.offer!);
+    expect((await client.sync()).sent, 0);
+  });
+
+  test('empty PC adopts only after authentication, retries and imports without echoes', () async {
+    final empty = await startFreshHost();
+    final before = await empty.repository.identity();
+    final source = await phone.identity();
+    expect(before.datasetId, isNot(source.datasetId));
+    final wrong = PairingOffer(
+      offer.endpoint,
+      offer.pin,
+      'Z' * 43 + '=',
+      offer.expires,
+      offer.dataset,
+      offer.device,
+      acceptsImport: true,
+    );
+    await expectLater(client.pair(wrong), throwsA(isA<LanFailure>()));
+    expect((await empty.repository.identity()).datasetId, before.datasetId);
+    await client.forget();
+    phoneVault.failPeerSave = true;
+    await expectLater(client.pair(offer), throwsA(isA<LanFailure>()));
+    expect((await client.info()).pendingImport, isTrue);
+    await client.retryPair();
+    expect((await client.sync()).sent, greaterThan(0));
+    expect((await empty.repository.identity()).deviceId, before.deviceId);
+    expect(await empty.repository.exportBackup(), await phone.exportBackup());
+    expect((await client.sync()).sent, 0);
+    expect((await server.start('127.0.0.1')).paired, isTrue);
+  });
+
+  test('a PC edit after showing the code blocks adoption', () async {
+    expect(offer.acceptsImport, isFalse);
+    final empty = await startFreshHost();
+    await empty.repository.saveManual(command(snapshot()));
+    final before = await empty.repository.exportBackup();
+    await expectLater(client.pair(offer), throwsA(isA<LanFailure>()));
+    expect((await server.info()).paired, isFalse);
+    expect(await empty.repository.exportBackup(), before);
   });
 
   test('strict offer and LAN-only endpoint codecs reject public/DNS/cleartext/userinfo/redirect input', () {

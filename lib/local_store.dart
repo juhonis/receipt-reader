@@ -206,6 +206,14 @@ final class WorkspaceStore
         return SyncBinding(i.datasetId, i.deviceId);
       }),
       state: (b) => _withSyncBinding(b, (r) => r.syncState()),
+      adopt: (binding, dataset) => _withSyncBinding(
+        binding,
+        (repository) => repository.adoptEmptySyncDataset(
+          expectedDataset: binding.dataset,
+          expectedDevice: binding.device,
+          phoneDataset: dataset,
+        ),
+      ),
       export: (b, s) => _withSyncBinding(b, (r) => r.exportSyncBatch(s)),
       apply: (b, packet) =>
           _withSyncBinding(b, (r) => r.applySyncBatch(packet)),

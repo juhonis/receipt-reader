@@ -7,29 +7,33 @@ cloud service, automatic background sync, public endpoint or update checker.
 
 ## First setup and everyday use
 
-1. Choose which device has the starting receipts. Export an independent encrypted
-   backup there and restore it on the other device using **Varmuuskopiot**. Review
-   its counts before activation. The previous local dataset remains recoverable.
-   Restore preserves the dataset and assigns a fresh installation identity.
+1. For a first import from Android, start with an empty Windows dataset. No backup
+   transfer is required. Keep an independent encrypted backup for recovery.
+   For PC-to-phone initialization or unrelated populated datasets, deliberately
+   select a common dataset via **Varmuuskopiot** instead. Review counts before activation.
 2. Put both devices on the same private IPv4 LAN. On Windows open **Synkronointi**,
-   choose its LAN address and press **Salli lähiverkkoyhteys**. The endpoint uses
-   HTTPS on TCP 45443. If Windows asks about the firewall, allow the private
+   choose its LAN address and press **Käynnistä vastaanotto ja näytä QR-koodi**
+   (**Salli lähiverkkoyhteys** if paired). HTTPS prefers TCP 45443, then 45444,
+   45445 and an OS-assigned port if busy. Use the displayed endpoint.
+   If Windows asks about the firewall, allow the private
    network only. Do not forward this port to the internet.
 3. On Android scan the PC QR code using the existing memory-only camera, or copy
    the complete manual code through a private channel. The code includes the
    endpoint, certificate fingerprint, dataset, device, a random secret and expiry.
    An IP address alone cannot establish trust. A manually copied code may remain
    in the OS clipboard; treat it as a short-lived credential.
-4. Press **Synkronoi nyt** separately after pairing. Keep the Windows page open.
+4. Pairing an empty PC starts the first transfer immediately with updated apps.
+   Otherwise press **Synkronoi nyt**, also to resume an interrupted import. Keep the Windows page open.
    A completed exchange reports sent/received events and unresolved conflicts.
    Review conflicts through the notices; they remain excluded from totals.
 5. Leaving or backgrounding the page stops listening/active exchange. Credentials
    remain for the next manual session. If the PC IP changes, edit its HTTPS address
    on the phone; the existing certificate pin still has to match.
 
-This first transport uses the existing reviewed encrypted-backup workflow for
-initial dataset adoption. It does not transfer a bootstrap backup over the LAN.
-Pairing rejects unrelated datasets and identical writer identities. Two populated
+Only an authenticated pairing offer from an empty PC permits adoption. Windows
+rechecks the identity and absence of retained events transactionally before adopting
+the phone dataset ID, keeping its own writer. Transfer uses normal incremental
+sync, not a backup file. Pairing rejects identical writer identities. Two populated
 independent datasets are never silently merged. After a restore, remove the old
 pair on both devices and pair the fresh writer again.
 

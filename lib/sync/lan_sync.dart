@@ -65,13 +65,15 @@ class PairingOffer {
     this.secret,
     this.expires,
     this.dataset,
-    this.device,
-  );
+    this.device, {
+    this.acceptsImport = false,
+  });
+  final bool acceptsImport;
   final String endpoint, pin, secret;
   final int expires;
   final DurableId dataset, device;
   String encode() =>
-      'receipt-sync:2:${base64UrlEncode(utf8.encode(jsonEncode({'endpoint': endpoint, 'pin': pin, 'secret': secret, 'expires': expires, 'dataset': dataset.value, 'device': device.value})))}';
+      'receipt-sync:2:${base64UrlEncode(utf8.encode(jsonEncode({'endpoint': endpoint, 'pin': pin, 'secret': secret, 'expires': expires, 'dataset': dataset.value, 'device': device.value, if (acceptsImport) 'import': true})))}';
   static PairingOffer decode(String text, {bool loopback = false}) {
     try {
       _require(
@@ -82,7 +84,7 @@ class PairingOffer {
         utf8.decode(base64Url.decode(text.substring(15))),
       ) as Map<String, dynamic>;
       _require(
-        m.length == 6 &&
+        (m.length == 6 || (m.length == 7 && m['import'] == true)) &&
             RegExp(r'^[0-9a-f]{64}$').hasMatch(m['pin'] as String) &&
             RegExp(r'^[A-Za-z0-9_-]{43}=$').hasMatch(m['secret'] as String),
         'offer',
@@ -95,6 +97,7 @@ class PairingOffer {
         m['expires'] as int,
         DurableId.parse(m['dataset']),
         DurableId.parse(m['device']),
+        acceptsImport: m['import'] == true,
       );
     } catch (_) {
       throw const LanFailure('offer');
@@ -117,7 +120,9 @@ class LanLocal {
     required this.state,
     required this.export,
     required this.apply,
+    this.adopt,
   });
+  final Future<void> Function(SyncBinding, DurableId)? adopt;
   final Future<SyncBinding> Function() current;
   final Future<SyncState> Function(SyncBinding) state;
   final Future<SyncBatch> Function(SyncBinding, SyncState) export;
@@ -131,10 +136,11 @@ class LanSyncInfo {
     this.paired = false,
     this.listening = false,
     this.pending = false,
+    this.pendingImport = false,
     this.offer,
     this.remoteDevice,
   });
-  final bool host, paired, listening, pending;
+  final bool host, paired, listening, pending, pendingImport;
   final String? endpoint, remoteDevice;
   final PairingOffer? offer;
 }
@@ -203,17 +209,62 @@ class LanSyncEngine {
       host: host,
       paired: p != null,
       pending: v['pending'] != null,
+      pendingImport: v['pending']?['import'] == true,
       endpoint: _server != null ? _endpoint : p?['endpoint'] as String?,
       listening: _server != null,
       remoteDevice: p?['remote'] as String?,
       offer: _offer,
     );
   });
-  Future<List<String>> addresses() async => [
-    for (final n in await NetworkInterface.list(type: InternetAddressType.IPv4))
-      for (final a in n.addresses)
-        if (isLanAddress(a.address)) a.address,
-  ];
+  Future<List<String>> addresses() async {
+    final interfaces = await NetworkInterface.list(
+      type: InternetAddressType.IPv4,
+    );
+    final virtual = RegExp(
+      'vpn|lynx|virtual|vethernet|tunnel|wireguard',
+      caseSensitive: false,
+    );
+    final candidates = [
+      for (final network in interfaces)
+        for (final address in network.addresses)
+          if (isLanAddress(address.address))
+            (
+              address.address,
+              address.isLinkLocal
+                  ? 2
+                  : virtual.hasMatch(network.name)
+                  ? 1
+                  : 0,
+            ),
+    ]..sort((left, right) => left.$2.compareTo(right.$2));
+    return candidates.map((entry) => entry.$1).toSet().toList();
+  }
+
+  Future<HttpServer> _listen(
+    String address,
+    int port,
+    SecurityContext context,
+  ) async {
+    for (final candidate in [
+      port,
+      if (port == 45443) ...[45444, 45445, 0],
+    ]) {
+      try {
+        return await HttpServer.bindSecure(
+          address,
+          candidate,
+          context,
+          shared: false,
+        );
+      } on SocketException catch (error) {
+        if (candidate == 0 ||
+            !const {10048, 98, 48}.contains(error.osError?.errorCode)) {
+          throw const LanFailure('listen');
+        }
+      }
+    }
+    throw const LanFailure('listen');
+  }
 
   Future<LanSyncInfo> start(String address, {int port = 0}) async {
     _require(
@@ -237,12 +288,13 @@ class LanSyncEngine {
         ..useCertificateChainBytes(utf8.encode(tls['cert'] as String))
         ..usePrivateKeyBytes(utf8.encode(tls['key'] as String));
       _require(_binding!.active, 'stopped');
-      final server = await HttpServer.bindSecure(
-        address,
-        port,
-        context,
-        shared: false,
-      );
+      final acceptsImport =
+          v['peer'] == null &&
+          local.adopt != null &&
+          (await local.state(_binding!)).cursors.values
+              .every((cursor) => cursor.sequence == BigInt.zero);
+      _require(_binding!.active, 'stopped');
+      final server = await _listen(address, port, context);
       if (!_binding!.active) {
         await server.close(force: true);
         throw const LanFailure('stopped');
@@ -259,6 +311,7 @@ class LanSyncEngine {
               clock().millisecondsSinceEpoch + 5 * 60 * 1000,
               _binding!.dataset,
               _binding!.device,
+              acceptsImport: acceptsImport,
             )
           : null;
       _badPairs = 0;
@@ -319,7 +372,8 @@ class LanSyncEngine {
       final binding = await local.current();
       _operationBinding = binding;
       _require(
-        binding.dataset == offer.dataset && binding.device != offer.device,
+        (binding.dataset == offer.dataset || offer.acceptsImport) &&
+            binding.device != offer.device,
         'dataset',
       );
       final pending = await _serial(() async {
@@ -329,6 +383,7 @@ class LanSyncEngine {
           _require(clock().millisecondsSinceEpoch < offer.expires, 'expired');
           v['pending'] = {
             'offer': offer.encode(),
+            if (offer.acceptsImport) 'import': true,
             'credential': _randomSecret(),
             'local': binding.device.value,
           };
@@ -497,7 +552,7 @@ class LanSyncEngine {
             ['/state', '/pair', '/export', '/apply'].contains(path),
         'request',
       );
-      final binding = _binding!;
+      var binding = _binding!;
       final current = await local.current();
       _require(
         binding.active &&
@@ -531,14 +586,15 @@ class LanSyncEngine {
       Uint8List response;
       if (isPair) {
         final m = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+        final dataset = DurableId.parse(m['dataset']);
         _require(
           m.length == 4 &&
-              m['dataset'] == binding.dataset.value &&
               DurableId.parse(m['device']) != binding.device &&
               RegExp(r'^[A-Za-z0-9_-]{43}=$').hasMatch(m['credential']),
           'pair',
         );
         if (peer != null) {
+          _require(dataset == binding.dataset, 'dataset');
           _checkLocal(peer, binding);
           _require(
             _equal(peer['token'], m['credential']) &&
@@ -558,6 +614,15 @@ class LanSyncEngine {
             _require(binding.active, 'stopped');
             final v = await vault.read();
             _require(v['peer'] == null, 'paired');
+            _require(binding.active, 'stopped');
+            if (dataset != binding.dataset) {
+              _require(offer!.acceptsImport && local.adopt != null, 'dataset');
+              await local.adopt!(binding, dataset);
+              _require(binding.active, 'stopped');
+              binding.active = false;
+              binding = SyncBinding(dataset, binding.device);
+              _binding = binding;
+            }
             v['peer'] = {
               'token': m['credential'],
               'dataset': binding.dataset.value,

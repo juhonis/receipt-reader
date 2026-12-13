@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="camera_pairing_hint">Sovita koko QR-koodi neliöön ja ota kuva</string>
     <string name="camera_hint">Sovita koko kuitti kuvaan</string>
     <string name="camera_tap">Napauta tarkentaaksesi</string>
     <string name="camera_focusing">Tarkennetaan…</string>
