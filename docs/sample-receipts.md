@@ -1,5 +1,34 @@
 # Synthetic receipts for exploring the app
 
+## Isolated Windows showcase (recommended for screenshots)
+
+From a [configured development checkout](windows-development.md), run:
+
+```powershell
+flutter run -d windows -t tools/demo_receipts/main.dart
+```
+
+This separate entry point opens a new `receipt-showcase-*` directory under the
+system temporary directory on each launch. It never loads your usual workspace or
+offers backup or LAN sync. Edits do not carry over to the next demo. Use invented
+data only: temporary database files can remain after exit. To return to the normal
+app, close the demo and run `flutter run -d windows -t lib/main.dart`.
+
+The dashboard date is fixed at 31 December 2026. A seeded generator creates 120
+fictional receipts across five stores, with 34 shared comparison groups, 170
+store-specific products, 25 aliases, discounts and bottle deposits. The first
+receipt per store predates its catalog. Six more product names are deliberately
+unlinked so that discovery has recurring purchases to show.
+
+- **Seuranta → Vuosi → Toimipisteet** shows the full year by store. Switch to
+  **Tuoteryhmät** for category shares.
+- **Kuitit → Tuotteet ja kuittinimet → Market Keskusta → Tuote-ehdotukset**
+  shows repeated unlinked purchases.
+- In that store's product list, select the chart next to **Kevytmaito 1 l**,
+  then **Hintavertailu toimipisteittäin** to compare prices across all five stores.
+
+## Small additive dataset (normal storage)
+
 The explicit development loader adds **10 invented receipts, 3 DEMO branches and
 22 categorized products**, without replacing existing records. They are structured
 manual samples; no real receipt images or OCR results are used.
