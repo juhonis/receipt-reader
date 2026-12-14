@@ -1,5 +1,8 @@
 # Development checks
 
+Keep private receipt images in the ignored `localreceipts/` directory. Commit only
+synthetic or explicitly anonymized fixtures.
+
 Run from Windows PowerShell using the [configured toolchain](windows-development.md).
 Serialize Flutter commands. Use checks appropriate to the changed behavior rather
 than repeating every historical milestone workflow.

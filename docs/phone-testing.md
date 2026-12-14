@@ -108,5 +108,6 @@ contain financial, location or loyalty data: keep them private or anonymize them
 before posting in a public issue. Never post a backup, signing key or password.
 
 PC and phone changes transfer only through explicit [manual LAN sync](lan-sync.md).
-Pairing requires the same dataset and distinct writer identities. Do not expect
-restoring a copied backup to merge two independent populated datasets.
+An empty PC can adopt the phone's dataset during pairing without restoring a
+backup. Otherwise both devices need the same dataset and distinct writer identities.
+Restoring a backup replaces the active dataset rather than merging independent ones.

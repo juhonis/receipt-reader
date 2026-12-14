@@ -1,51 +1,43 @@
 # Receipt Reader
 
-A local-first receipt and spending tracker for Android and Windows, with a Finnish
-UI. Personal testing is the current goal. Signed APK/Windows ZIP draft builds are
-implemented; exact-artifact phone/PC acceptance and retained-data upgrades remain open.
+Scan Finnish receipts, track spending and compare grocery prices on **Android and
+Windows**. The app is in Finnish and uses euros. Receipt recognition runs offline;
+no account or cloud service is required.
 
-## What works
+- Photograph a receipt on Android or import an image on either device. Review
+  flagged items and possible duplicates before saving.
+- Find recurring purchases across old receipts, link them in bulk and confirm
+  receipt names so future purchases match automatically at the same store.
+- Explore spending by store and category, follow product prices over time and
+  compare prices across stores.
+- Sync directly between phone and PC on your local network and keep encrypted backups.
 
-- Offline receipt-image import and OCR, review, corrections, deletion and history.
-- Android in-app camera capture without gallery or temporary image files.
-- [Product discovery](docs/product-catalog.md#discover-products-in-history), reviewed bulk links with undo, exact aliases, editable categories and cross-store price comparisons.
-- Week/month/year/custom dashboards, spending breakdowns and product price trends.
-- Password-protected backups and reviewed recovery.
-- Manual PC/phone LAN sync with explicit pairing and conflict review.
+## Install
 
-Windows has a self-contained ZIP; Android release builds require the permanent
-release key.
-The release workflow prepares a draft alpha APK/ZIP; it never publishes automatically.
-There is no in-app updater yet.
+Open [GitHub Releases](https://github.com/juhonis/receipt-reader/releases) and expand
+**Assets** on the newest pre-release. Choose the app for your device, not **Source code**.
 
-## Start here
+### Android phone
 
-- [Documentation index](docs/README.md)
-- [Roadmap and next milestone](docs/plan.md)
-- [Windows development setup](docs/windows-development.md)
-- [Phone testing](docs/phone-testing.md)
-- [Release and update plan](docs/releases.md)
+1. Download the file ending in `-android.apk` on your phone and open it from **Downloads**.
+2. If prompted, allow your browser or file manager to **Install unknown apps** for
+   this installation, then return to the installer.
+3. Tap **Install** and then **Open**. Turn off the temporary permission if you enabled it.
 
-## Development
+### Windows PC (x64)
 
-Use Windows-native Flutter 3.50.0 stable / Dart 3.14.0 and PowerShell:
+1. Download the file ending in `-windows-x64.zip`. Right-click it and choose **Extract All**.
+2. Open the extracted `Receipt Reader` folder and run `receipt_reader.exe`.
+   Keep the whole folder together. The unsigned Windows build includes the OCR engine.
 
-```powershell
-flutter pub get
-flutter analyze
-flutter test
-python tools/windows_ocr/setup.py
-flutter run -d windows
-```
+**Using both?** Start with an empty PC app and put both devices on the same
+private network. Open **Synkronointi** on both, [show the QR code on the PC and
+scan it on the phone](docs/lan-sync.md#first-setup-and-everyday-use). The first
+import starts automatically. No backup restore is needed.
 
-The OCR setup downloads pinned public dependencies; repeat it after `flutter clean`.
-For Android, select a device from `flutter devices`. See [testing](docs/testing.md)
-for package checks and native tests that preserve application data.
+**Updating?** Make an [encrypted backup](docs/backup-recovery.md) first. Install the
+new APK without uninstalling the old app. On Windows, close the app and extract
+the new ZIP into a fresh folder. Update both devices before syncing.
 
-Keep original receipts in ignored `localreceipts/`; commit only synthetic or
-explicitly anonymized fixtures. Keep commits focused with concise one-line messages.
-
-## License
-
-[MIT](LICENSE). Third-party components retain their own licenses and terms; see
-[dependency notices](docs/dependency-licenses.md).
+[Documentation](docs/README.md) · [Build from source](docs/windows-development.md) ·
+[MIT license](LICENSE) · [Third-party notices](docs/dependency-licenses.md)

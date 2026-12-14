@@ -4,6 +4,8 @@
 
 | Guide | Purpose |
 | --- | --- |
+| [Install or update](../README.md#install) | Download the Android APK or Windows x64 ZIP and run the app |
+| [Connect phone and PC](lan-sync.md#first-setup-and-everyday-use) | Import into an empty PC, pair devices and sync changes |
 | [Plan](plan.md) | Current scope, priorities and outstanding acceptance |
 | [Windows development](windows-development.md) | Toolchain, emulator and everyday build loop |
 | [Testing](testing.md) | Shared checks, native procedures and application-data protection |

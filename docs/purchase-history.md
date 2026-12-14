@@ -4,8 +4,9 @@ Open **Tuotteet ja kuittinimet**, select a branch, and use the chart icon beside
 product. Its name opens the catalog editor instead. **Ostohistoria ja hinnat**
 shows explicitly linked product rows from current, nondeleted reviewed receipts.
 Unresolved receipt conflicts and receipts dependent on conflicted catalog records
-are excluded until resolution. Equal names remain separate identities; aliases
-only suggest links during review and never add historical links.
+are excluded until resolution. Equal names remain separate identities. Exact
+confirmed aliases preselect products on new receipts at the same branch. To include
+older unlinked purchases, [review and apply historical links](product-catalog.md#discover-products-in-history).
 
 [Dashboard product rankings](spending-dashboard.md#product-spending-rankings)
 open the same view with the exact branch/product identity and inclusive dashboard
