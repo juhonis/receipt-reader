@@ -26,9 +26,6 @@ class PurchaseSummaryView extends StatelessWidget {
     final wide = useWideLayout(context);
     final details = <Widget>[
       Text(s.purchaseRangeScope),
-      if (!wide && summary.firstDay != null)
-        Text('${_day(summary.firstDay!)} – ${_day(summary.lastDay!)}'),
-      if (!wide) Text('${s.purchaseTotalRows}: ${summary.totalRows}'),
       Text('${s.purchaseComparableRows}: ${summary.comparableRows}'),
       Text('${s.purchaseReturnRows}: ${summary.returnRows}'),
       Text('${s.purchaseMissingRows}: ${summary.missingQuantityRows}'),
@@ -47,24 +44,21 @@ class PurchaseSummaryView extends StatelessWidget {
           s.purchaseSummaryTitle,
           style: Theme.of(context).textTheme.titleLarge,
         ),
-        if (wide) ...[
-          const SizedBox(height: 12),
-          Text(
-            '${formatCents(summary.effectiveCents)} €',
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
-          Text(s.purchaseNetCaption),
-          if (summary.firstDay != null)
-            Text('${_day(summary.firstDay!)} – ${_day(summary.lastDay!)}'),
-          Text('${s.purchaseTotalRows}: ${summary.totalRows}'),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: Text(s.dashboardMoreDetails),
-            expandedCrossAxisAlignment: CrossAxisAlignment.start,
-            children: [Text(s.purchasePolicy), ...details],
-          ),
-        ] else
-          ...details,
+        const SizedBox(height: 12),
+        Text(
+          '${formatCents(summary.effectiveCents)} €',
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        Text(s.purchaseNetCaption),
+        if (summary.firstDay != null)
+          Text('${_day(summary.firstDay!)} – ${_day(summary.lastDay!)}'),
+        Text('${s.purchaseTotalRows}: ${summary.totalRows}'),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text(s.dashboardMoreDetails),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          children: [Text(s.purchasePolicy), ...details],
+        ),
       ],
     );
     return Column(
@@ -106,7 +100,6 @@ class PurchaseSummaryView extends StatelessWidget {
           Text(s.purchaseNoComparable),
         if (!wide && summary.totalRows > 0)
           ProductSpendingTrendView(summary: summary, onRange: onRange),
-        if (!wide && summary.groups.isNotEmpty) Text(s.purchasePiecePolicy),
         for (final group in summary.groups) _group(context, group),
       ],
     );
@@ -125,7 +118,7 @@ class PurchaseSummaryView extends StatelessWidget {
         Text(
           '${s.purchaseVersion}: ${revision.origin.value} / ${revision.sequence}',
         ),
-      Text('${s.purchaseChartCount}: ${group.count}'),
+      if (wide) Text('${s.purchaseChartCount}: ${group.count}'),
       Text(
         '${s.purchaseRange}: ${group.minimum.euros}–${group.maximum.euros} €/$unit',
       ),
@@ -155,65 +148,59 @@ class PurchaseSummaryView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (wide) ...[
-              Row(
-                children: [
-                  Expanded(child: title),
-                  if (group.productRevision case final revision?)
-                    Text('${s.purchaseVersion}: ${revision.sequence}'),
-                  DashboardInfoButton(
-                    title: s.purchaseUnitPrice,
-                    paragraphs: [
-                      if (group.productRevision != null) s.purchasePiecePolicy,
-                      s.purchaseDayPolicy,
-                      s.purchaseBucketPolicy,
-                      s.purchaseAveragePolicy,
-                    ],
+            Row(
+              children: [
+                Expanded(child: title),
+                if (wide && group.productRevision != null)
+                  Text(
+                    '${s.purchaseVersion}: ${group.productRevision!.sequence}',
                   ),
-                ],
-              ),
-              Wrap(
-                spacing: 48,
-                runSpacing: 8,
-                children: [
-                  metric(
-                    s.purchaseMeanLabel,
-                    '${group.weightedMean.euros} €/$unit',
-                  ),
-                  metric(
-                    s.purchaseRangeLabel,
-                    '${group.minimum.euros}–${group.maximum.euros} €/$unit',
-                  ),
-                  if (group.changeTenthsPercent case final change?)
-                    metric(
-                      s.purchaseChangeLabel,
-                      purchaseChangePercent(change),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text('${s.purchasePriceLegend} · n=${group.count}'),
-            ] else ...[
-              title,
-              ...figures,
+                DashboardInfoButton(
+                  title: s.purchaseUnitPrice,
+                  paragraphs: [
+                    if (group.productRevision != null) s.purchasePiecePolicy,
+                    s.purchaseDayPolicy,
+                    s.purchaseBucketPolicy,
+                    s.purchaseAveragePolicy,
+                  ],
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: wide ? 48 : 16,
+              runSpacing: 8,
+              children: [
+                metric(
+                  s.purchaseMeanLabel,
+                  '${group.weightedMean.euros} €/$unit',
+                ),
+                metric(
+                  s.purchaseRangeLabel,
+                  '${group.minimum.euros}–${group.maximum.euros} €/$unit',
+                ),
+                if (group.changeTenthsPercent case final change?)
+                  metric(s.purchaseChangeLabel, purchaseChangePercent(change)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (!wide) ...[
+              Text('${s.purchaseChartCount}: ${group.count}'),
+              if (group.productRevision case final revision?
+                  when summary.groups.length > 1)
+                Text('${s.purchaseVersion}: ${revision.sequence}'),
             ],
+            Text(
+              wide
+                  ? '${s.purchasePriceLegend} · n=${group.count}'
+                  : s.purchasePriceLegend,
+            ),
             if (group.firstPurchaseDay.day == group.lastPurchaseDay.day)
               Text(s.purchaseDayComparisonMissing)
             else if (group.changeTenthsPercent == null)
-              Text(s.purchaseZeroBaseline)
-            else if (!wide)
-              Text(
-                '${s.purchaseDayChange}: ${purchaseChangePercent(group.changeTenthsPercent!)}',
-                key: ValueKey(
-                  'purchase-change-$unit-${group.productRevision?.origin.value}-${group.productRevision?.sequence}',
-                ),
-              ),
-            if (!wide) Text(s.purchaseDayPolicy),
+              Text(s.purchaseZeroBaseline),
             if (group.receiptDiscountRows > 0) Text(s.purchaseReceiptDiscount),
             if (group.adjustmentRows > 0) Text(s.purchaseAdjustment),
             if (group.count == 1) Text(s.purchaseChartSingle),
-            if (!wide) Text(s.purchaseBucketPolicy),
-            if (!wide) Text(s.purchaseAveragePolicy),
             ExcludeSemantics(
               child: SizedBox(
                 height: 120,
@@ -236,7 +223,7 @@ class PurchaseSummaryView extends StatelessWidget {
               title: Text(s.purchaseBucketDetails),
               expandedCrossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (wide) ...figures,
+                ...figures,
                 for (final bucket in group.buckets)
                   Padding(
                     padding: const EdgeInsets.all(8),

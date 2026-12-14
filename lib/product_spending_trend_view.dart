@@ -31,21 +31,16 @@ class ProductSpendingTrendView extends StatelessWidget {
       key: const Key('purchase-spending-trend'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (wide)
-          Row(
-            children: [
-              Expanded(child: title),
-              DashboardInfoButton(
-                title: s.purchaseSpendingTrend,
-                paragraphs: [s.purchaseSpendingPolicy],
-              ),
-            ],
-          )
-        else ...[
-          const SizedBox(height: 16),
-          title,
-          Text(s.purchaseSpendingPolicy),
-        ],
+        if (!wide) const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(child: title),
+            DashboardInfoButton(
+              title: s.purchaseSpendingTrend,
+              paragraphs: [s.purchaseSpendingPolicy],
+            ),
+          ],
+        ),
         ExcludeSemantics(
           child: SizedBox(
             height: wide ? 108 : 140,

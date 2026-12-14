@@ -132,7 +132,6 @@ class _PurchaseHistoryPageState extends State<PurchaseHistoryPage> {
                           : '${s.purchaseCurrentProduct}: ${productLabel(widget.product)}',
                     ),
                     const SizedBox(height: 12),
-                    if (!wide) Text(s.purchasePolicy),
                     Text(
                       _range.isEmpty
                           ? s.purchaseAllDates
@@ -295,7 +294,6 @@ class _PurchaseHistoryPageState extends State<PurchaseHistoryPage> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               Text(row.name),
-              ...details,
               Text(
                 '${s.purchaseEffective}: ${formatCents(p.effectiveCents)} €',
               ),
@@ -323,18 +321,14 @@ class _PurchaseHistoryPageState extends State<PurchaseHistoryPage> {
             if (p.receiptDiscountCents != BigInt.zero)
               Text(s.purchaseReceiptDiscount),
             if (p.hasReceiptAdjustment) Text(s.purchaseAdjustment),
-            if (wide)
-              ExpansionTile(
-                key: PageStorageKey('purchase-details-${row.id.value}'),
-                tilePadding: EdgeInsets.zero,
-                title: Text(s.purchaseRowDetails),
-                expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                children: [...details, version],
-              )
-            else ...[
-              version,
-              open,
-            ],
+            ExpansionTile(
+              key: PageStorageKey('purchase-details-${row.id.value}'),
+              tilePadding: EdgeInsets.zero,
+              title: Text(s.purchaseRowDetails),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              children: [...details, version],
+            ),
+            if (!wide) open,
           ],
         ),
       ),

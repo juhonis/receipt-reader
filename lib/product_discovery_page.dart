@@ -6,6 +6,7 @@ import 'catalog_editor.dart';
 import 'catalog_service.dart';
 import 'historical_links_page.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'dashboard_help.dart';
 import 'wide_layout.dart';
 import 'local_store.dart';
 import 'product_discovery.dart';
@@ -168,7 +169,16 @@ class _ProductDiscoveryPageState extends State<ProductDiscoveryPage> {
     final labels = AppLocalizations.of(context)!;
     final wide = useWideLayout(context);
     return Scaffold(
-      appBar: AppBar(title: Text(labels.discoveryTitle)),
+      appBar: AppBar(
+        title: Text(labels.discoveryTitle),
+        actions: [
+          if (!wide)
+            DashboardInfoButton(
+              title: labels.discoveryTitle,
+              paragraphs: [labels.discoveryIntro],
+            ),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -204,7 +214,7 @@ class _ProductDiscoveryPageState extends State<ProductDiscoveryPage> {
                             widget.branch.name,
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
-                          Text(labels.discoveryIntro),
+                          if (wide) Text(labels.discoveryIntro),
                           TextSearchField(
                             fieldKey: 'discovery-search',
                             value: _query,

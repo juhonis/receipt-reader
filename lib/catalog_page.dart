@@ -10,6 +10,7 @@ import 'catalog_editor.dart';
 import 'product_picker.dart';
 import 'product_discovery_page.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'dashboard_help.dart';
 import 'wide_layout.dart';
 import 'text_search_field.dart';
 
@@ -75,8 +76,7 @@ class _CatalogPageState extends State<CatalogPage> {
     final s = AppLocalizations.of(context)!;
     final wide = useWideLayout(context);
     final controls = <Widget>[
-      Text(s.catalogNotice),
-      const SizedBox(height: 16),
+      if (wide) ...[Text(s.catalogNotice), const SizedBox(height: 16)],
       FutureBuilder(
         future: _branches,
         builder: (context, result) {
@@ -323,7 +323,16 @@ class _CatalogPageState extends State<CatalogPage> {
         ),
     ];
     return Scaffold(
-      appBar: AppBar(title: Text(s.catalogTitle)),
+      appBar: AppBar(
+        title: Text(s.catalogTitle),
+        actions: [
+          if (!wide)
+            DashboardInfoButton(
+              title: s.catalogTitle,
+              paragraphs: [s.catalogNotice],
+            ),
+        ],
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: wide ? 1200 : 760),

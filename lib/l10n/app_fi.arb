@@ -709,7 +709,6 @@
   "purchaseAveragePolicy": "Keskihinta = vertailukelpoisten ostojen rivisummat rivialennusten jälkeen / tarkistetut ostomäärät. Ympyrä näyttää jakson keskihinnan. Palautukset ja puutteelliset määrät eivät kuulu hintavertailuun. Tyhjiä jaksoja ei yhdistetä.",
   "purchaseFirstDay": "Ensimmäisen ostopäivän keskihinta",
   "purchaseLastDay": "Viimeisen ostopäivän keskihinta",
-  "purchaseDayChange": "Muutos ensimmäisestä viimeiseen ostopäivään",
   "purchaseDayComparisonMissing": "Hinnan muutoksen arviointiin tarvitaan vertailukelpoisia ostoja vähintään kahdelta päivältä.",
   "purchaseZeroBaseline": "Ensimmäisen päivän keskihinta on nolla; prosenttimuutosta ei lasketa.",
   "purchaseDayPolicy": "Päivän keskihinta käyttää kaikkia päivän vertailukelpoisia ostoja ostomäärillä painottaen. Vertailu koskee vain tätä tuotetta, toimipistettä ja samaa vertailuryhmää.",

@@ -212,10 +212,19 @@ void main() {
       await store.seed(product, discount: 0, date: '16.11.2026');
       await openPurchases(t, store, product);
       expect(find.text('Vertailukelpoisia havaintoja: 2'), findsOneWidget);
+      final periods = find.text('Jaksojen tarkat hinnat ja havaintomäärät');
+      await reveal(t, periods);
+      await t.tap(periods);
+      await t.pumpAndSettle();
       expect(
         find.text('Aikavälin alin ja ylin vertailuhinta: 1,5000–2,0000 €/kpl'),
         findsOneWidget,
       );
+      final rowDetails = find.text('Rivin tiedot');
+      await reveal(t, rowDetails);
+      expect(find.text('Kuitin rivisumma: 4,00 €'), findsNothing);
+      await t.tap(rowDetails.first);
+      await t.pumpAndSettle();
       await reveal(t, find.text('Kuitin rivisumma: 4,00 €'));
       expect(
         find.text('Riviin liitetyt pantit (ei hinnassa): 0,40 €').first,
@@ -377,6 +386,10 @@ void main() {
       await store.seed(product, discount: -400);
       await openPurchases(t, store, product);
       expect(find.text('Ostorivejä yhteensä: 5'), findsOneWidget);
+      final coverage = find.text('Kattavuus ja laskentatapa');
+      await reveal(t, coverage);
+      await t.tap(coverage);
+      await t.pumpAndSettle();
       expect(find.text('Hintavertailuun sisältyvät rivit: 2'), findsOneWidget);
       expect(find.text('Palautukset (ei hintavertailussa): 1'), findsOneWidget);
       expect(

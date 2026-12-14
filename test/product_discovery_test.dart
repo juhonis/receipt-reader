@@ -50,6 +50,30 @@ Future<DiscoveryStore> prepare(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('phone catalog and suggestions explain matching on demand', (
+    tester,
+  ) async {
+    await prepare(tester);
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpAndSettle();
+    Future<void> checkHelp(String title, String excerpt) async {
+      expect(find.textContaining(excerpt), findsNothing);
+      await tester.tap(find.byTooltip(title));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(excerpt), findsOneWidget);
+      await tester.tap(find.text('Sulje'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(excerpt), findsNothing);
+    }
+
+    await checkHelp('Tuotteet ja kuittinimet', 'Vahvistettu kuittinimi');
+    await tap(tester, 'catalog-discovery');
+    await checkHelp('Tuote-ehdotukset', 'Summat sisältävät tuotealennukset');
+  });
+
   testWidgets(
     'a corrected linked name can be confirmed for later receipts and reviewed against history',
     (tester) async {

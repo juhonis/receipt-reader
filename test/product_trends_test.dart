@@ -37,6 +37,8 @@ void main() {
         date: '17.11.2026',
       );
       await openPurchases(t, store, p);
+      expect(find.text('+33,3 %'), findsOneWidget);
+      await tap(t, find.text('Jaksojen tarkat hinnat ja havaintomäärät'));
       await reveal(
         t,
         find.text('Ostomäärällä painotettu keskihinta: 1,8000 €/kpl'),
@@ -51,10 +53,6 @@ void main() {
         find.text(
           'Viimeisen ostopäivän keskihinta: 17.11.2026: 2,0000 €/kpl (n=1)',
         ),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Muutos ensimmäisestä viimeiseen ostopäivään: +33,3 %'),
         findsOneWidget,
       );
       expect(t.takeException(), isNull);
@@ -166,10 +164,7 @@ void main() {
         t,
         find.textContaining('Hinnan muutoksen arviointiin tarvitaan'),
       );
-      expect(
-        find.textContaining('Muutos ensimmäisestä viimeiseen ostopäivään:'),
-        findsNothing,
-      );
+      expect(find.text('Ensimmäisestä viimeiseen ostopäivään'), findsNothing);
       await store.seed(p, discount: 0, date: '17.11.2026');
       await tapKey(t, 'purchases-refresh');
       await reveal(
@@ -178,10 +173,7 @@ void main() {
           'Ensimmäisen päivän keskihinta on nolla; prosenttimuutosta ei lasketa.',
         ),
       );
-      expect(
-        find.textContaining('Muutos ensimmäisestä viimeiseen ostopäivään:'),
-        findsNothing,
-      );
+      expect(find.text('Ensimmäisestä viimeiseen ostopäivään'), findsNothing);
       expect(t.takeException(), isNull);
     },
   );
@@ -213,10 +205,7 @@ void main() {
     );
     await tap(t, find.byKey(const Key('purchases-next')));
     expect(store.offsets.last, 30);
-    await reveal(
-      t,
-      find.text('Ostomäärällä painotettu keskihinta: 1,5238 €/kpl'),
-    );
+    await reveal(t, find.text('1,5238 €/kpl'));
     expect(
       t
           .widget<PurchaseSummaryView>(find.byType(PurchaseSummaryView))
@@ -241,10 +230,7 @@ void main() {
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
     await t.pumpAndSettle();
     await tap(t, find.byKey(const Key('purchase-spending-details')));
-    await reveal(
-      t,
-      find.text('Ostomäärällä painotettu keskihinta: 1,7500 €/kpl'),
-    );
+    await reveal(t, find.text('1,7500 €/kpl'));
     await tap(t, find.text('Jaksojen tarkat hinnat ja havaintomäärät'));
     expect(
       find.text('Ostomäärällä painotettu keskihinta: 1,5000 €/kpl'),
