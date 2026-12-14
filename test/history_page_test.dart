@@ -93,6 +93,35 @@ void historyTop(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('wide history selects a receipt inline and adapts on resize', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 850);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final store = FakeStore();
+    final first = syntheticReceipt(store, amount: BigInt.from(899));
+    final second = syntheticReceipt(store, date: '15.11.2026');
+    store.documents.addAll([first, second]);
+    await openHistory(tester, store);
+    final detail = find.byType(ReceiptDetailPage);
+    expect(tester.widget<ReceiptDetailPage>(detail).receipt, first);
+    final tile = find.byKey(
+      ValueKey('history-${second.document.snapshot.id.value}'),
+    );
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ReceiptDetailPage>(detail).receipt, second);
+    expect(tester.getRect(tile).right, lessThan(tester.getRect(detail).left));
+    tester.view.physicalSize = const Size(600, 850);
+    await tester.pumpAndSettle();
+    expect(detail, findsNothing);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ReceiptDetailPage>(detail).receipt, second);
+  });
+
   test('date-only display preserves precision and printed local time', () {
     expect(
       receiptDateText(StoredReceiptDate.parse('16.11.2026')),

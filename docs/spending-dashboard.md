@@ -16,6 +16,12 @@ or open the calendar. The filter button opens branch selection. Remove a
 branch with the chip below the controls. Pull down to refresh. Larger screens
 keep the inline controls and refresh button.
 
+At 1,000 logical pixels or wider with standard text sizing, the net spending
+summary and changes sit beside the breakdown. A compact panel shows receipt
+days, the largest receipt, the median when available and recorded discounts
+already included in spending. The timeline still spans the full
+content width. Narrower windows and large text stack the sections vertically.
+
 Select **Viikko**, **Kuukausi**, **Vuosi** or **Oma aikaväli**, and one branch or
 all branches. Weeks run Monday–Sunday; months/years use the Helsinki calendar,
 independent of the computer's timezone. The default is the current month. Arrows

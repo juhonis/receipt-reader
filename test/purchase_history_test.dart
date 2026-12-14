@@ -175,6 +175,35 @@ Future<void> reveal(WidgetTester t, Finder finder) async {
 
 void main() {
   testWidgets(
+    'wide history keeps calculation help and raw amounts accessible',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1160, 980);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final store = PurchaseStore();
+      final product = store.seedProduct();
+      await store.seed(product);
+      await openPurchases(tester, store, product);
+      expect(find.text('Painotettu keskihinta'), findsOneWidget);
+      final policy = find.textContaining('Päivän keskihinta käyttää');
+      expect(policy, findsNothing);
+      await tester.tap(find.byTooltip('Laskettu hinta rivialennusten jälkeen'));
+      await tester.pumpAndSettle();
+      expect(policy, findsOneWidget);
+      await tester.tap(find.text('Sulje'));
+      await tester.pumpAndSettle();
+      final details = find.text('Rivin tiedot');
+      await reveal(tester, details);
+      final raw = find.text('Kuitin rivisumma: 4,00 €');
+      expect(raw, findsNothing);
+      await tester.tap(details);
+      await tester.pumpAndSettle();
+      expect(raw, findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'history shows exact prices and separate deposits and opens the saved receipt',
     (t) async {
       final store = PurchaseStore();

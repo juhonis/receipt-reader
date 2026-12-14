@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:receipt_domain/receipt_domain.dart';
 import 'package:receipt_parser/receipt_parser.dart' show formatCents;
 
+import 'dashboard_help.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'wide_layout.dart';
 import 'receipt_format.dart';
 
 /// Full-range signed product subtotals; independent of quantity/price coverage.
@@ -20,19 +22,33 @@ class ProductSpendingTrendView extends StatelessWidget {
     final buckets = summary.spendingBuckets;
     if (buckets.isEmpty) return const SizedBox();
     String day(int value) => receiptDateText(purchaseCalendarDate(value));
+    final wide = useWideLayout(context);
+    final title = Text(
+      s.purchaseSpendingTrend,
+      style: Theme.of(context).textTheme.titleLarge,
+    );
     return Column(
       key: const Key('purchase-spending-trend'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 16),
-        Text(
-          s.purchaseSpendingTrend,
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        Text(s.purchaseSpendingPolicy),
+        if (wide)
+          Row(
+            children: [
+              Expanded(child: title),
+              DashboardInfoButton(
+                title: s.purchaseSpendingTrend,
+                paragraphs: [s.purchaseSpendingPolicy],
+              ),
+            ],
+          )
+        else ...[
+          const SizedBox(height: 16),
+          title,
+          Text(s.purchaseSpendingPolicy),
+        ],
         ExcludeSemantics(
           child: SizedBox(
-            height: 140,
+            height: wide ? 108 : 140,
             child: CustomPaint(
               key: const Key('purchase-spending-chart'),
               painter: _SpendingPainter(
@@ -85,7 +101,20 @@ class _SpendingPainter extends CustomPainter {
     for (final b in buckets) {
       if (b.effectiveCents.abs() > maximum) maximum = b.effectiveCents.abs();
     }
-    final baseline = size.height / 2;
+    final hasReturns = buckets.any(
+      (bucket) => bucket.effectiveCents.isNegative,
+    );
+    final hasPurchases = buckets.any(
+      (bucket) => bucket.effectiveCents > BigInt.zero,
+    );
+    final baseline = hasReturns == hasPurchases
+        ? size.height / 2
+        : hasReturns
+        ? 6.0
+        : size.height - 6;
+    final extent = hasReturns == hasPurchases
+        ? size.height / 2 - 6
+        : size.height - 12;
     canvas.drawLine(
       Offset(0, baseline),
       Offset(size.width, baseline),
@@ -100,7 +129,7 @@ class _SpendingPainter extends CustomPainter {
           : (b.effectiveCents.abs() * BigInt.from(1000000) ~/ maximum)
                     .toDouble() /
                 1000000;
-      final height = (baseline - 6) * scaled;
+      final height = extent * scaled;
       final x = (i + .5) * step;
       final paint = Paint()
         ..color = b.effectiveCents.isNegative ? negative : positive;

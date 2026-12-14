@@ -254,12 +254,14 @@ class _ProductPickerState extends State<_ProductPicker> {
 class ProductLinkLabel extends StatefulWidget {
   const ProductLinkLabel({
     super.key,
+    this.compact = false,
     required this.service,
     required this.link,
     this.editable = false,
   });
   final CatalogService service;
   final ReceiptProductLink link;
+  final bool compact;
   final bool editable;
   @override
   State<ProductLinkLabel> createState() => _ProductLinkLabelState();
@@ -328,7 +330,15 @@ class _ProductLinkLabelState extends State<ProductLinkLabel> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${s.productSelected}: ${productLabel(product)}'),
+            if (widget.compact)
+              Tooltip(
+                message: productLabel(product),
+                child: Text(
+                  '${s.productSelected}: ${product.document.product.canonicalName}',
+                ),
+              )
+            else
+              Text('${s.productSelected}: ${productLabel(product)}'),
             Text(
               '${s.productCategory}: ${product.document.product.category ?? s.categoryUncategorized}',
             ),

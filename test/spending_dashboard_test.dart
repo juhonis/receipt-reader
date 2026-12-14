@@ -100,6 +100,32 @@ Future<void> tapKey(WidgetTester t, String key) async {
 
 void main() {
   testWidgets(
+    'wide dashboard pairs the overview and breakdown above the timeline',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1160, 980);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final store = DashboardStore();
+      await store.seed('16.11.2026', 599);
+      await openDashboard(tester, store);
+      final summary = tester.getRect(
+        find.byKey(const Key('dashboard-summary')),
+      );
+      final breakdown = tester.getRect(
+        find.byKey(const Key('dashboard-breakdown')),
+      );
+      expect(summary.right, lessThan(breakdown.left));
+      expect(find.text('Suurin kuitti'), findsOneWidget);
+      expect(find.text('Kirjatut alennukset yhteensä'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(const Key('dashboard-chart-trend'))).dy,
+        greaterThan(breakdown.bottom),
+      );
+    },
+  );
+
+  testWidgets(
     'monthly totals, exact average, fair comparison and receipt drill-down',
     (t) async {
       final store = DashboardStore();

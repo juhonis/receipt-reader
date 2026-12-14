@@ -4,6 +4,7 @@ import 'package:receipt_parser/receipt_parser.dart';
 import 'package:receipt_storage/receipt_storage.dart';
 
 import 'l10n/generated/app_localizations.dart';
+import 'wide_layout.dart';
 import 'local_store.dart';
 import 'conflict_notice.dart';
 import 'catalog_service.dart';
@@ -41,6 +42,7 @@ class _HistoryPageState extends State<HistoryPage> {
   HistoryFilterSelection? _selection;
   int _generation = 0;
   int _searchReset = 0;
+  DurableId? _selectedId;
 
   @override
   void initState() {
@@ -83,6 +85,7 @@ class _HistoryPageState extends State<HistoryPage> {
 
   void _search(String query) {
     final filter = (_selection?.filter ?? HistoryFilter()).withQuery(query);
+    _selectedId = null;
     _selection = filter.isEmpty
         ? null
         : HistoryFilterSelection(filter, _selection?.branchName);
@@ -96,6 +99,7 @@ class _HistoryPageState extends State<HistoryPage> {
           HistoryFilterDialog(store: widget.store, selection: _selection),
     );
     if (!mounted || selection == null) return;
+    _selectedId = null;
     _selection = selection.filter.isEmpty ? null : selection;
     await _load(refresh: true);
   }
@@ -123,6 +127,130 @@ class _HistoryPageState extends State<HistoryPage> {
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
     final filterSummary = _selection == null ? '' : _filterSummary(s);
+    final wide = useWideLayout(context);
+    final selected =
+        _receipts
+            .where((entry) => entry.document.snapshot.id == _selectedId)
+            .firstOrNull ??
+        _receipts.firstOrNull;
+    final listing = ListView(
+      primary: wide ? false : null,
+      padding: const EdgeInsets.all(20),
+      children: [
+        ConflictNotice(
+          store: widget.store,
+          refreshToken: _generation,
+          onChanged: () => _load(refresh: true),
+        ),
+        Text(s.historyNotice),
+        TextSearchField(
+          key: ValueKey(_searchReset),
+          fieldKey: 'history-search',
+          value: _selection?.filter.query ?? '',
+          label: s.receiptSearch,
+          hint: s.receiptSearchHint,
+          onChanged: _search,
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            TextButton.icon(
+              key: const Key('history-filters'),
+              onPressed: _loading ? null : _filters,
+              icon: const Icon(Icons.filter_list),
+              label: Text(s.historyFilters),
+            ),
+            if (_selection != null)
+              TextButton(
+                key: const Key('history-reset'),
+                onPressed: _loading
+                    ? null
+                    : () {
+                        _selectedId = null;
+                        _selection = null;
+                        _searchReset++;
+                        _load(refresh: true);
+                      },
+                child: Text(s.historyResetFilters),
+              ),
+          ],
+        ),
+        if (filterSummary.isNotEmpty)
+          Text(filterSummary, key: const Key('history-filter-summary')),
+        if (_selection?.filter.category != null) Text(s.categoryHistoryNotice),
+        if (!_loading && !_failed && _receipts.isEmpty)
+          Text(_selection == null ? s.historyEmpty : s.historyNoMatches),
+        for (final receipt in _receipts)
+          ListTile(
+            key: ValueKey('history-${receipt.document.snapshot.id.value}'),
+            selected: wide && selected == receipt,
+            selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            title: wide
+                ? Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 10,
+                    children: [
+                      Text(receipt.document.snapshot.branch.name),
+                      Text(
+                        '${formatCents(receipt.document.snapshot.totalCents)} €',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ],
+                  )
+                : Text(receipt.document.snapshot.branch.name),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(receiptDateText(receipt.document.snapshot.date)),
+                if (!wide)
+                  Text(
+                    '${formatCents(receipt.document.snapshot.totalCents)} €',
+                  ),
+                if ((_selection?.filter.query.trim() ?? '').isNotEmpty)
+                  Text(
+                    receipt.document.snapshot.items
+                        .map((item) => receiptItemName(item.name))
+                        .take(3)
+                        .join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+            onTap: () async {
+              if (wide) {
+                setState(() => _selectedId = receipt.document.snapshot.id);
+                return;
+              }
+              await Navigator.push<bool>(
+                context,
+                MaterialPageRoute<bool>(
+                  builder: (_) => ReceiptDetailPage(
+                    receipt: receipt,
+                    store: widget.store,
+                    imagePicker: widget.imagePicker,
+                    cameraCapture: widget.cameraCapture,
+                  ),
+                ),
+              );
+              if (mounted) {
+                await _load(refresh: true);
+              }
+            },
+          ),
+        if (_loading) const LinearProgressIndicator(),
+        if (_failed) Text(s.historyFailed),
+        if (!_loading && (_more || _failed))
+          TextButton(
+            key: const Key('history-more'),
+            onPressed: _load,
+            child: Text(_failed ? s.retryAction : s.moreHistory),
+          ),
+      ],
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(s.historyTitle),
@@ -138,106 +266,28 @@ class _HistoryPageState extends State<HistoryPage> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                ConflictNotice(
-                  store: widget.store,
-                  refreshToken: _generation,
-                  onChanged: () => _load(refresh: true),
-                ),
-                Text(s.historyNotice),
-                TextSearchField(
-                  key: ValueKey(_searchReset),
-                  fieldKey: 'history-search',
-                  value: _selection?.filter.query ?? '',
-                  label: s.receiptSearch,
-                  hint: s.receiptSearchHint,
-                  onChanged: _search,
-                ),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    TextButton.icon(
-                      key: const Key('history-filters'),
-                      onPressed: _loading ? null : _filters,
-                      icon: const Icon(Icons.filter_list),
-                      label: Text(s.historyFilters),
-                    ),
-                    if (_selection != null)
-                      TextButton(
-                        key: const Key('history-reset'),
-                        onPressed: _loading
-                            ? null
-                            : () {
-                                _selection = null;
-                                _searchReset++;
-                                _load(refresh: true);
-                              },
-                        child: Text(s.historyResetFilters),
+            constraints: BoxConstraints(maxWidth: wide ? 1340 : 720),
+            child: !wide
+                ? listing
+                : Row(
+                    children: [
+                      Expanded(flex: 4, child: listing),
+                      const VerticalDivider(width: 1),
+                      Expanded(
+                        flex: 6,
+                        child: selected == null
+                            ? const SizedBox.shrink()
+                            : ReceiptDetailPage(
+                                key: ObjectKey(selected),
+                                receipt: selected,
+                                store: widget.store,
+                                imagePicker: widget.imagePicker,
+                                cameraCapture: widget.cameraCapture,
+                                onChanged: () => _load(refresh: true),
+                              ),
                       ),
-                  ],
-                ),
-                if (filterSummary.isNotEmpty)
-                  Text(filterSummary, key: const Key('history-filter-summary')),
-                if (_selection?.filter.category != null)
-                  Text(s.categoryHistoryNotice),
-                if (!_loading && !_failed && _receipts.isEmpty)
-                  Text(
-                    _selection == null ? s.historyEmpty : s.historyNoMatches,
+                    ],
                   ),
-                for (final receipt in _receipts)
-                  ListTile(
-                    key: ValueKey(
-                      'history-${receipt.document.snapshot.id.value}',
-                    ),
-                    title: Text(receipt.document.snapshot.branch.name),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(receiptDateText(receipt.document.snapshot.date)),
-                        Text(
-                          '${formatCents(receipt.document.snapshot.totalCents)} €',
-                        ),
-                        if ((_selection?.filter.query.trim() ?? '').isNotEmpty)
-                          Text(
-                            receipt.document.snapshot.items
-                                .map((item) => receiptItemName(item.name))
-                                .take(3)
-                                .join(' · '),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                      ],
-                    ),
-                    onTap: () async {
-                      await Navigator.push<bool>(
-                        context,
-                        MaterialPageRoute<bool>(
-                          builder: (_) => ReceiptDetailPage(
-                            receipt: receipt,
-                            store: widget.store,
-                            imagePicker: widget.imagePicker,
-                            cameraCapture: widget.cameraCapture,
-                          ),
-                        ),
-                      );
-                      if (mounted) {
-                        await _load(refresh: true);
-                      }
-                    },
-                  ),
-                if (_loading) const LinearProgressIndicator(),
-                if (_failed) Text(s.historyFailed),
-                if (!_loading && (_more || _failed))
-                  TextButton(
-                    key: const Key('history-more'),
-                    onPressed: _load,
-                    child: Text(_failed ? s.retryAction : s.moreHistory),
-                  ),
-              ],
-            ),
           ),
         ),
       ),
@@ -249,11 +299,13 @@ class ReceiptDetailPage extends StatefulWidget {
   const ReceiptDetailPage({
     super.key,
     required this.receipt,
+    this.onChanged,
     required this.store,
     this.imagePicker = pickReceiptImage,
     this.cameraCapture = captureReceiptImage,
   });
   final StoredReceipt receipt;
+  final VoidCallback? onChanged;
   final LocalStore store;
   final Future<ReceiptEvidence?> Function() imagePicker;
   final Future<ReceiptEvidence?> Function() cameraCapture;
@@ -266,6 +318,14 @@ class _ReceiptDetailPageState extends State<ReceiptDetailPage> {
   late StoredReceipt receipt = widget.receipt;
   LocalStore get store => widget.store;
   int _catalogGeneration = 0;
+
+  void _finish() {
+    if (widget.onChanged case final refresh?) {
+      refresh();
+    } else {
+      Navigator.pop(context, true);
+    }
+  }
 
   Future<void> _edit(ReceiptItemSnapshot item) async {
     StoredReceipt? saved;
@@ -298,8 +358,8 @@ class _ReceiptDetailPageState extends State<ReceiptDetailPage> {
             builder: (_) => Dialog(child: SizedBox(width: 520, child: editor)),
           );
     if (!mounted) return;
-    if (changed == true && saved == null) {
-      Navigator.pop(context, true);
+    if (changed == true && (saved == null || widget.onChanged != null)) {
+      _finish();
       return;
     }
     setState(() {
@@ -329,7 +389,7 @@ class _ReceiptDetailPageState extends State<ReceiptDetailPage> {
                     ),
             ),
           );
-    if (mounted && changed == true) Navigator.pop(context, true);
+    if (mounted && changed == true) _finish();
   }
 
   @override
@@ -348,6 +408,7 @@ class _ReceiptDetailPageState extends State<ReceiptDetailPage> {
     }
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: widget.onChanged == null,
         title: Text(labels.savedReceiptTitle),
         actions: [
           PopupMenuButton<String>(
@@ -378,6 +439,7 @@ class _ReceiptDetailPageState extends State<ReceiptDetailPage> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView.builder(
+              primary: widget.onChanged == null ? null : false,
               padding: const EdgeInsets.all(12),
               itemCount: roots.length + 1,
               itemBuilder: (context, position) {
@@ -426,7 +488,7 @@ class _ReceiptDetailPageState extends State<ReceiptDetailPage> {
                               ),
                             );
                             if (context.mounted && changed == true) {
-                              Navigator.pop(context, true);
+                              _finish();
                             }
                           },
                           icon: const Icon(Icons.link),
@@ -531,6 +593,7 @@ class _ReceiptDetailPageState extends State<ReceiptDetailPage> {
           else
             ProductLinkLabel(
               key: ValueKey('$index:$_catalogGeneration'),
+              compact: useWideLayout(context),
               service: store as CatalogService,
               link: item.product!,
             ),

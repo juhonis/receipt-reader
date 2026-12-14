@@ -6,6 +6,7 @@ import 'catalog_editor.dart';
 import 'catalog_service.dart';
 import 'historical_links_page.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'wide_layout.dart';
 import 'local_store.dart';
 import 'product_discovery.dart';
 import 'text_search_field.dart';
@@ -165,12 +166,13 @@ class _ProductDiscoveryPageState extends State<ProductDiscoveryPage> {
   @override
   Widget build(BuildContext context) {
     final labels = AppLocalizations.of(context)!;
+    final wide = useWideLayout(context);
     return Scaffold(
       appBar: AppBar(title: Text(labels.discoveryTitle)),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
+            constraints: BoxConstraints(maxWidth: wide ? 1040 : 760),
             child: FutureBuilder(
               future: _groups,
               builder: (context, result) {
@@ -233,10 +235,35 @@ class _ProductDiscoveryPageState extends State<ProductDiscoveryPage> {
                     return Card(
                       child: ListTile(
                         key: ValueKey('discovery-${group.digest}'),
-                        title: Text(group.name),
-                        subtitle: Text(
-                          '${purchaseCounts(labels, group.purchases)}\n${formatCents(group.total)} €',
-                        ),
+                        title: wide
+                            ? Row(
+                                children: [
+                                  Expanded(flex: 3, child: Text(group.name)),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    flex: 2,
+                                    child: Text(
+                                      purchaseCounts(labels, group.purchases),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    '${formatCents(group.total)} €',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                  ),
+                                ],
+                              )
+                            : Text(group.name),
+                        subtitle: wide
+                            ? null
+                            : Text(
+                                '${purchaseCounts(labels, group.purchases)}\n${formatCents(group.total)} €',
+                              ),
                         onTap: _busy ? null : () => _act(group),
                         trailing: IconButton(
                           tooltip: _hidden

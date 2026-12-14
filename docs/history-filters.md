@@ -1,5 +1,10 @@
 # Receipt history filters
 
+In a wide window, select a receipt on the left to inspect or edit it on the
+right. The two panes scroll independently. The first result opens automatically;
+filtering or searching resets the selection. Narrow windows and large text use
+the separate detail page instead.
+
 ## Text search
 
 **Hae kuitteja** searches saved branch names and receipt row names, including

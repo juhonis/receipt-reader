@@ -75,6 +75,56 @@ class SpendingChanges extends StatelessWidget {
   }
 }
 
+class ShoppingHighlights extends StatelessWidget {
+  const ShoppingHighlights({super.key, required this.data});
+  final SpendingDashboard data;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    final stats = data.shopping;
+    if (stats.days == 0) return const SizedBox.shrink();
+    Widget metric(String label, String value) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label),
+          Text(value, style: Theme.of(context).textTheme.titleLarge),
+        ],
+      ),
+    );
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                metric(strings.dashboardShoppingDays, '${stats.days}'),
+                if (stats.largest case final largest?)
+                  metric(strings.dashboardLargest, _money(largest)),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (stats.median case final median?)
+                  metric(strings.dashboardMedian, _money(median)),
+                metric(
+                  strings.dashboardDiscountTotal,
+                  _money(stats.itemDiscounts + stats.receiptDiscounts),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class ShoppingDetails extends StatelessWidget {
   const ShoppingDetails({
     super.key,

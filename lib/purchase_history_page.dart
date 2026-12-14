@@ -14,6 +14,7 @@ import 'purchase_range_dialog.dart';
 import 'purchase_summary_view.dart';
 import 'receipt_format.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'wide_layout.dart';
 
 String _unit(QuantityUnit unit) => switch (unit) {
   QuantityUnit.piece => 'kpl',
@@ -92,6 +93,7 @@ class _PurchaseHistoryPageState extends State<PurchaseHistoryPage> {
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
+    final wide = useWideLayout(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(s.purchaseHistory),
@@ -107,7 +109,7 @@ class _PurchaseHistoryPageState extends State<PurchaseHistoryPage> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 800),
+            constraints: BoxConstraints(maxWidth: wide ? 1100 : 800),
             child: FutureBuilder<PurchaseHistoryResult>(
               key: ObjectKey(_items),
               future: _items,
@@ -119,14 +121,18 @@ class _PurchaseHistoryPageState extends State<PurchaseHistoryPage> {
                   padding: const EdgeInsets.all(16),
                   children: [
                     Text(
-                      widget.branchName,
+                      wide
+                          ? widget.product.document.product.canonicalName
+                          : widget.branchName,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     Text(
-                      '${s.purchaseCurrentProduct}: ${productLabel(widget.product)}',
+                      wide
+                          ? widget.branchName
+                          : '${s.purchaseCurrentProduct}: ${productLabel(widget.product)}',
                     ),
                     const SizedBox(height: 12),
-                    Text(s.purchasePolicy),
+                    if (!wide) Text(s.purchasePolicy),
                     Text(
                       _range.isEmpty
                           ? s.purchaseAllDates
@@ -246,6 +252,20 @@ class _PurchaseHistoryPageState extends State<PurchaseHistoryPage> {
     final s = AppLocalizations.of(context)!;
     final p = item.purchase, row = p.row;
     final price = p.effectiveUnitPrice;
+    final wide = useWideLayout(context);
+    final details = <Widget>[
+      if (row.rawName != null) Text(row.rawName!),
+      Text('${s.purchaseRaw}: ${formatCents(row.cents)} €'),
+      Text('${s.purchaseDiscount}: ${formatCents(p.itemDiscountCents)} €'),
+      Text('${s.purchaseDeposit}: ${formatCents(p.depositCents)} €'),
+    ];
+    final version = Text(
+      '${s.purchaseVersion}: ${_revision(row.product!.revision)}',
+    );
+    final open = TextButton(
+      onPressed: () => _open(item),
+      child: Text(s.purchaseOpenReceipt),
+    );
     return Card(
       key: ValueKey('purchase-row-${row.id.value}'),
       child: Padding(
@@ -253,18 +273,33 @@ class _PurchaseHistoryPageState extends State<PurchaseHistoryPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              receiptDateText(p.date),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            Text(row.name),
-            if (row.rawName != null) Text(row.rawName!),
-            Text('${s.purchaseRaw}: ${formatCents(row.cents)} €'),
-            Text(
-              '${s.purchaseDiscount}: ${formatCents(p.itemDiscountCents)} €',
-            ),
-            Text('${s.purchaseDeposit}: ${formatCents(p.depositCents)} €'),
-            Text('${s.purchaseEffective}: ${formatCents(p.effectiveCents)} €'),
+            if (wide)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${receiptDateText(p.date)} · ${row.name}',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  Text(
+                    '${s.purchaseEffective}: ${formatCents(p.effectiveCents)} €',
+                  ),
+                  const SizedBox(width: 16),
+                  open,
+                ],
+              )
+            else ...[
+              Text(
+                receiptDateText(p.date),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              Text(row.name),
+              ...details,
+              Text(
+                '${s.purchaseEffective}: ${formatCents(p.effectiveCents)} €',
+              ),
+            ],
             if (row.quantityValue != null) ...[
               Text(
                 '${s.purchaseQuantity}: ${formatFixed(row.quantityValue!, row.quantityScale!)} ${_unit(row.quantityUnit!)}',
@@ -288,11 +323,18 @@ class _PurchaseHistoryPageState extends State<PurchaseHistoryPage> {
             if (p.receiptDiscountCents != BigInt.zero)
               Text(s.purchaseReceiptDiscount),
             if (p.hasReceiptAdjustment) Text(s.purchaseAdjustment),
-            Text('${s.purchaseVersion}: ${_revision(row.product!.revision)}'),
-            TextButton(
-              onPressed: () => _open(item),
-              child: Text(s.purchaseOpenReceipt),
-            ),
+            if (wide)
+              ExpansionTile(
+                key: PageStorageKey('purchase-details-${row.id.value}'),
+                tilePadding: EdgeInsets.zero,
+                title: Text(s.purchaseRowDetails),
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                children: [...details, version],
+              )
+            else ...[
+              version,
+              open,
+            ],
           ],
         ),
       ),

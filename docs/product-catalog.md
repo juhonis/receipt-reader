@@ -5,6 +5,10 @@ for a selected branch. Existing receipts are never silently matched or rewritten
 Products retain distinct UUIDs even when their names are identical. Branch ownership
 is immutable; catalog deletion and moving products between branches have no API.
 
+Wide windows keep branch and catalog controls on the left while the product list
+scrolls on the right. Hover over a product name for its package and short ID.
+Discovery shows purchase counts and net amounts alongside each receipt name.
+
 ## Identity and matching rules
 
 **Hae tuotteita** searches canonical names and active alias names in the selected

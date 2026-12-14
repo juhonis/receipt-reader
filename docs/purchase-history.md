@@ -8,6 +8,12 @@ are excluded until resolution. Equal names remain separate identities. Exact
 confirmed aliases preselect products on new receipts at the same branch. To include
 older unlinked purchases, [review and apply historical links](product-catalog.md#discover-products-in-history).
 
+In wide windows, the summary sits next to the spending chart. Expand **Kattavuus
+ja laskentatapa** for coverage and excluded counts. Chart info buttons explain
+the calculations. Expand the price periods for exact first and last day values
+and the full revision identifier, or **Rivin tiedot** for the original row,
+discounts, deposits and saved version.
+
 [Dashboard product rankings](spending-dashboard.md#product-spending-rankings)
 open the same view with the exact branch/product identity and inclusive dashboard
 dates. Returning refreshes the originating ranking. History's date controls can

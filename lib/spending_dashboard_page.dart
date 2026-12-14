@@ -9,6 +9,7 @@ import 'package:receipt_storage/receipt_storage.dart';
 import 'history_filter_dialog.dart';
 import 'history_page.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'wide_layout.dart';
 import 'local_store.dart';
 import 'conflict_notice.dart';
 import 'receipt_format.dart';
@@ -484,6 +485,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
+    final wide = useWideLayout(context);
     final content = ListView(
       physics: _phone ? const AlwaysScrollableScrollPhysics() : null,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
@@ -565,7 +567,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
                 ),
               );
             }
-            return Column(
+            final overview = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 DashboardSummaryCard(
@@ -579,22 +581,37 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
                 if (_phone)
                   MobileSpendingChart(data: data, onPeriod: _receipts),
                 SpendingChanges(data: data, onPeriod: _receipts),
-                SpendingBreakdownView(
-                  data: data,
-                  onUnlinked: () => _receipts(period, unlinkedOnly: true),
-                  mode: _breakdown,
-                  onMode: _selectMode,
-                  onProduct:
-                      !_openingProduct && canOpenRankedProduct(widget.store)
-                      ? (product) => _product(product, data)
-                      : null,
-                  onCategory: (category) =>
-                      _receipts(period, category: category),
-                  onBranch: (branch) => _receipts(period, forBranch: branch),
-                  onAllProducts: _openingProduct
-                      ? null
-                      : () => _allProducts(data),
-                ),
+                if (wide) ShoppingHighlights(data: data),
+              ],
+            );
+            final breakdown = SpendingBreakdownView(
+              data: data,
+              onUnlinked: () => _receipts(period, unlinkedOnly: true),
+              mode: _breakdown,
+              onMode: _selectMode,
+              onProduct: !_openingProduct && canOpenRankedProduct(widget.store)
+                  ? (product) => _product(product, data)
+                  : null,
+              onCategory: (category) => _receipts(period, category: category),
+              onBranch: (branch) => _receipts(period, forBranch: branch),
+              onAllProducts: _openingProduct ? null : () => _allProducts(data),
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (wide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 4, child: overview),
+                      const SizedBox(width: 16),
+                      Expanded(flex: 6, child: breakdown),
+                    ],
+                  )
+                else ...[
+                  overview,
+                  breakdown,
+                ],
                 if (_phone && _breakdown == SpendingBreakdownMode.category) ...[
                   ExpansionTile(
                     key: const Key('dashboard-chart-categories'),
@@ -790,7 +807,7 @@ class _SpendingDashboardPageState extends State<SpendingDashboardPage>
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1100),
+            constraints: BoxConstraints(maxWidth: wide ? 1440 : 1100),
             child: !_phone
                 ? content
                 : Column(
