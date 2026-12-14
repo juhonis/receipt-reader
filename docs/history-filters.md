@@ -5,6 +5,8 @@ right. The two panes scroll independently. The first result opens automatically;
 filtering or searching resets the selection. Narrow windows and large text use
 the separate detail page instead.
 
+![Windows receipt history with December results on the left and the selected receipt’s items, prices and product links on the right](screenshots/windows-history.png)
+
 ## Text search
 
 **Hae kuitteja** searches saved branch names and receipt row names, including

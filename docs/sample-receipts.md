@@ -1,18 +1,28 @@
 # Synthetic receipts for exploring the app
 
-## Isolated Windows showcase (recommended for screenshots)
+## Isolated showcase (recommended for screenshots)
 
-From a [configured development checkout](windows-development.md), run:
+The README and guide screenshots use this fictional dataset. From a
+[configured development checkout](windows-development.md), run on Windows:
 
 ```powershell
 flutter run -d windows -t tools/demo_receipts/main.dart
+```
+
+For Android, use a disposable emulator, not your personal phone. The demo has
+the same application ID as the regular build, so installing it can replace the
+installed app. Substitute the emulator ID shown by `flutter devices`:
+
+```powershell
+flutter run -d emulator-5554 -t tools/demo_receipts/main.dart
 ```
 
 This separate entry point opens a new `receipt-showcase-*` directory under the
 system temporary directory on each launch. It never loads your usual workspace or
 offers backup or LAN sync. Edits do not carry over to the next demo. Use invented
 data only: temporary database files can remain after exit. To return to the normal
-app, close the demo and run `flutter run -d windows -t lib/main.dart`.
+app, close the demo and run `flutter run -d windows -t lib/main.dart` on Windows
+or `flutter run -d emulator-5554 -t lib/main.dart` on the emulator.
 
 The dashboard date is fixed at 31 December 2026. A seeded generator creates 120
 fictional receipts across five stores, with 34 shared comparison groups, 170

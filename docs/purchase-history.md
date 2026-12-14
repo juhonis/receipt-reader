@@ -9,11 +9,13 @@ confirmed aliases preselect products on new receipts at the same branch. To incl
 older unlinked purchases, [review and apply historical links](product-catalog.md#discover-products-in-history).
 
 The summary sits above the spending chart on phones and beside it in wide
-windows. Expand **Kattavuus
-ja laskentatapa** for coverage and excluded counts. Chart info buttons explain
+windows. Expand **Kattavuus ja laskentatapa** for coverage and excluded counts.
+Chart info buttons explain
 the calculations. Expand the price periods for exact first and last day values
 and the full revision identifier, or **Rivin tiedot** for the original row,
 discounts, deposits and saved version.
+
+![Windows purchase history for a litre of milk showing spending, the weighted unit price and a 6% increase between the first and last purchase days](screenshots/windows-prices.png)
 
 [Dashboard product rankings](spending-dashboard.md#product-spending-rankings)
 open the same view with the exact branch/product identity and inclusive dashboard

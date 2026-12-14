@@ -12,6 +12,13 @@ no account or cloud service is required.
   compare prices across stores.
 - Sync directly between phone and PC on your local network and keep encrypted backups.
 
+[Install on Android or Windows](#install) · [Explore the sample data](docs/sample-receipts.md)
+
+<p align="center">
+  <a href="docs/cross-store-prices.md"><img src="docs/screenshots/android-comparison.png" width="28%" alt="Android: compare the price of milk across five stores"></a>
+  <a href="docs/spending-dashboard.md"><img src="docs/screenshots/windows-dashboard.png" width="68%" alt="Windows: annual spending by store and month"></a>
+</p>
+
 ## Install
 
 Open [GitHub Releases](https://github.com/juhonis/receipt-reader/releases) and expand

@@ -46,6 +46,8 @@ switches between the timeline with compact category totals and paired category
 comparison bars; that choice also survives filter changes. Exact store/product/period
 figures and coverage are expandable.
 
+<img src="screenshots/android-dashboard.png" width="320" alt="Android dashboard comparing cumulative December spending with the previous month">
+
 The selected-period timeline has one bucket per day for weeks/months, one per
 elapsed month for years, and at most 24 consecutive calendar-day groups for custom
 ranges, differing by at most one day. No bucket extends outside the selection;

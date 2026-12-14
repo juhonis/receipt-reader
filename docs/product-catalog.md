@@ -54,6 +54,8 @@ discounts, not deposits or receipt-wide discounts. The eye button hides a group;
 **Ohitetut tällä laitteella** lets you restore it. This preference is local to
 the device and dataset, not part of sync or backups.
 
+<img src="screenshots/android-discovery.png" width="320" alt="Android product suggestions showing recurring receipt names, counts and spending at Market Keskusta">
+
 Open a name, choose or create a product, then review the individual purchases.
 An active alias prefills the selection. Uncheck exceptions before saving. Creating
 a product or activating an alias in the catalog also offers a review if exact
