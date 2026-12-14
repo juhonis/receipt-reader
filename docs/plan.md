@@ -14,7 +14,7 @@ Android phone and Windows, distributed through versioned GitHub Releases.
 
 ## Current baseline
 
-The checkout prepares alpha.18 (`0.2.0-alpha.18+19`); [release notes](release-notes.md)
+The checkout prepares alpha.19 (`0.2.0-alpha.19+20`); [release notes](release-notes.md)
 describe that candidate and its recorded validation. This is not a claim that its
 exact artifacts have passed phone/second-PC acceptance or been publicly published.
 
@@ -36,7 +36,7 @@ or successful shared-parser replay do not establish native recognition accuracy.
 
 ## Next: exact-artifact phone and PC acceptance
 
-1. Test alpha.18 on the OnePlus Nord 2T, including an upgrade from the prior alpha
+1. Test alpha.19 on the OnePlus Nord 2T, including an upgrade from the prior alpha
    without losing receipts/catalog data. Exercise automatic receipt preparation,
    deposit returns, retail item blocks, fresh photos, source comparison, save/reopen,
    correction and readable charts.
