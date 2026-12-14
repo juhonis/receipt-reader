@@ -204,11 +204,20 @@ foreign/unknown accents, financial digits and package sizes are preserved. Origi
 OCR words remain available. Uncertain catalog-backed corrections are suggestions,
 and never select or merge a product automatically.
 
+On a new OCR or manual receipt, an exact active receipt-name alias in the
+selected existing branch preselects the linked product and its current revision.
+This does not rename the row, change amounts or add a confirmation step. Use
+**Valitse tuote** to replace it or **Jätä ilman tuoteliitosta** to unlink.
+Unrelated edits keep that choice. Changing the branch, product name or row kind
+invalidates the previous match. Corrections and receipts already being confirmed
+or saved never receive automatic links. A failed lookup does not block saving.
+
 For a product row, **Ehdota nimeä tai tuotetta** looks in the selected existing
 branch's catalog. It offers exact active receipt-name aliases, exact canonical
 names and conservative close spellings. Compare the proposal to the product and
 package on the receipt; even an exact name does not establish product identity.
-Equal-name products remain separate choices. Nothing is selected automatically.
+Equal-name products remain separate choices. Canonical and similar names alone
+never select a product automatically.
 
 - **Käytä nimeä** changes the editable row name and clears an earlier product
   link. The original OCR row name and evidence remain available; prices,
@@ -219,7 +228,7 @@ Equal-name products remain separate choices. Nothing is selected automatically.
   created or edited by these suggestions. Final receipt saving still requires
   **Hyväksy ja tallenna**.
 
-Suggestions are read on request, not while typing. A product changed since loading
+The broader suggestion list is read only on request. A product changed since loading
 must be reviewed again before selection. A result cannot replace a row whose name,
 branch or kind changed, or one removed while the dialog was open. The existing
 **Valitse tuote** picker remains available for other products and catalog editing.

@@ -8,7 +8,7 @@ implemented; exact-artifact phone/PC acceptance and retained-data upgrades remai
 
 - Offline receipt-image import and OCR, review, corrections, deletion and history.
 - Android in-app camera capture without gallery or temporary image files.
-- Products, aliases, editable categories and explicit cross-store price comparisons.
+- [Product discovery](docs/product-catalog.md#discover-products-in-history), reviewed bulk links with undo, exact aliases, editable categories and cross-store price comparisons.
 - Week/month/year/custom dashboards, spending breakdowns and product price trends.
 - Password-protected backups and reviewed recovery.
 - Manual PC/phone LAN sync with explicit pairing and conflict review.

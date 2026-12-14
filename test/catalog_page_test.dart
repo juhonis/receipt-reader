@@ -146,7 +146,7 @@ void main() {
     });
   }
   testWidgets(
-    'receipt alias remains a suggestion until selected; renamed rows clear links',
+    'manual review preselects an alias; cancel retains it and rename clears it',
     (t) async {
       final store = FakeCatalogStore();
       final p = store.seedProduct();
@@ -157,8 +157,8 @@ void main() {
             .widget<ReceiptProductSelector>(
               find.byKey(const Key('manual-product-0')),
             )
-            .link,
-        isNull,
+            .link!.id,
+        p.link.id,
       );
       await t.ensureVisible(find.byKey(const Key('manual-product-0')));
       await t.tap(find.text('Valitse tuote'));
@@ -171,8 +171,8 @@ void main() {
             .widget<ReceiptProductSelector>(
               find.byKey(const Key('manual-product-0')),
             )
-            .link,
-        isNull,
+            .link!.id,
+        p.link.id,
       );
       await t.tap(find.text('Valitse tuote'));
       await t.pumpAndSettle();

@@ -21,6 +21,7 @@ import 'ocr_save_dialog.dart';
 import 'app_version.dart';
 import 'branch_recommendations.dart';
 import 'product_suggestion_dialog.dart';
+import 'product_suggestions.dart';
 import 'finding_review.dart';
 import 'duplicate_receipts.dart';
 import 'review_row_summary.dart';
@@ -83,6 +84,7 @@ class _RowFields {
   Object? automaticDepositBasis;
   bool automaticStandaloneReturn = false;
   ReceiptProductLink? product;
+  final aliasLookup = ReviewAliasLookup();
   String? productName;
   bool standaloneDeposit = false;
   QuantityUnit unit = QuantityUnit.unknown;
@@ -181,10 +183,20 @@ class _ReviewPageState extends State<ReviewPage> {
       key: row.anchor,
       contentPadding: EdgeInsets.zero,
       title: Text(row.name.text, key: ValueKey('expand-row-$index')),
-      subtitle: Text(
-        row.quantity.text.isEmpty
-            ? '${row.amount.text} €'
-            : '${row.quantity.text} $unit × ${row.rate.text} €/$unit = ${row.amount.text} €',
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            row.quantity.text.isEmpty
+                ? '${row.amount.text} €'
+                : '${row.quantity.text} $unit × ${row.rate.text} €/$unit = ${row.amount.text} €',
+          ),
+          if (row.product case final link?)
+            ProductLinkLabel(
+              service: widget.store as CatalogService,
+              link: link,
+            ),
+        ],
       ),
       trailing: const Icon(Icons.edit_outlined),
       onTap: () => setState(() => row.expanded = true),
@@ -309,6 +321,7 @@ class _ReviewPageState extends State<ReviewPage> {
           _branches = branches;
           if (branches.isEmpty && _branchChoice == null) _branchChoice = 'new';
           _recommendBranch();
+          _matchProducts();
         });
       }
     } catch (_) {
@@ -1167,6 +1180,7 @@ class _ReviewPageState extends State<ReviewPage> {
     setState(() {
       if (created != null) {
         _rows.add(target!);
+        _matchProducts();
         _retainValidFindingReviews();
         _resetRowComparisons();
       }
@@ -1585,6 +1599,7 @@ class _ReviewPageState extends State<ReviewPage> {
       row.expanded = _needsRowEdit(row);
     }
     _recommendBranch();
+    _matchProducts();
   }
 
   @override
@@ -1610,6 +1625,38 @@ class _ReviewPageState extends State<ReviewPage> {
   );
 
   void _edit([String? _]) => _markEdited();
+
+  void _matchProducts() {
+    final service = widget.store;
+    if (widget._initial != null || service is! CatalogService || _saving) {
+      return;
+    }
+    final branch = _branchChoice == 'new' ? null : _selectedBranch?.id;
+    for (final row in _rows) {
+      final name = receiptItemName(row.name.text);
+      unawaited(
+        row.aliasLookup.update(
+          service as CatalogService,
+          row.kind == LineKind.product ? branch : null,
+          name,
+          (link) {
+            if (!mounted ||
+                _saving ||
+                !_rows.contains(row) ||
+                row.kind != LineKind.product ||
+                _selectedBranch?.id != branch ||
+                receiptItemName(row.name.text) != name) {
+              return;
+            }
+            setState(() {
+              row.product = link;
+              row.productName = name;
+            });
+          },
+        ),
+      );
+    }
+  }
 
   void _markEdited({bool financial = true}) => setState(() {
     if (financial) {
@@ -1646,6 +1693,7 @@ class _ReviewPageState extends State<ReviewPage> {
         row.product = null;
       }
     }
+    _matchProducts();
     _reviewed = false;
     _retainValidFindingReviews();
     _resetRowComparisons();
@@ -1693,6 +1741,7 @@ class _ReviewPageState extends State<ReviewPage> {
       row.product = link;
       row.productName = receiptItemName(row.name.text);
     }
+    row.aliasLookup.choose(branchId, receiptItemName(row.name.text));
     _edit();
   }
 
@@ -2536,8 +2585,12 @@ class _ReviewPageState extends State<ReviewPage> {
                                         : _selectedBranch?.id,
                                     receiptName: _rows[i].name.text,
                                     link: _rows[i].product,
-                                    enabled: !_recognizing,
+                                    enabled: !_recognizing && !_saving,
                                     onChanged: (link) {
+                                      _rows[i].aliasLookup.choose(
+                                        _selectedBranch!.id,
+                                        receiptItemName(_rows[i].name.text),
+                                      );
                                       _rows[i].product = link;
                                       _rows[i].productName = receiptItemName(
                                         _rows[i].name.text,

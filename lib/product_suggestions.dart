@@ -5,6 +5,55 @@ import 'catalog_service.dart';
 
 enum ProductSuggestionReason { alias, exactName, similarName }
 
+StoredProduct? _exactAlias(
+  ProductAliasMatch? match,
+  DurableId branch,
+  String key,
+) {
+  if (match == null) return null;
+  final alias = match.alias.document.alias;
+  final product = match.product.document.product;
+  return alias.isActive &&
+          alias.storeId == branch &&
+          alias.normalizedName == key &&
+          alias.productId == product.id &&
+          product.storeId == branch
+      ? match.product
+      : null;
+}
+
+class ReviewAliasLookup {
+  (DurableId, String)? _basis;
+  int _generation = 0;
+
+  void choose(DurableId branch, String name) {
+    _basis = (branch, name);
+    _generation++;
+  }
+
+  Future<void> update(
+    CatalogService service,
+    DurableId? branch,
+    String name,
+    void Function(ReceiptProductLink) apply,
+  ) async {
+    final basis = branch == null || name.isEmpty ? null : (branch, name);
+    if (_basis == basis) return;
+    _basis = basis;
+    final generation = ++_generation;
+    if (branch == null || name.isEmpty) return;
+    StoredProduct? product;
+    try {
+      final key = normalizeReceiptNameV1(name);
+      final match = await service.matchAlias(branch, name);
+      product = _exactAlias(match, branch, key);
+    } catch (_) {
+      return;
+    }
+    if (generation == _generation && product != null) apply(product.link);
+  }
+}
+
 class ProductNameSuggestion {
   const ProductNameSuggestion(this.product, this.reason, this.distance);
   final StoredProduct product;
@@ -81,15 +130,9 @@ List<ProductNameSuggestion> rankProductSuggestions(
   if (receiptName.trim().isEmpty) return const [];
   final name = normalizeReceiptNameV1(receiptName);
   final matches = <DurableId, ProductNameSuggestion>{};
-  if (alias != null &&
-      alias.alias.document.alias.isActive &&
-      alias.alias.document.alias.storeId == branchId &&
-      alias.alias.document.alias.normalizedName == name &&
-      alias.alias.document.alias.productId ==
-          alias.product.document.product.id &&
-      alias.product.document.product.storeId == branchId) {
-    matches[alias.product.document.product.id] = ProductNameSuggestion(
-      alias.product,
+  if (_exactAlias(alias, branchId, name) case final product?) {
+    matches[product.link.id] = ProductNameSuggestion(
+      product,
       ProductSuggestionReason.alias,
       0,
     );
